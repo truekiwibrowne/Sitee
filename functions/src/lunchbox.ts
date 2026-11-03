@@ -1,22 +1,30 @@
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
-import { getFirestore } from 'firebase-admin/firestore';
+import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import {
+  dayHalves,
+  DEFAULT_KNOCK_OFF_TIME,
+  DEFAULT_LUNCH_TIME,
   isoWeekId,
   localDateIn,
-  LUNCHBOX_XP,
-  MAX_STREAK_FREEZES,
+  localMinutesIn,
+  lunchboxState,
+  lunchboxTier,
+  minutesOf,
   orgSchema,
   paths,
   projectSchema,
+  rollLunchbox,
+  taskSchema,
   userSchema,
-  type Task,
+  type OpenedLunchbox,
 } from '@site-streak/shared';
 import { awardXp, rerankLeague, xpEarnedOn } from './xp.js';
 
-const DONE: Task['status'][] = ['submitted', 'reviewed', 'excused'];
+// Two lunchboxes a day on everyone's path (packages/shared/src/lunchbox.ts decides when one
+// can open). The tier comes from when that half was finished; the reward is rolled here so
+// nobody can pick their own.
 
-/** Opens today's lunchbox if every task is done: +25 XP and a streak freeze. */
-export async function openLunchboxFor(orgId: string, uid: string, now: Date = new Date()) {
+export async function openLunchboxFor(orgId: string, uid: string, date: string, box: 1 | 2, now: Date = new Date()): Promise<OpenedLunchbox> {
   const db = getFirestore();
   const userRef = db.doc(`${paths.users(orgId)}/${uid}`);
   const user = userSchema.parse((await userRef.get()).data());
@@ -24,26 +32,51 @@ export async function openLunchboxFor(orgId: string, uid: string, now: Date = ne
   if (!projectId) throw new HttpsError('failed-precondition', 'You’re not on a project yet.');
   const project = projectSchema.parse((await db.doc(`${paths.projects(orgId)}/${projectId}`).get()).data());
   const today = localDateIn(project.timezone, now);
+  const monthStart = `${today.slice(0, 8)}01`;
+  if (date < monthStart || date > today) throw new HttpsError('failed-precondition', 'That lunchbox isn’t ready yet.');
 
-  const tasks = await db.collection(paths.tasks(orgId)).where('assigneeId', '==', uid).where('date', '==', today).get();
-  const mine = tasks.docs.filter((d) => d.get('kind') !== 'review');
-  if (mine.length === 0 || !mine.every((d) => DONE.includes(d.get('status') as Task['status']))) {
-    throw new HttpsError('failed-precondition', 'Finish all of today’s tasks to open your lunchbox.');
-  }
+  // My path from the start of the month to that day: everything before the box must be done.
+  const snap = await db
+    .collection(paths.tasks(orgId))
+    .where('assigneeId', '==', uid)
+    .where('date', '>=', monthStart)
+    .where('date', '<=', date)
+    .get();
+  const tasks = snap.docs.map((d) => ({ ...taskSchema.parse(d.data()), id: d.id }));
+  const state = lunchboxState(tasks, date, box, today);
+  if (state === null) throw new HttpsError('failed-precondition', 'There’s no lunchbox there.');
+  if (state === 'missed') throw new HttpsError('failed-precondition', 'That lunchbox was missed: a task before it was done late.');
+  if (state !== 'ready') throw new HttpsError('failed-precondition', 'Finish the tasks before this lunchbox first.');
+
+  // Finished when the last task in this half was done (excused ones have no time).
+  const [first, second] = dayHalves(tasks, date);
+  const half = box === 1 ? first : second;
+  const doneTimes = half.flatMap((t) => (t.doneAt ? [t.doneAt.toMillis()] : []));
+  const finishedAt = new Date(doneTimes.length ? Math.max(...doneTimes) : now.getTime());
+  const breakTime = box === 1 ? (project.lunchTime ?? DEFAULT_LUNCH_TIME) : (project.knockOffTime ?? DEFAULT_KNOCK_OFF_TIME);
+  // Done on an earlier day than the box's: early, so gold.
+  const finishedDay = localDateIn(project.timezone, finishedAt);
+  const tier = finishedDay < date ? 'gold' : lunchboxTier(localMinutesIn(project.timezone, finishedAt), minutesOf(breakTime));
   const earnedToday = await xpEarnedOn(orgId, uid, today);
 
-  const result = await db.runTransaction(async (tx) => {
+  const opened = await db.runTransaction(async (tx) => {
     const [userSnap, orgSnap] = await Promise.all([tx.get(userRef), tx.get(db.doc(paths.org(orgId)))]);
     const fresh = userSchema.parse(userSnap.data());
-    if (fresh.lunchboxOpenedOn === today) throw new HttpsError('already-exists', 'You’ve already opened today’s lunchbox.');
+    const already = fresh.lunchboxes[date] ?? [];
+    if (already.some((o) => o.box === box)) throw new HttpsError('already-exists', 'You’ve already opened that lunchbox.');
     const org = orgSchema.parse(orgSnap.data());
-    const xp = awardXp(tx, {
+
+    const reward: OpenedLunchbox = {
+      box,
+      ...rollLunchbox(tier, { characters: fresh.unlockedCharacters, costumes: fresh.unlockedCostumes, streakFreezes: fresh.streakFreezes }),
+    };
+    awardXp(tx, {
       orgId,
-      eventId: `lunchbox_${uid}_${today}`,
+      eventId: `lunchbox_${uid}_${date}_${box}`,
       userId: uid,
       tier: fresh.league,
       source: 'lunchbox',
-      base: LUNCHBOX_XP,
+      base: reward.xp,
       multiplier: 1,
       date: today,
       dailyCap: org.dailyXpCap,
@@ -51,20 +84,28 @@ export async function openLunchboxFor(orgId: string, uid: string, now: Date = ne
       taskId: null,
       reviewId: null,
     });
-    const gotFreeze = fresh.streakFreezes < MAX_STREAK_FREEZES;
+    // Only this month's boxes are kept.
+    const thisMonth = Object.fromEntries(Object.entries(fresh.lunchboxes).filter(([d]) => d >= monthStart));
+    const bonus = reward.bonus;
     tx.update(userRef, {
-      lunchboxOpenedOn: today,
-      ...(gotFreeze ? { streakFreezes: fresh.streakFreezes + 1 } : {}),
+      lunchboxes: { ...thisMonth, [date]: [...already, reward] },
+      ...(bonus?.kind === 'freeze' ? { streakFreezes: fresh.streakFreezes + 1 } : {}),
+      ...(bonus?.kind === 'character' ? { unlockedCharacters: FieldValue.arrayUnion(bonus.id) } : {}),
+      ...(bonus?.kind === 'costume' ? { unlockedCostumes: FieldValue.arrayUnion(bonus.id) } : {}),
     });
-    return { xp, gotFreeze };
+    return reward;
   });
 
   await rerankLeague(orgId, isoWeekId(today));
-  return result;
+  return opened;
 }
 
 export const openLunchbox = onCall(async (request) => {
   const orgId = request.auth?.token.orgId as string | undefined;
   if (!request.auth || !orgId) throw new HttpsError('unauthenticated', 'Sign in first.');
-  return openLunchboxFor(orgId, request.auth.uid);
+  const { date, box } = (request.data ?? {}) as { date?: unknown; box?: unknown };
+  if ((box !== 1 && box !== 2) || typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    throw new HttpsError('invalid-argument', 'Which lunchbox?');
+  }
+  return openLunchboxFor(orgId, request.auth.uid, date, box);
 });

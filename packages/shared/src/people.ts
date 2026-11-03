@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import { CHARACTERS } from './characters.js';
-import { gps, id, timestamp } from './common.js';
+import { CHARACTERS, COSTUMES, PRIZE_CHARACTERS } from './characters.js';
+import { gps, id, timeOfDay, timestamp } from './common.js';
+import { openedLunchboxSchema } from './lunchbox.js';
 import { ROLES } from './roles.js';
 
 // Company (org) → Projects → Zones. A project is one construction site; zones are
@@ -32,6 +33,9 @@ export const projectSchema = z.object({
   address: z.string(),
   /** BoQ baseline import (Phase 3). */
   baselineId: id.nullable(),
+  /** Lunchbox 1 is measured against lunch, lunchbox 2 against knock-off (DEFAULT_LUNCH_TIME etc. if unset). */
+  lunchTime: timeOfDay.optional(),
+  knockOffTime: timeOfDay.optional(),
   /** Set by the hourly job once it has created this project's project-level tasks for that day. */
   tasksGeneratedFor: z.iso.date().optional(),
   createdAt: timestamp,
@@ -60,6 +64,8 @@ export const userSchema = z.object({
   email: z.email(),
   /** The character people see on leaderboards and profiles. The person picks it. */
   avatar: z.enum(CHARACTERS),
+  /** A costume their character wears, from the ones they've won. */
+  costume: z.enum(COSTUMES).nullable().default(null),
   // Set by admins (through Cloud Functions).
   role: roleSchema,
   projectIds: z.array(id),
@@ -75,14 +81,19 @@ export const userSchema = z.object({
   lastReportDate: z.iso.date().nullable().optional(),
   /** Day the hourly job last checked this person's streak after the due time. */
   streakCheckedOn: z.iso.date().nullable().optional(),
-  /** Day this person last opened their lunchbox. */
+  /** Day this person last opened their lunchbox (the old one-a-day box). */
   lunchboxOpenedOn: z.iso.date().nullable().optional(),
+  /** Lunchboxes opened this month by day, with what was in them. */
+  lunchboxes: z.record(z.iso.date(), z.array(openedLunchboxSchema)).default({}),
+  /** Characters and costumes won in lunchboxes. */
+  unlockedCharacters: z.array(z.enum(PRIZE_CHARACTERS)).default([]),
+  unlockedCostumes: z.array(z.enum(COSTUMES)).default([]),
   createdAt: timestamp,
 });
 export type UserDoc = z.infer<typeof userSchema>;
 
 /** The only user fields people may change themselves. Everything else is server-only. */
-export const SELF_EDITABLE_USER_FIELDS = ['name', 'avatar'] as const satisfies readonly (keyof UserDoc)[];
+export const SELF_EDITABLE_USER_FIELDS = ['name', 'avatar', 'costume'] as const satisfies readonly (keyof UserDoc)[];
 
 /** Fields on a user doc that only Cloud Functions may change. Used by rules tests. */
 export const SERVER_ONLY_USER_FIELDS = [
@@ -97,6 +108,9 @@ export const SERVER_ONLY_USER_FIELDS = [
   'lastReportDate',
   'streakCheckedOn',
   'lunchboxOpenedOn',
+  'lunchboxes',
+  'unlockedCharacters',
+  'unlockedCostumes',
 ] as const satisfies readonly (keyof UserDoc)[];
 
 // invites/{email} — a root collection: the invitee doesn't know the org yet. Written and

@@ -5,8 +5,12 @@ import { paths } from './paths.js';
 import { orgSchema, projectSchema, userSchema, zoneSchema, type LeagueTier } from './people.js';
 import type { Role } from './roles.js';
 import { DEFAULT_FORM_IDS, STARTER_FORMS } from './formLibrary.js';
+import type { OpenedLunchbox } from './lunchbox.js';
+import { dayHalves } from './lunchbox.js';
+import { planTasks, type PlannedTask } from './planner.js';
 import { taskTemplateSchema, type TemplateBody } from './templates.js';
-import { isoWeekId, localDateIn, zonedTimeToUtc } from './time.js';
+import { addDays, isoWeekId, localDateIn, monthEndOf, zonedTimeToUtc } from './time.js';
+import { REVIEW_XP } from './xp.js';
 import { taskSchema } from './work.js';
 
 // The demo company: used by the emulator seed (orgs/demo-org) and by every live
@@ -62,11 +66,58 @@ export function buildDemoOrg(opts: {
   timeZone?: string;
   /** Makes a Timestamp from epoch ms (the caller's SDK), for the tasks' due times. */
   toTimestamp?: (ms: number) => TimestampLike;
+  /** Fill the whole month for every role (needs toTimestamp): past days done, the rest to come. */
+  planMonth?: boolean;
 }): DemoDoc[] {
-  const { orgId, now, uidFor } = opts;
+  const { orgId, now, uidFor, toTimestamp } = opts;
   const timeZone = opts.timeZone ?? DEMO_TIMEZONE;
   const docs: DemoDoc[] = [];
   const add = (path: string, data: Record<string, unknown>) => docs.push({ path, data });
+  const today = localDateIn(timeZone, new Date(now.toMillis()));
+  const foreman = DEMO_PEOPLE.find((p) => p.role === 'foreman')!;
+  const siteManager = DEMO_PEOPLE.find((p) => p.role === 'siteManager')!;
+
+  // Forms for every role's path, plus an "as needed" inspection the site manager books.
+  const demoTemplates: Record<string, TemplateBody> = Object.fromEntries(
+    [
+      ...DEFAULT_FORM_IDS,
+      'quality-inspection',
+      'hs-site-inspection',
+      'environmental-inspection',
+      'internal-audit',
+      'management-review',
+    ].map((id) => [id, STARTER_FORMS[id]!]),
+  );
+
+  // A month of recurring tasks: earlier days done (with their lunchboxes opened), the rest to come.
+  // The foreman's today is hand-made below, as in the Today mockup.
+  const planned: PlannedTask[] =
+    opts.planMonth && toTimestamp
+      ? planTasks({
+          forms: Object.entries(demoTemplates).map(([id, f]) => ({ ...f, id })),
+          people: DEMO_PEOPLE.map((p) => ({ id: uidFor(p), role: p.role, projectIds: p.projectIds, zoneIds: p.zoneIds })),
+          projectId: PROJECT,
+          projectZoneIds: [ZONE_A, ZONE_B],
+          timezone: timeZone,
+          from: `${today.slice(0, 8)}01`,
+          to: monthEndOf(today),
+          toTimestamp,
+        })
+          .filter((p) => !(p.task.assigneeId === uidFor(foreman) && p.task.date === today))
+          .map((p) =>
+            p.task.date < today ? { ...p, task: { ...p.task, status: 'reviewed', doneOn: p.task.date, doneAt: p.task.dueAt } } : p,
+          )
+      : [];
+  const pastLunchboxes = (uid: string): Record<string, OpenedLunchbox[]> => {
+    const mine = planned.filter((p) => p.task.assigneeId === uid).map((p) => ({ ...p.task, id: p.id }));
+    const days = [...new Set(mine.filter((t) => t.date < today).map((t) => t.date))];
+    return Object.fromEntries(
+      days.map((d, i) => [
+        d,
+        dayHalves(mine, d).flatMap((half, h) => (half.length ? [{ box: (h + 1) as 1 | 2, tier: i % 3 ? 'gold' : 'silver', xp: i % 3 ? 45 : 30, bonus: null }] : [])),
+      ]),
+    );
+  };
 
   add(paths.org(orgId), {
     ...orgSchema.parse({
@@ -105,17 +156,17 @@ export function buildDemoOrg(opts: {
         streakFreezes: 0,
         league: p.league,
         reviewAccuracy: null,
+        lunchboxes: pastLunchboxes(uidFor(p)),
         createdAt: now,
       }),
     );
   }
 
-  for (const [id, template] of Object.entries(DEFAULT_TEMPLATES)) {
+  for (const [id, template] of Object.entries(demoTemplates)) {
     add(`${paths.taskTemplates(orgId)}/${id}`, taskTemplateSchema.parse({ ...template, createdAt: now }));
   }
 
   // Today's league table, ranked by weekly XP.
-  const today = localDateIn(timeZone, new Date(now.toMillis()));
   const ranked = [...DEMO_PEOPLE].sort((a, b) => b.weeklyXp - a.weeklyXp);
   ranked.forEach((p, i) => {
     add(
@@ -125,11 +176,9 @@ export function buildDemoOrg(opts: {
   });
 
   // The foreman's day, as in the Today mockup. In real companies the hourly job creates these.
-  const foreman = DEMO_PEOPLE.find((p) => p.role === 'foreman')!;
-  const siteManager = DEMO_PEOPLE.find((p) => p.role === 'siteManager')!;
   const task = (key: string, fields: Record<string, unknown>) =>
     add(
-      `${paths.tasks(orgId)}/${today}-${key}`,
+      `${paths.tasks(orgId)}/${(fields.date as string | undefined) ?? today}-${key}`,
       taskSchema.parse({
         kind: 'recurring',
         assigneeId: uidFor(foreman),
@@ -146,11 +195,13 @@ export function buildDemoOrg(opts: {
         ...fields,
       }),
     );
-  task('toolbox', { kind: 'assigned', title: 'Toolbox talk', templateId: null, assignedById: uidFor(siteManager), status: 'reviewed', order: 0, xp: 10 });
-  const reportDue = opts.toTimestamp?.(zonedTimeToUtc(today, '18:00', timeZone)) ?? null;
-  task('report', { title: 'Daily site report', templateId: 'daily-site-report', dueAt: reportDue, order: 1, xp: 50 });
-  task('rebar', { kind: 'assigned', title: 'Rebar check', templateId: 'rebar-hold-point', assignedById: uidFor(siteManager), order: 2, xp: 30 });
+  // Due times order the path: two before lunch (lunchbox 1), two after (lunchbox 2).
+  const dueAt = (time: string) => toTimestamp?.(zonedTimeToUtc(today, time, timeZone)) ?? null;
+  task('toolbox', { kind: 'assigned', title: 'Toolbox talk', templateId: null, assignedById: uidFor(siteManager), status: 'reviewed', dueAt: dueAt('07:30'), order: 0, xp: 10 });
+  task('report', { title: 'Daily site report', templateId: 'daily-site-report', dueAt: dueAt('18:00'), order: 1, xp: 50 });
+  task('rebar', { kind: 'assigned', title: 'Rebar check', templateId: 'rebar-hold-point', assignedById: uidFor(siteManager), dueAt: dueAt('11:00'), order: 2, xp: 30 });
   task('pour', {
+    dueAt: dueAt('14:00'),
     kind: 'assigned',
     title: 'Pour slab B',
     templateId: null,
@@ -160,6 +211,63 @@ export function buildDemoOrg(opts: {
     order: 3,
     xp: 40,
   });
+  // Inspections the site manager has booked for later.
+  for (const ahead of [2, 9]) {
+    const date = addDays(today, ahead);
+    task(`inspection`, {
+      kind: 'assigned',
+      title: STARTER_FORMS['quality-inspection']!.name,
+      templateId: 'quality-inspection',
+      assignedById: uidFor(siteManager),
+      date,
+      dueAt: toTimestamp?.(zonedTimeToUtc(date, '15:00', timeZone)) ?? null,
+      order: 5,
+      xp: STARTER_FORMS['quality-inspection']!.xp,
+    });
+  }
+
+  for (const p of planned) add(`${paths.tasks(orgId)}/${p.id}`, taskSchema.parse({ ...p.task, createdAt: now }));
+
+  // The foreman's last report, waiting on the site manager's path to be reviewed.
+  const lastReport = planned.filter((p) => p.task.assigneeId === uidFor(foreman) && p.task.date < today && p.task.templateId === 'daily-site-report').at(-1);
+  if (lastReport) {
+    const reportPath = `${paths.tasks(orgId)}/${lastReport.id}`;
+    const done = docs.find((d) => d.path === reportPath)!;
+    done.data = { ...done.data, status: 'submitted', submissionId: lastReport.id };
+    add(`${paths.submissions(orgId)}/${lastReport.id}`, {
+      taskId: lastReport.id,
+      templateId: 'daily-site-report',
+      authorId: uidFor(foreman),
+      zoneId: ZONE_A,
+      answers: { weather: 'Sunny', labour: 14, photos: [], delays: 'None', tomorrow: 'Block A level 2 slab: finish rebar, book the pour.' },
+      photos: [],
+      gps: null,
+      startedAt: lastReport.task.dueAt,
+      capturedAt: lastReport.task.dueAt,
+      syncedAt: lastReport.task.dueAt,
+    });
+    add(
+      `${paths.tasks(orgId)}/review_${lastReport.id}`,
+      taskSchema.parse({
+        kind: 'review',
+        title: `Review ${foreman.name.split(' ')[0]}'s daily site report`,
+        templateId: null,
+        assigneeId: uidFor(siteManager),
+        assignedById: null,
+        zoneId: ZONE_A,
+        projectId: PROJECT,
+        date: today,
+        dueAt: null,
+        status: 'open',
+        dependsOn: [],
+        parentTaskId: null,
+        order: 0,
+        xp: REVIEW_XP,
+        submissionId: lastReport.id,
+        createdAt: now,
+      }),
+    );
+  }
 
   return docs;
 }

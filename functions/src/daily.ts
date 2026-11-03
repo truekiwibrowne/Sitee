@@ -3,70 +3,47 @@ import { logger } from 'firebase-functions';
 import { FieldValue, getFirestore, Timestamp, type DocumentReference } from 'firebase-admin/firestore';
 import {
   formAppliesTo,
-  formRunsOn,
   localDateIn,
   localMinutesIn,
-  minutesOf,
-  NO_ZONE,
+  monthEndOf,
   paths,
+  planTasks,
   projectSchema,
   taskTemplateSchema,
   userSchema,
-  zonedTimeToUtc,
   zoneSchema,
-  type Project,
-  type Task,
-  type TaskTemplate,
-  type UserDoc,
+  type PlannedTask,
 } from '@site-streak/shared';
 import { cleanupExpiredDemos } from './demo.js';
 
 // One hourly job does all the scheduled work, so the project uses a single Cloud Scheduler
 // job (three are free per billing account). Each run, for every project in every real company:
-//  1. after local midnight, creates the day's tasks from every form that runs that day:
-//     one per due time, per person in the form's role. Foremen and site managers get one per
-//     zone they cover in the project; other roles one per project. Once per project per day.
+//  1. after local midnight, creates every form's tasks from today to the end of the month
+//     (planTasks in packages/shared/src/planner.ts), skipping any that exist, so each person's
+//     path runs to month end. Once per project per day.
 //  2. once a streak form's due time has passed, judges each person's day: any missed one
 //     uses a streak freeze if they have one, otherwise the streak resets to 0.
 // It also deletes expired demo sandboxes.
 
-/** Recurring task ids are predictable, so the streak check can find them and re-runs are harmless. */
-export const recurringTaskId = (date: string, templateId: string, dueTime: string | null, zoneId: string | null, uid: string) =>
-  `${date}_${templateId}_${dueTime ? dueTime.replace(':', '') : 'day'}_${zoneId ?? NO_ZONE}_${uid}`;
+type Planned = PlannedTask & { ref: DocumentReference };
 
-type Person = UserDoc & { id: string };
-type Form = TaskTemplate & { id: string };
-
-/** Roles that work zone by zone; everyone else works at project level. */
-const ZONE_ROLES = new Set(['foreman', 'siteManager']);
-
-/** The places (zones, or the whole project) a person does a form in. */
-function placesFor(p: Person, projectZoneIds: string[]): (string | null)[] {
-  if (!ZONE_ROLES.has(p.role)) return [null];
-  const mine = p.zoneIds.filter((z) => projectZoneIds.includes(z));
-  return mine.length ? mine : [null];
-}
-
-function newTask(f: Form, assigneeId: string, projectId: string, zoneId: string | null, date: string, dueTime: string | null, project: Project, order: number) {
-  const task: Omit<Task, 'createdAt'> & { createdAt: FieldValue } = {
-    kind: 'recurring',
-    title: f.name,
-    templateId: f.id,
-    assigneeId,
-    assignedById: null,
-    zoneId,
-    projectId,
-    date,
-    dueAt: dueTime ? Timestamp.fromMillis(zonedTimeToUtc(date, dueTime, project.timezone)) : null,
-    status: 'open',
-    dependsOn: [],
-    parentTaskId: null,
-    order,
-    xp: f.xp,
-    submissionId: null,
-    createdAt: FieldValue.serverTimestamp(),
-  };
-  return task;
+/** Creates the tasks that don't exist yet, so made-ahead ones already done aren't reset. */
+async function createMissing(tasks: Planned[]) {
+  const db = getFirestore();
+  let created = 0;
+  for (let i = 0; i < tasks.length; i += 400) {
+    const chunk = tasks.slice(i, i + 400);
+    const snaps = await db.getAll(...chunk.map((t) => t.ref));
+    const batch = db.batch();
+    chunk.forEach((t, j) => {
+      if (!snaps[j]!.exists) {
+        batch.create(t.ref, { ...t.task, createdAt: FieldValue.serverTimestamp() });
+        created++;
+      }
+    });
+    await batch.commit();
+  }
+  return created;
 }
 
 /** A missed day: a freeze covers it if there's one, otherwise the streak resets. Every missed task is marked. */
@@ -120,34 +97,34 @@ export async function runHourlyTick(now: Date = new Date()) {
       const date = localDateIn(project.timezone, now);
       const minutesNow = localMinutesIn(project.timezone, now);
       const projectZoneIds = zones.filter((z) => z.projectId === projectDoc.id).map((z) => z.id);
-      const todays = forms.filter((f) => formAppliesTo(f, projectDoc.id) && formRunsOn(f, date));
-      const onProject = people.filter((p) => p.projectIds.includes(projectDoc.id));
       const generate = project.tasksGeneratedFor !== date;
-      const batch = db.batch();
+      // Today to the end of the month, so every path runs to month end.
+      const planned: Planned[] = planTasks({
+        forms: forms.filter((f) => formAppliesTo(f, projectDoc.id)),
+        people,
+        projectId: projectDoc.id,
+        projectZoneIds,
+        timezone: project.timezone,
+        from: date,
+        to: monthEndOf(date),
+        toTimestamp: (ms) => Timestamp.fromMillis(ms),
+      }).map((p) => ({ ...p, ref: db.doc(`${paths.tasks(org.id)}/${p.id}`) }));
+      const toCreate = generate ? planned : [];
 
-      todays.forEach((f, i) => {
-        const slots = f.dueTimes.length ? f.dueTimes : [null];
-        for (const p of onProject.filter((p) => p.role === f.role)) {
-          for (const zoneId of placesFor(p, projectZoneIds)) {
-            slots.forEach((dueTime, s) => {
-              const ref = db.doc(`${paths.tasks(org.id)}/${recurringTaskId(date, f.id, dueTime, zoneId, p.id)}`);
-              if (generate) {
-                batch.set(ref, newTask(f, p.id, projectDoc.id, zoneId, date, dueTime, project, 10 + i * 12 + s));
-                created++;
-              }
-              if (f.countsForStreak && dueTime && minutesNow > minutesOf(dueTime) && p.streakCheckedOn !== date) {
-                const key = `${p.id}|${date}`;
-                const day = days.get(key) ?? { userId: p.id, date, refs: [] };
-                day.refs.push(ref);
-                days.set(key, day);
-              }
-            });
-          }
-        }
-      });
+      // Streaks are judged on today's tasks, once a streak form's due time has passed.
+      for (const p of planned) {
+        const f = forms.find((form) => form.id === p.task.templateId);
+        const person = people.find((x) => x.id === p.task.assigneeId);
+        const dueMinutes = p.task.dueAt ? localMinutesIn(project.timezone, new Date(p.task.dueAt.toMillis())) : null;
+        if (p.task.date !== date || !f?.countsForStreak || dueMinutes === null || minutesNow <= dueMinutes || person?.streakCheckedOn === date) continue;
+        const key = `${p.task.assigneeId}|${date}`;
+        const entry = days.get(key) ?? { userId: p.task.assigneeId, date, refs: [] };
+        entry.refs.push(p.ref);
+        days.set(key, entry);
+      }
       if (generate) {
-        batch.update(projectDoc.ref, { tasksGeneratedFor: date });
-        await batch.commit();
+        created += await createMissing(toCreate);
+        await projectDoc.ref.update({ tasksGeneratedFor: date });
       }
     }
 

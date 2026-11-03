@@ -42,6 +42,23 @@ export function isoWeekId(date: string): string {
   return `${day.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
 }
 
+/** A "YYYY-MM-DD" day moved by `n` days. */
+export function addDays(date: string, n: number): string {
+  const [y = 0, m = 1, d = 1] = date.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+
+/** The Monday of a day's week. */
+export function weekStartOf(date: string): string {
+  return addDays(date, -((weekdayOf(date) + 6) % 7));
+}
+
+/** The last day of a day's month. */
+export function monthEndOf(date: string): string {
+  const [y = 0, m = 1] = date.split('-').map(Number);
+  return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+}
+
 /** Day of the week for a "YYYY-MM-DD" day: 0 = Sunday … 6 = Saturday. */
 export function weekdayOf(date: string): number {
   const [y = 0, m = 1, d = 1] = date.split('-').map(Number);

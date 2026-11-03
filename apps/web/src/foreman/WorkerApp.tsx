@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Task } from '@site-streak/shared';
 import { SubmissionView } from '../history/History';
 import { ReportForm } from '../report/ReportForm';
+import { AssignScreen } from './AssignScreen';
 import { ReviewScreen } from './ReviewScreen';
 import { usePhotoUploader } from '../report/uploader';
 import { BottomNav, FOREMAN_TABS, type ForemanTab } from '../shell/BottomNav';
@@ -15,12 +16,21 @@ export function WorkerApp({ orgId, uid }: { orgId: string; uid: string }) {
   const [openTask, setOpenTask] = useState<(Task & { id: string }) | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
   const [reviewing, setReviewing] = useState<(Task & { id: string }) | null>(null);
+  const [assigning, setAssigning] = useState(false);
+  const [flash, setFlash] = useState<string | null>(null);
   usePhotoUploader();
 
   // Each screen opens at the top, not wherever the last one was scrolled to.
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [openTask, viewing, reviewing, tab]);
+  }, [openTask, viewing, reviewing, assigning, tab]);
+
+  // A note like "Assigned to Grace" shows on Today for a few seconds.
+  useEffect(() => {
+    if (!flash) return;
+    const timer = setTimeout(() => setFlash(null), 4000);
+    return () => clearTimeout(timer);
+  }, [flash]);
 
   const overlay = openTask ? (
     <ReportForm
@@ -44,6 +54,17 @@ export function WorkerApp({ orgId, uid }: { orgId: string; uid: string }) {
         setTab('today');
       }}
     />
+  ) : assigning ? (
+    <AssignScreen
+      orgId={orgId}
+      uid={uid}
+      onBack={() => setAssigning(false)}
+      onDone={(message) => {
+        setAssigning(false);
+        setFlash(message);
+        setTab('today');
+      }}
+    />
   ) : viewing ? (
     <SubmissionView orgId={orgId} uid={uid} submissionId={viewing} onBack={() => setViewing(null)} />
   ) : null;
@@ -53,7 +74,7 @@ export function WorkerApp({ orgId, uid }: { orgId: string; uid: string }) {
       {/* Today stays mounted under the form, so it sees the report land and celebrates. */}
       <div className={`mx-auto min-h-dvh max-w-[430px] flex-col ${overlay ? 'hidden' : 'flex'}`}>
         <main className="flex flex-1 flex-col pt-[env(safe-area-inset-top)]">
-          {tab === 'today' && <TodayScreen orgId={orgId} uid={uid} onOpenTask={setOpenTask} onViewSubmission={setViewing} onReview={setReviewing} />}
+          {tab === 'today' && <TodayScreen orgId={orgId} uid={uid} visible={!overlay} onOpenTask={setOpenTask} onViewSubmission={setViewing} onReview={setReviewing} onAssign={() => setAssigning(true)} flash={flash} />}
           {tab === 'learn' && <ComingSoon title="Learn" blurb="Lessons your site manager assigns will show up here." />}
           {tab === 'league' && <ComingSoon title="League" blurb="This week’s league table is on its way." />}
           {tab === 'me' && <MeScreen onOpenSubmission={setViewing} />}

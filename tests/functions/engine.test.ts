@@ -8,6 +8,7 @@ import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import type { CallableRequest } from 'firebase-functions/v2/https';
 import {
   buildDemoOrg,
+  DEFAULT_FORM_IDS,
   DEMO_PEOPLE,
   DEMO_TIMEZONE,
   isoWeekId,
@@ -15,12 +16,15 @@ import {
   paths,
   zonedTimeToUtc,
   STARTER_FORMS,
+  addDays,
+  recurringTaskId,
   type DemoPerson,
 } from '@site-streak/shared';
 import { handleReview, handleSubmission } from '../../functions/src/work.js';
-import { recurringTaskId, runHourlyTick } from '../../functions/src/daily.js';
+import { runHourlyTick } from '../../functions/src/daily.js';
 import { openLunchboxFor } from '../../functions/src/lunchbox.js';
 import { cleanupExpiredDemos } from '../../functions/src/demo.js';
+import { assignTask } from '../../functions/src/assign.js';
 import { claimInvite, createCompany, inviteMember, removeMember, updateMember } from '../../functions/src/admin.js';
 
 beforeAll(() => {
@@ -93,7 +97,8 @@ describe('onSubmission', () => {
     expect(foreman.lastReportDate).toBe(today());
 
     const reviewTask = await get(`${paths.tasks(orgId)}/review_${reportId}`);
-    expect(reviewTask).toMatchObject({ kind: 'review', assigneeId: uid('siteManager'), zoneId: 'zone-a', status: 'open', submissionId: reportId });
+    expect(reviewTask).toMatchObject({ kind: 'review', assigneeId: uid('siteManager'), zoneId: 'zone-a', status: 'open', submissionId: reportId, date: today() });
+    expect((await get(`${paths.tasks(orgId)}/${reportId}`)).doneOn).toBe(today());
 
     // A retried trigger changes nothing.
     await handleSubmission(orgId, reportId);
@@ -279,18 +284,151 @@ describe('forms: schedules, projects and review routing', () => {
   });
 });
 
-describe('lunchbox', () => {
-  it('opens only when every task is done: +25 XP and a streak freeze, once a day', async () => {
+describe('tasks by week and month', () => {
+  const monday = '2026-11-02';
+  const at = (date: string) => new Date(zonedTimeToUtc(date, '06:00', DEMO_TIMEZONE));
+
+  it('weekly tasks are made at the start of the week, and later runs don’t reset them', async () => {
+    const { orgId, uid } = await seedOrg();
+    await db().doc(`${paths.taskTemplates(orgId)}/toolbox-talk`).set({ ...STARTER_FORMS['toolbox-talk'], frequency: 'weekly', weekdays: [4], createdAt: Timestamp.now() });
+    await runHourlyTick(at(monday));
+    const thursday = `${paths.tasks(orgId)}/${recurringTaskId('2026-11-05', 'toolbox-talk', '08:00', 'zone-a', uid('foreman'))}`;
+    expect(await get(thursday)).toMatchObject({ status: 'open', date: '2026-11-05' });
+
+    // Done early on Monday; Tuesday's run must leave it alone.
+    await db().doc(thursday).update({ status: 'submitted' });
+    await runHourlyTick(at('2026-11-03'));
+    expect((await get(thursday)).status).toBe('submitted');
+  });
+
+  it('monthly tasks are made at the start of the month', async () => {
+    const { orgId, uid } = await seedOrg();
+    await db().doc(`${paths.taskTemplates(orgId)}/internal-audit`).set({ ...STARTER_FORMS['internal-audit'], monthDays: [20], createdAt: Timestamp.now() });
+    await runHourlyTick(at(monday));
+    const audit = await get(`${paths.tasks(orgId)}/${recurringTaskId('2026-11-20', 'internal-audit', '16:00', null, uid('projectManager'))}`);
+    expect(audit).toMatchObject({ status: 'open', zoneId: null });
+  });
+
+  it('XP for a task done early counts on the day it was done', async () => {
+    const { orgId, uid } = await seedOrg();
+    await db().doc(`${paths.taskTemplates(orgId)}/toolbox-talk`).set({ ...STARTER_FORMS['toolbox-talk'], createdAt: Timestamp.now() });
+    const later = addDays(today(), 3);
+    await db().doc(`${paths.tasks(orgId)}/early`).set({
+      ...(await get(`${paths.tasks(orgId)}/${today()}-report`)),
+      templateId: 'toolbox-talk',
+      date: later,
+      dueAt: Timestamp.fromMillis(zonedTimeToUtc(later, '08:00', DEMO_TIMEZONE)),
+    });
+    await submit(orgId, 'early', uid('foreman'), 'toolbox-talk');
+    expect((await get(`${paths.xpEvents(orgId)}/auto_early`)).date).toBe(today());
+  });
+});
+
+describe('assigning tasks', () => {
+  const as = (uid: string, role: string, orgId: string, data: Record<string, unknown>) =>
+    ({ auth: { uid, token: { orgId, role } }, data }) as unknown as CallableRequest;
+  const job = (uidOf: (r: DemoPerson['role']) => string) => ({
+    formId: 'rebar-hold-point',
+    assigneeId: uidOf('foreman'),
+    projectId: 'riverside',
+    zoneId: 'zone-a',
+    date: addDays(today(), 1),
+    dueTime: '15:00',
+  });
+
+  it('a site manager assigns a form to a foreman in their zone, and reviews it', async () => {
+    const { orgId, uid } = await seedOrg();
+    const { taskId } = await assignTask.run(as(uid('siteManager'), 'siteManager', orgId, job(uid)));
+    expect(await get(`${paths.tasks(orgId)}/${taskId}`)).toMatchObject({
+      kind: 'assigned',
+      assigneeId: uid('foreman'),
+      assignedById: uid('siteManager'),
+      templateId: 'rebar-hold-point',
+      date: addDays(today(), 1),
+      status: 'open',
+    });
+  });
+
+  it('the person who assigned it reviews it, even from higher up', async () => {
+    const { orgId, uid } = await seedOrg();
+    const { taskId } = await assignTask.run(as(uid('projectManager'), 'projectManager', orgId, { ...job(uid), date: today() }));
+    await submit(orgId, taskId, uid('foreman'), 'rebar-hold-point');
+    expect((await get(`${paths.tasks(orgId)}/review_${taskId}`)).assigneeId).toBe(uid('projectManager'));
+  });
+
+  it('refuses: foremen assigning, zones you don’t cover, and past days', async () => {
+    const { orgId, uid } = await seedOrg();
+    await expect(assignTask.run(as(uid('foreman'), 'foreman', orgId, job(uid)))).rejects.toThrow(/below you/);
+    await db().doc(`${paths.users(orgId)}/${uid('siteManager')}`).update({ zoneIds: ['zone-b'] });
+    await expect(assignTask.run(as(uid('siteManager'), 'siteManager', orgId, job(uid)))).rejects.toThrow(/don’t cover/);
+    await expect(assignTask.run(as(uid('projectManager'), 'projectManager', orgId, { ...job(uid), date: addDays(today(), -1) }))).rejects.toThrow(/Pick a day/);
+  });
+});
+
+describe('lunchboxes', () => {
+  // The demo day: toolbox talk 7:30 (done), rebar 11:00 | pour 14:00, report 18:00.
+  it('box 1 opens once the first half is done, box 2 once all of it is; each once', async () => {
     const { orgId, uid } = await seedOrg();
     const foreman = uid('foreman');
-    await expect(openLunchboxFor(orgId, foreman)).rejects.toThrow(/Finish all/);
+    await expect(openLunchboxFor(orgId, foreman, today(), 1)).rejects.toThrow(/Finish the tasks/);
 
-    const tasks = await db().collection(paths.tasks(orgId)).where('assigneeId', '==', foreman).get();
-    await Promise.all(tasks.docs.map((d) => d.ref.update({ status: 'reviewed' })));
+    await submit(orgId, `${today()}-rebar`, foreman, 'rebar-hold-point'); // Sent 8 am: before lunch.
+    const box1 = await openLunchboxFor(orgId, foreman, today(), 1);
+    expect(box1).toMatchObject({ box: 1, tier: 'gold' });
+    expect(box1.xp).toBeGreaterThanOrEqual(40);
+    const after = await get(`${paths.users(orgId)}/${foreman}`);
+    expect(after.lunchboxes).toMatchObject({ [today()]: [{ box: 1, tier: 'gold' }] });
+    expect(after.xpTotal).toBeGreaterThanOrEqual(1240 + box1.xp);
+    await expect(openLunchboxFor(orgId, foreman, today(), 1)).rejects.toThrow(/already opened/);
+    await expect(openLunchboxFor(orgId, foreman, today(), 2)).rejects.toThrow(/Finish the tasks/);
 
-    expect(await openLunchboxFor(orgId, foreman)).toEqual({ xp: 25, gotFreeze: true });
-    expect(await get(`${paths.users(orgId)}/${foreman}`)).toMatchObject({ xpTotal: 1240 + 25, streakFreezes: 1, lunchboxOpenedOn: today() });
-    await expect(openLunchboxFor(orgId, foreman)).rejects.toThrow(/already opened/);
+    // The second half finished at 7 pm, two hours after knock-off: bronze.
+    for (const key of ['pour', 'report']) await db().doc(`${paths.tasks(orgId)}/${today()}-${key}`).update({ status: 'reviewed' });
+    const box2 = await openLunchboxFor(orgId, foreman, today(), 2, new Date(zonedTimeToUtc(today(), '19:00', DEMO_TIMEZONE)));
+    expect(box2).toMatchObject({ box: 2, tier: 'bronze' });
+    expect((await get(`${paths.users(orgId)}/${foreman}`)).lunchboxes[today()]).toHaveLength(2);
+  });
+
+  // Needs yesterday in this month.
+  it.skipIf(today().endsWith('-01'))('an overdue task blocks later lunchboxes; done late, it loses its own day’s', async () => {
+    const { orgId, uid } = await seedOrg();
+    const foreman = uid('foreman');
+    const yesterday = addDays(today(), -1);
+    await db().doc(`${paths.tasks(orgId)}/old`).set({ ...(await get(`${paths.tasks(orgId)}/${today()}-rebar`)), date: yesterday, dueAt: null });
+    await submit(orgId, `${today()}-rebar`, foreman, 'rebar-hold-point');
+    await expect(openLunchboxFor(orgId, foreman, today(), 1)).rejects.toThrow(/Finish the tasks/);
+
+    await submit(orgId, 'old', foreman, 'rebar-hold-point');
+    expect((await get(`${paths.tasks(orgId)}/old`)).doneOn).toBe(today());
+    await expect(openLunchboxFor(orgId, foreman, yesterday, 1)).rejects.toThrow(/missed/);
+    expect(await openLunchboxFor(orgId, foreman, today(), 1)).toMatchObject({ box: 1 });
+  });
+
+  it('prizes are saved to the person', async () => {
+    const { orgId, uid } = await seedOrg();
+    const foreman = uid('foreman');
+    await submit(orgId, `${today()}-rebar`, foreman, 'rebar-hold-point');
+    // Whatever box 1 holds (a prize about two times in three for gold) lands on the user doc.
+    const { bonus } = await openLunchboxFor(orgId, foreman, today(), 1);
+    const user = await get(`${paths.users(orgId)}/${foreman}`);
+    if (bonus?.kind === 'character') expect(user.unlockedCharacters).toContain(bonus.id);
+    if (bonus?.kind === 'costume') expect(user.unlockedCostumes).toContain(bonus.id);
+    if (bonus?.kind === 'freeze') expect(user.streakFreezes).toBe(1);
+  });
+});
+
+describe('the demo month', () => {
+  it('fills every role’s path to the end of the month, with a review waiting for the site manager', async () => {
+    orgCount++;
+    const orgId = `month-${orgCount}-${Date.now()}`;
+    const uidFor = (p: DemoPerson) => `${p.key}-m${orgCount}`;
+    const docs = buildDemoOrg({ orgId, now: Timestamp.now(), uidFor, toTimestamp: (ms) => Timestamp.fromMillis(ms), planMonth: true });
+    const tasks = docs.filter((d) => d.path.startsWith(`${paths.tasks(orgId)}/`)).map((d) => d.data as { assigneeId: string; kind: string; date: string });
+    for (const p of DEMO_PEOPLE.filter((p) => p.role !== 'admin')) {
+      expect(tasks.some((t) => t.assigneeId === uidFor(p)), p.role).toBe(true);
+    }
+    expect(tasks.some((t) => t.kind === 'review' && t.assigneeId === uidFor(DEMO_PEOPLE[1]!) && t.date === today()) || today().endsWith('-01')).toBe(true);
+    expect(docs.length).toBeLessThanOrEqual(500); // One batch.
   });
 });
 
@@ -312,7 +450,7 @@ describe('companies and invites', () => {
     const { orgId } = await createCompany.run(as(me.uid, { email: me.email, email_verified: true }, { companyName: 'Acme Build', yourName: 'Ana' }));
     expect(await get(paths.org(orgId))).toMatchObject({ name: 'Acme Build', demo: false });
     expect(await get(`${paths.users(orgId)}/${me.uid}`)).toMatchObject({ name: 'Ana', role: 'admin', avatar: 'brix' });
-    expect((await db().collection(paths.taskTemplates(orgId)).get()).size).toBe(2);
+    expect((await db().collection(paths.taskTemplates(orgId)).get()).size).toBe(DEFAULT_FORM_IDS.length);
     expect((await getAuth().getUser(me.uid)).customClaims).toEqual({ orgId, role: 'admin' });
   });
 

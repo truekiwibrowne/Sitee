@@ -16,7 +16,7 @@ import {
 } from '@site-streak/shared';
 import { db } from '../lib/firebase';
 import { Button } from '../ui/Button';
-import { Check, ErrorNote, inputClass, TextField } from '../ui/Field';
+import { Check, ErrorNote, inputClass, Select, TextField } from '../ui/Field';
 
 // Admin: build or change a form, who fills it in, on which projects, and when.
 
@@ -42,6 +42,7 @@ export const BLANK_FORM: TemplateBody = {
   xp: 30,
   reviewRule: 'levelAbove',
   countsForStreak: false,
+  allowEarly: true,
   unlockRules: [],
   fields: [{ id: 'notes', label: 'Notes', type: 'text', required: true }],
   active: true,
@@ -63,21 +64,6 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       <h2 className="text-lg font-black">{title}</h2>
       {children}
     </section>
-  );
-}
-
-function Select<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
-  return (
-    <label className="flex flex-col gap-1.5 text-sm">
-      {label}
-      <select className={inputClass} value={value} onChange={(e) => onChange(e.target.value as T)}>
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    </label>
   );
 }
 
@@ -243,6 +229,9 @@ export function FormEditor({ orgId, formId, isNew, initial, projects, onDone }: 
         </p>
         <Check checked={form.countsForStreak} onChange={(v) => set('countsForStreak', v)}>
           Missing the due time breaks the streak
+        </Check>
+        <Check checked={form.allowEarly} onChange={(v) => set('allowEarly', v)}>
+          Can be done early (before its day)
         </Check>
         <Check checked={form.active} onChange={(v) => set('active', v)}>
           Switched on (creates tasks)

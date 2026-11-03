@@ -1,5 +1,17 @@
 import { doc, updateDoc } from 'firebase/firestore';
-import { CHARACTER_INFO, CHARACTERS, paths, ROLE_LABEL, userSchema, type CharacterId } from '@site-streak/shared';
+import {
+  CHARACTER_INFO,
+  CHARACTERS,
+  COSTUME_INFO,
+  COSTUMES,
+  FREE_CHARACTERS,
+  paths,
+  ROLE_LABEL,
+  userSchema,
+  type CharacterId,
+  type CostumeId,
+  type UserDoc,
+} from '@site-streak/shared';
 import { useAuth } from '../auth/AuthProvider';
 import { useDocData } from '../data/useFirestore';
 import { HistoryList } from '../history/History';
@@ -19,27 +31,62 @@ export function ComingSoon({ title, blurb }: { title: string; blurb: string }) {
   );
 }
 
-/** Pick the character people see on leaderboards and your profile. */
-function AvatarPicker({ orgId, uid, current }: { orgId: string; uid: string; current: CharacterId }) {
+/** Pick the character people see on leaderboards and your profile. Prize characters show locked until won. */
+function AvatarPicker({ orgId, uid, me }: { orgId: string; uid: string; me: UserDoc }) {
+  const owned = (id: CharacterId) => (FREE_CHARACTERS as readonly string[]).includes(id) || (me.unlockedCharacters as string[]).includes(id);
   return (
     <div role="radiogroup" aria-label="Your character" className="grid grid-cols-2 gap-2">
       {CHARACTERS.map((id) => {
-        const on = id === current;
+        const on = id === me.avatar;
+        const mine = owned(id);
         return (
           <button
             key={id}
             type="button"
             role="radio"
             aria-checked={on}
+            disabled={!mine}
             // Offline-safe: Firestore queues the change.
             onClick={() => void updateDoc(doc(db, paths.users(orgId), uid), { avatar: id }).catch(console.error)}
-            className={`press flex flex-col items-center gap-1 rounded-card border-2 bg-white p-3 ${
-              on ? 'border-ink shadow-chunky-ink' : 'border-card-line shadow-chunky-locked'
+            className={`press flex flex-col items-center gap-1 rounded-card border-2 p-3 ${
+              on ? 'border-ink bg-white shadow-chunky-ink' : mine ? 'border-card-line bg-white shadow-chunky-locked' : 'border-dashed border-card-line bg-cream'
             }`}
           >
-            <Avatar id={id} size={64} />
+            <span className={mine ? '' : 'opacity-40 grayscale'}>
+              <Avatar id={id} size={64} costume={on ? me.costume : null} />
+            </span>
             <span className="font-black">{CHARACTER_INFO[id].name}</span>
-            <span className="text-center text-xs text-muted">{CHARACTER_INFO[id].blurb}</span>
+            <span className="text-center text-xs text-muted">{mine ? CHARACTER_INFO[id].blurb : '🔒 Win it in a lunchbox'}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Costumes won in lunchboxes; tap one to wear it, tap again to take it off. */
+function CostumePicker({ orgId, uid, me }: { orgId: string; uid: string; me: UserDoc }) {
+  const wear = (costume: CostumeId | null) => void updateDoc(doc(db, paths.users(orgId), uid), { costume }).catch(console.error);
+  return (
+    <div className="grid grid-cols-3 gap-2">
+      {COSTUMES.map((id) => {
+        const mine = me.unlockedCostumes.includes(id);
+        const on = me.costume === id;
+        return (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={on}
+            disabled={!mine}
+            onClick={() => wear(on ? null : id)}
+            className={`press flex flex-col items-center gap-1 rounded-card border-2 p-2 ${
+              on ? 'border-ink bg-white shadow-chunky-ink' : mine ? 'border-card-line bg-white shadow-chunky-locked' : 'border-dashed border-card-line bg-cream'
+            }`}
+          >
+            <span className={mine ? '' : 'opacity-40 grayscale'}>
+              <Avatar id={me.avatar} size={48} costume={id} />
+            </span>
+            <span className="text-center text-xs font-black">{mine ? COSTUME_INFO[id].name : '🔒'}</span>
           </button>
         );
       })}
@@ -56,7 +103,7 @@ export function MeScreen({ onOpenSubmission }: { onOpenSubmission?: (submissionI
   return (
     <div className="flex flex-col gap-5 px-5 pt-[max(20px,env(safe-area-inset-top))] pb-6">
       <div className="flex items-center gap-3">
-        {me && <Avatar id={me.avatar} size={64} />}
+        {me && <Avatar id={me.avatar} size={64} costume={me.costume} />}
         <div>
           <h1 className="text-3xl font-black">{me?.name ?? user.displayName ?? (claims.demo ? 'Demo visitor' : 'Me')}</h1>
           <p className="font-bold text-muted">{ROLE_LABEL[claims.role]}</p>
@@ -77,7 +124,9 @@ export function MeScreen({ onOpenSubmission }: { onOpenSubmission?: (submissionI
       {me && (
         <section className="flex flex-col gap-2">
           <h2 className="text-lg font-black">Your character</h2>
-          <AvatarPicker orgId={claims.orgId} uid={user.uid} current={me.avatar} />
+          <AvatarPicker orgId={claims.orgId} uid={user.uid} me={me} />
+          <h2 className="pt-2 text-lg font-black">Costumes</h2>
+          <CostumePicker orgId={claims.orgId} uid={user.uid} me={me} />
         </section>
       )}
 

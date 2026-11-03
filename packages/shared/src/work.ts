@@ -19,10 +19,15 @@ export const taskSchema = z.object({
   /** Null for project-level tasks (e.g. a project manager's monthly audit). */
   zoneId: id.nullable(),
   projectId: id,
-  /** Project-local day the task belongs to. */
+  /** Project-local day the task is due (weekly and monthly ones are made ahead of it). */
   date: localDate,
   dueAt: timestamp.nullable(),
+  /** Can't be started before this (its day starts), when the form doesn't allow doing it early. */
+  opensAt: timestamp.nullable().default(null),
   status: taskStatusSchema,
+  /** Set by Cloud Functions when it's done: the project-local day and the moment. Done after `date` = late. */
+  doneOn: localDate.nullable().default(null),
+  doneAt: timestamp.nullable().default(null),
   /** Task ids that must finish first (from unlock rules); shown as "waiting on…". */
   dependsOn: z.array(id),
   parentTaskId: id.nullable(),

@@ -8,7 +8,7 @@ import {
 } from '@firebase/rules-unit-testing';
 import firebase from 'firebase/compat/app';
 import 'firebase/compat/firestore';
-import { CHARACTERS, paths, SERVER_ONLY_USER_FIELDS } from '@site-streak/shared';
+import { FREE_CHARACTERS, paths, SERVER_ONLY_USER_FIELDS } from '@site-streak/shared';
 
 const ORG = 'demo-org';
 const OTHER_ORG = 'other-org';
@@ -141,10 +141,19 @@ describe('XP and game state are server-only', () => {
     },
   );
 
-  it('a user can change their own name and avatar, and only those', async () => {
+  it('a user can change their own name, character and costume, and only those', async () => {
     await assertSucceeds(foreman().doc(`${paths.users(ORG)}/f1`).update({ name: 'Grace N.' }));
     await assertSucceeds(foreman().doc(`${paths.users(ORG)}/f1`).update({ avatar: 'blocx' }));
-    for (const avatar of CHARACTERS) await assertSucceeds(foreman().doc(`${paths.users(ORG)}/f1`).update({ avatar }));
+    for (const avatar of FREE_CHARACTERS) await assertSucceeds(foreman().doc(`${paths.users(ORG)}/f1`).update({ avatar }));
+    // Prize characters and costumes only once won.
+    await assertFails(foreman().doc(`${paths.users(ORG)}/f1`).update({ avatar: 'digga' }));
+    await assertFails(foreman().doc(`${paths.users(ORG)}/f1`).update({ costume: 'shades' }));
+    await assertFails(foreman().doc(`${paths.users(ORG)}/f1`).update({ unlockedCostumes: ['shades'] }));
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc(`${paths.users(ORG)}/f1`).update({ unlockedCharacters: ['digga'], unlockedCostumes: ['shades'] });
+    });
+    await assertSucceeds(foreman().doc(`${paths.users(ORG)}/f1`).update({ avatar: 'digga', costume: 'shades' }));
+    await assertSucceeds(foreman().doc(`${paths.users(ORG)}/f1`).update({ costume: null }));
     await assertFails(foreman().doc(`${paths.users(ORG)}/f1`).update({ avatar: 'not-a-character' }));
     await assertFails(foreman().doc(`${paths.users(ORG)}/f1`).update({ name: 'Grace', xpTotal: 999 }));
     await assertFails(foreman().doc(`${paths.users(ORG)}/sm1`).update({ name: 'Hacked' }));
@@ -207,6 +216,15 @@ describe('submissions', () => {
 
   it('cannot pretend to be another author', async () => {
     await assertFails(ref(foreman()).set(submission({ authorId: 'f2' })));
+  });
+
+  it('forms that block early completion: not before the task opens', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc(`${paths.tasks(ORG)}/tLater`).set(taskDoc({ opensAt: Timestamp.fromMillis(Date.now() + 86_400_000) }));
+      await ctx.firestore().doc(`${paths.tasks(ORG)}/tOpened`).set(taskDoc({ opensAt: Timestamp.fromMillis(Date.now() - 1000) }));
+    });
+    await assertFails(ref(foreman(), 'tLater').set(submission({ taskId: 'tLater' })));
+    await assertSucceeds(ref(foreman(), 'tOpened').set(submission({ taskId: 'tOpened' })));
   });
 
   it('the doc id must be the task id', async () => {

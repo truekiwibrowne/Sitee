@@ -4,8 +4,10 @@ import { FieldValue, getFirestore, Timestamp, type QuerySnapshot } from 'firebas
 import {
   answersSchemaFor,
   isoWeekId,
+  localDateIn,
   orgSchema,
   paths,
+  projectSchema,
   reportXpMultiplier,
   REVIEW_XP,
   reviewSchema,
@@ -35,9 +37,24 @@ const NO_REVIEW_STARS: Stars = 2;
 const isDemoColleague = (orgId: string, uid: string) => uid.startsWith(`${orgId}-`);
 
 /** When a report counts as sent: when it was captured, unless it synced more than a day later. */
-function sentAt(sub: Submission): number {
+export function sentAt(sub: Submission): number {
   const captured = sub.capturedAt.toMillis();
   return sub.syncedAt.toMillis() - captured > LATE_SYNC_MS ? sub.syncedAt.toMillis() : captured;
+}
+
+/**
+ * For something done at `at`: the project-local `day`, and the day its XP counts for (daily
+ * cap, league week): the task's day, or an earlier day when a made-ahead task is done early.
+ */
+async function xpDay(orgId: string, task: Task, at: Date) {
+  const day = await projectDay(orgId, task.projectId, at);
+  return { xpDate: day < task.date ? day : task.date, day };
+}
+
+/** The project-local day of a moment. */
+async function projectDay(orgId: string, projectId: string, at: Date) {
+  const project = projectSchema.parse((await getFirestore().doc(`${paths.projects(orgId)}/${projectId}`).get()).data());
+  return localDateIn(project.timezone, at);
 }
 
 /** Stars × earliness (against the task's own due time) × speed. */
@@ -47,10 +64,13 @@ function scoreReport(sub: Submission, task: Task, stars: Stars) {
 }
 
 /**
- * Who reviews a report: someone in the role above the author, covering the task's zone
- * (site managers) or project (everyone else). If that level is empty, the next one up.
+ * Who reviews a report: whoever assigned the task, if they're still on the project; otherwise
+ * someone in the role above the author, covering the task's zone (site managers) or project
+ * (everyone else). If that level is empty, the next one up.
  */
 function findReviewer(projectMembers: QuerySnapshot, task: Task, authorId: string, authorRole: Role) {
+  const assigner = task.assignedById;
+  if (assigner && assigner !== authorId && projectMembers.docs.some((m) => m.id === assigner)) return assigner;
   const above = ROLE_LADDER.slice(ROLE_LADDER.indexOf(authorRole as (typeof ROLE_LADDER)[number]) + 1);
   for (const role of above) {
     const match = projectMembers.docs.find((m) => {
@@ -76,7 +96,10 @@ export async function handleSubmission(orgId: string, submissionId: string) {
   // Today's XP so far, in case this report scores straight away (no review). Read outside the transaction.
   const firstLook = taskSchema.safeParse((await taskRef.get()).data());
   if (!firstLook.success) return;
-  const earnedToday = await xpEarnedOn(orgId, sub.authorId, firstLook.data.date);
+  // `doneOn` is the day it was sent; a task done after its own day is late (and loses that day's lunchboxes).
+  const { xpDate: date, day: doneOn } = await xpDay(orgId, firstLook.data, new Date(sentAt(sub)));
+  const doneAt = Timestamp.fromMillis(sentAt(sub));
+  const earnedToday = await xpEarnedOn(orgId, sub.authorId, date);
 
   const outcome = await db.runTransaction(async (tx) => {
     // Reads first (a transaction rule).
@@ -134,17 +157,17 @@ export async function handleSubmission(orgId: string, submissionId: string) {
         base: task.xp,
         multiplier: xp.multiplier,
         breakdown: xp.breakdown,
-        date: task.date,
+        date,
         dailyCap: org.dailyXpCap,
         earnedToday,
         taskId: sub.taskId,
         reviewId: null,
       });
-      tx.update(taskRef, { status: 'reviewed', submissionId });
-      return { reviewTaskId: null, reviewerId: null, demo: org.demo, scored: true, date: task.date };
+      tx.update(taskRef, { status: 'reviewed', submissionId, doneOn, doneAt });
+      return { reviewTaskId: null, reviewerId: null, demo: org.demo, scored: true, date };
     }
 
-    tx.update(taskRef, { status: 'submitted', submissionId });
+    tx.update(taskRef, { status: 'submitted', submissionId, doneOn, doneAt });
     const reviewTaskId = `review_${sub.taskId}`;
     tx.set(db.doc(`${paths.tasks(orgId)}/${reviewTaskId}`), {
       kind: 'review',
@@ -154,9 +177,13 @@ export async function handleSubmission(orgId: string, submissionId: string) {
       assignedById: null,
       zoneId: task.zoneId,
       projectId: task.projectId,
-      date: task.date,
+      // On the reviewer's path the day the report arrives.
+      date: doneOn,
       dueAt: null,
+      opensAt: null,
       status: 'open',
+      doneOn: null,
+      doneAt: null,
       dependsOn: [],
       parentTaskId: null,
       order: 0,
@@ -201,7 +228,7 @@ export async function handleReview(orgId: string, reviewId: string) {
   const authorTask = taskSchema.parse((await authorTaskRef.get()).data());
   const sub = submissionSchema.parse((await db.doc(`${paths.submissions(orgId)}/${review.submissionId}`).get()).data());
   const xp = scoreReport(sub, authorTask, review.stars);
-  const date = authorTask.date;
+  const { xpDate: date, day: reviewedOn } = await xpDay(orgId, authorTask, new Date());
 
   // The daily cap needs today's totals; aggregations can't run inside the transaction.
   const [authorEarned, reviewerEarned] = await Promise.all([
@@ -248,7 +275,7 @@ export async function handleReview(orgId: string, reviewId: string) {
       earnedToday: reviewerEarned,
       taskId: reviewId,
     });
-    tx.update(reviewTaskRef, { status: 'reviewed' });
+    tx.update(reviewTaskRef, { status: 'reviewed', doneOn: reviewedOn, doneAt: Timestamp.now() });
     tx.update(authorTaskRef, { status: 'reviewed' });
     return { toAuthor, toReviewer };
   });

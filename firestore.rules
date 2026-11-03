@@ -50,15 +50,19 @@ service cloud.firestore {
 
       match /users/{userId} {
         allow read: if inOrg(orgId);
-        // People may change their own name and avatar. Role, projects, zones and all
-        // game state are server-only.
+        // People may change their own name, character and costume. Role, projects, zones and
+        // all game state (including what they've won) are server-only.
         allow update: if inOrg(orgId) && userId == uid()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'avatar'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'avatar', 'costume'])
           && request.resource.data.name is string
           && request.resource.data.name.size() > 0
           && request.resource.data.name.size() <= 80
-          // Keep in step with CHARACTERS in packages/shared/src/characters.ts.
-          && request.resource.data.avatar in ['brix', 'blocx', 'plank', 'bolt', 'mixa', 'cona'];
+          // Keep in step with FREE_CHARACTERS in packages/shared/src/characters.ts; prize
+          // characters and costumes only once won in a lunchbox.
+          && (request.resource.data.avatar in ['brix', 'blocx', 'plank', 'bolt', 'mixa', 'cona']
+            || request.resource.data.avatar in resource.data.get('unlockedCharacters', []))
+          && (request.resource.data.get('costume', null) == null
+            || request.resource.data.costume in resource.data.get('unlockedCostumes', []));
       }
 
       // Admin-managed setup (the admin screens).
@@ -102,6 +106,8 @@ service cloud.firestore {
             && t.assigneeId == uid()
             && t.kind != 'review'
             && t.status in ['open', 'late']
+            // Forms that don't allow doing tasks early: not before the task's day.
+            && (t.get('opensAt', null) == null || request.time >= t.opensAt)
             && d.zoneId == t.zoneId
             && d.templateId == t.templateId
             && d.answers is map

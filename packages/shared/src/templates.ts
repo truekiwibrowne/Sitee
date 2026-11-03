@@ -92,6 +92,7 @@ function upgradeLegacy(input: unknown): unknown {
   v.monthDays ??= [];
   v.yearDates ??= [];
   v.onceDate ??= null;
+  v.allowEarly ??= true;
   v.countsForStreak ??=
     v.category === 'dailyReport' && (v.frequency === 'daily' || v.frequency === 'workday') && (v.dueTimes as unknown[]).length > 0;
   return v;
@@ -121,6 +122,8 @@ export const templateBodySchema = z.object({
   reviewRule: z.enum(REVIEW_RULES),
   /** Missing this form's due time breaks the person's streak (usually just the daily report). */
   countsForStreak: z.boolean(),
+  /** Tasks made ahead can be done before their day. Off: each one opens on its day. */
+  allowEarly: z.boolean(),
   unlockRules: z.array(unlockRuleSchema),
   fields: z
     .array(templateFieldSchema)

@@ -21,7 +21,6 @@ export const SPEED_BONUS = { withinMinutes: 10, multiplier: 1.1 } as const;
 export const REVIEW_XP = 20;
 
 /** What opening the lunchbox gives. */
-export const LUNCHBOX_XP = 25;
 export const MAX_STREAK_FREEZES = 3;
 
 /** XP for a reviewed task from stars alone: base × star multiplier, rounded. */

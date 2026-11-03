@@ -13,6 +13,22 @@ export function TextField({ label, ...props }: { label: string } & InputHTMLAttr
   );
 }
 
+/** A labelled drop-down. */
+export function Select<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
+  return (
+    <label className="flex flex-col gap-1.5 text-sm">
+      {label}
+      <select className={inputClass} value={value} onChange={(e) => onChange(e.target.value as T)}>
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 /** A tick box with a big tap target. */
 export function Check({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
   return (

@@ -20,6 +20,9 @@
   --color-coral-shadow: #c2410c;
   --color-locked: #e6e1d6;
   --color-locked-shadow: #c9c2b3;
+  /* Tasks coming up later, on the path below today's. */
+  --color-sky: #8EC9F2;
+  --color-sky-shadow: #4F93C4;
   --color-locked-ink: #7a7364;
 
   --font-sans: 'Nunito', system-ui, sans-serif;
@@ -39,6 +42,7 @@
   --shadow-node-teal: 0 6px 0 var(--color-teal-shadow);
   --shadow-node-coral: 0 6px 0 var(--color-coral-shadow);
   --shadow-node-locked: 0 6px 0 var(--color-locked-shadow);
+  --shadow-node-sky: 0 6px 0 var(--color-sky-shadow);
 
   /* Brix's moves use Framer Motion; these are the CSS-only effects. */
   --animate-pulse-ring: pulse-ring 1.8s ease-out infinite;

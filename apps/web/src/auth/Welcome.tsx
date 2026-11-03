@@ -12,6 +12,8 @@ export function Welcome() {
   const { user, signOut } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  /** Set when there's no invite, which usually means they're the first from their company. */
+  const [noInvite, setNoInvite] = useState(false);
   const [needsVerify, setNeedsVerify] = useState(false);
   const [verifySent, setVerifySent] = useState(false);
   const [setup, setSetup] = useState(false);
@@ -26,6 +28,7 @@ export function Welcome() {
   async function checkInvite() {
     setBusy(true);
     setError('');
+    setNoInvite(false);
     try {
       // A just-verified email only shows up in the token after a reload.
       await user!.reload();
@@ -36,6 +39,9 @@ export function Welcome() {
       if ((err as { details?: { reason?: string } }).details?.reason === 'unverified') {
         setNeedsVerify(true);
         setError('');
+      } else if ((err as { code?: string }).code === 'functions/not-found') {
+        setNoInvite(true);
+        setSetup(true);
       } else {
         setError(messageOf(err));
       }
@@ -74,6 +80,27 @@ export function Welcome() {
         <h1 className="text-2xl font-black">Welcome{firstName ? `, ${firstName}` : ''}!</h1>
       </div>
 
+      <section className={`flex flex-col gap-3 rounded-card border-2 bg-white p-4 ${setup ? 'border-yellow' : 'border-card-line'}`}>
+        <h2 className="text-lg font-black">First from your company?</h2>
+        <p className="text-muted">Create your company. You’ll be its admin: you add projects, zones and forms, and invite your team by email.</p>
+        {noInvite && (
+          <p role="status" className="rounded-btn bg-cream p-3 font-bold">
+            There’s no invite for {user.email} yet. If nobody from your company uses Site Streak yet, create it here.
+          </p>
+        )}
+        {setup ? (
+          <form onSubmit={(e) => void makeCompany(e)} className="flex flex-col gap-3">
+            <TextField label="Company name" value={companyName} onChange={(e) => setCompanyName(e.target.value)} autoComplete="organization" />
+            <TextField label="Your name" value={yourName} onChange={(e) => setYourName(e.target.value)} autoComplete="name" />
+            <Button type="submit" variant="ink" disabled={busy || !companyName.trim() || !yourName.trim()}>
+              {busy ? 'Setting up…' : 'Create company'}
+            </Button>
+          </form>
+        ) : (
+          <Button onClick={() => setSetup(true)}>Create my company</Button>
+        )}
+      </section>
+
       <section className="flex flex-col gap-3 rounded-card border-2 border-card-line bg-white p-4">
         <h2 className="text-lg font-black">Joining your team?</h2>
         <p className="text-muted">
@@ -91,27 +118,9 @@ export function Welcome() {
             )}
           </div>
         )}
-        <Button onClick={() => void checkInvite()} disabled={busy}>
+        <Button variant="ghost" onClick={() => void checkInvite()} disabled={busy}>
           {busy && !setup ? 'Checking…' : 'Check for my invite'}
         </Button>
-      </section>
-
-      <section className="flex flex-col gap-3 rounded-card border-2 border-card-line bg-white p-4">
-        <h2 className="text-lg font-black">Setting up your company?</h2>
-        {setup ? (
-          <form onSubmit={(e) => void makeCompany(e)} className="flex flex-col gap-3">
-            <TextField label="Company name" value={companyName} onChange={(e) => setCompanyName(e.target.value)} autoComplete="organization" />
-            <TextField label="Your name" value={yourName} onChange={(e) => setYourName(e.target.value)} autoComplete="name" />
-            <p className="text-sm text-muted">You’ll be the admin: you add projects, zones and people.</p>
-            <Button type="submit" variant="ink" disabled={busy || !companyName.trim() || !yourName.trim()}>
-              {busy ? 'Setting up…' : 'Create company'}
-            </Button>
-          </form>
-        ) : (
-          <Button variant="ghost" caps={false} onClick={() => setSetup(true)}>
-            Create a new company
-          </Button>
-        )}
       </section>
 
       <ErrorNote>{error}</ErrorNote>

@@ -1,14 +1,16 @@
 import type { Task } from '@site-streak/shared';
 
 export type NodeState = 'done' | 'current' | 'open' | 'late' | 'locked' | 'excused';
-export type NodeTone = 'yellow' | 'coral';
-export type NodeIcon = 'report' | 'holdPoint' | 'task';
+/** Sky marks tasks due on a later day, so today's stand out. */
+export type NodeTone = 'yellow' | 'coral' | 'sky';
+export type NodeIcon = 'report' | 'holdPoint' | 'task' | 'review';
 
 const icons: Record<NodeIcon | 'check' | 'lock', { d: string; color: string; width: number }> = {
   check: { d: 'M5 12l5 5 9-10', color: '#FFFFFF', width: 3.5 },
   report: { d: 'M7 4h10a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 4h6v3H9zM9 12h6M9 16h4', color: '#24324A', width: 2.5 },
   holdPoint: { d: 'M3 18h18M5 18v-3a7 7 0 0 1 14 0v3M10 8V5h4v3', color: '#FFFFFF', width: 2.5 },
   task: { d: 'M4 18h16M6 18l2-8h8l2 8M10 10V6h4v4', color: '#24324A', width: 2.5 },
+  review: { d: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z', color: '#24324A', width: 2.3 },
   lock: { d: 'M7 11h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2zM8 11V8a4 4 0 0 1 8 0v3', color: '#7A7364', width: 2.5 },
 };
 
@@ -24,20 +26,22 @@ function Icon({ name, size = 30 }: { name: keyof typeof icons; size?: number }) 
 const fill: Record<NodeTone, string> = {
   yellow: 'bg-yellow shadow-node-yellow',
   coral: 'bg-coral shadow-node-coral',
+  sky: 'bg-sky shadow-node-sky',
 };
 
-function subtitle(task: Task, state: NodeState, waitingOn: string | null, pendingSync: boolean, dueLabel: string | null) {
+function subtitle(task: Task, state: NodeState, waitingOn: string | null, pendingSync: boolean, dueLabel: string | null, upcoming: boolean, lockedNote: string | null) {
   switch (state) {
     case 'done':
       if (pendingSync) return 'Saved · sends when you have signal';
       return task.status === 'submitted' ? `Sent for review · +${task.xp} XP` : `Done · +${task.xp} XP`;
     case 'locked':
-      return waitingOn ? `Waiting on ${waitingOn.toLowerCase()}` : 'Locked for now';
+      return lockedNote ?? (waitingOn ? `Waiting on ${waitingOn.toLowerCase()}` : 'Locked for now');
     case 'late':
-      return `Late · submit now · +${task.xp} XP`;
+      return `Late · do it now for less XP`;
     case 'excused':
-      return 'Excused today';
+      return 'Excused';
     default:
+      if (upcoming) return `Coming up · tap to get ahead · +${task.xp} XP`;
       return `${dueLabel ? `Due ${dueLabel}` : 'Tap to start'} · +${task.xp} XP`;
   }
 }
@@ -56,14 +60,18 @@ type Props = {
   zoneName?: string | null;
   /** e.g. "8 am", in the project's time. */
   dueLabel?: string | null;
+  /** Due on a later day: can be done early. */
+  upcoming?: boolean;
+  /** Why a locked task is locked, e.g. "Opens on its day". */
+  lockedNote?: string | null;
   onOpen: () => void;
   /** For finished tasks with a report: opens what was sent. */
   onView?: () => void;
 };
 
 /** One stop on the day's winding task path. */
-export function TaskNode({ task, state, tone, icon, offset, waitingOn, pendingSync = false, zoneName, dueLabel = null, onOpen, onView }: Props) {
-  const label = subtitle(task, state, waitingOn, pendingSync, dueLabel);
+export function TaskNode({ task, state, tone, icon, offset, waitingOn, pendingSync = false, zoneName, dueLabel = null, upcoming = false, lockedNote = null, onOpen, onView }: Props) {
+  const label = subtitle(task, state, waitingOn, pendingSync, dueLabel, upcoming, lockedNote);
 
   let circle;
   if (state === 'done') {

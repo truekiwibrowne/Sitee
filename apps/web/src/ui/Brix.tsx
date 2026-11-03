@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { motion, useReducedMotion, type TargetAndTransition } from 'framer-motion';
-import { CHARACTER_INFO, type CharacterId } from '@site-streak/shared';
+import { CHARACTER_INFO, COSTUME_INFO, type CharacterId, type CostumeId } from '@site-streak/shared';
 
 export type BrixMood = 'idle' | 'cheer' | 'worried' | 'sleeping' | 'flip' | 'still';
 
@@ -120,12 +120,84 @@ const BODIES: Record<CharacterId, ReactNode> = {
       <rect x="10" y="102" width="100" height="10" rx="4" fill="#E25C3B" {...line} />
     </>
   ),
+  // Prize characters, won in lunchboxes.
+  // A digger bucket with teeth and hinge pins.
+  digga: (
+    <>
+      <path d="M42 106l4 8 4-8M56 106l4 8 4-8M70 106l4 8 4-8" fill="#B9C0C9" {...line} />
+      <path d="M18 42h84v38q0 26-26 26H44q-26 0-26-26z" fill="#FFC93C" {...line} />
+      <path d="M18 54h84" stroke="#D69E00" strokeWidth="4" />
+      <circle cx="38" cy="34" r="7" fill="#8E97A3" {...line} />
+      <circle cx="82" cy="34" r="7" fill="#8E97A3" {...line} />
+    </>
+  ),
+  // A green wheelbarrow tray on its wheel.
+  barrow: (
+    <>
+      <path d="M100 52l14-10" stroke={ink} strokeWidth="5" strokeLinecap="round" />
+      <circle cx="60" cy="104" r="11" fill="#5A6478" {...line} />
+      <circle cx="60" cy="104" r="3" fill="#FFFFFF" />
+      <path d="M12 48h96l-16 46H28z" fill="#4CB860" {...line} />
+      <path d="M20 58h80" stroke="#2F8A43" strokeWidth="3.5" strokeLinecap="round" />
+    </>
+  ),
+  // A tape measure: yellow case, red button, a bit of tape pulled out.
+  tapey: (
+    <>
+      <rect x="50" y="32" width="20" height="10" rx="4" fill="#E25C3B" {...line} />
+      <rect x="22" y="40" width="76" height="68" rx="24" fill="#FFC93C" {...line} />
+      <rect x="90" y="94" width="26" height="10" rx="2" fill="#FFF1B8" {...line} />
+      <path d="M98 94v5M104 94v4M110 94v5" stroke={ink} strokeWidth="2" />
+    </>
+  ),
+  // A spirit level with its bubble vial on top.
+  lev: (
+    <>
+      <rect x="6" y="54" width="108" height="42" rx="8" fill="#5BA7E8" {...line} />
+      <path d="M8 58h10v34H8M112 58h-10v34h10" fill="#24324A" opacity="0.65" />
+      <rect x="46" y="42" width="28" height="16" rx="8" fill="#C8F2C2" {...line} />
+      <circle cx="62" cy="50" r="4" fill="#FFFFFF" stroke={ink} strokeWidth="2" />
+    </>
+  ),
 };
 
-const describeCharacter = (id: CharacterId) => CHARACTER_INFO[id].name;
+/** Costumes, drawn over the shared face so they fit every character. */
+const COSTUMES: Record<CostumeId, ReactNode> = {
+  shades: (
+    <>
+      <path d="M26 68h8M86 68h8M58 69h4" stroke={ink} strokeWidth="3.5" strokeLinecap="round" />
+      <path d="M33 64h25v7a12.5 11 0 0 1-25 0zM62 64h25v7a12.5 11 0 0 1-25 0z" fill={ink} />
+      <path d="M38 67l5 0M67 67l5 0" stroke="#FFFFFF" strokeWidth="2.5" strokeLinecap="round" opacity="0.7" />
+    </>
+  ),
+  goggles: (
+    <>
+      <path d="M14 72h20M86 72h20" stroke="#FF7A59" strokeWidth="5" strokeLinecap="round" />
+      <rect x="32" y="60" width="56" height="24" rx="11" fill="#BDE8FF" opacity="0.55" stroke={ink} strokeWidth="3" />
+      <path d="M60 61v22" stroke={ink} strokeWidth="2.5" />
+    </>
+  ),
+  moustache: <path d="M60 81q-7-6-15-1q-6 4-11 0q3 8 13 7q8-1 13-5q5 4 13 5q10 1 13-7q-5 4-11 0q-8-5-15 1z" fill="#5A3A28" stroke={ink} strokeWidth="2" strokeLinejoin="round" />,
+  bowtie: (
+    <>
+      <path d="M60 102l-13-8v16zM60 102l13-8v16z" fill="#E8483B" stroke={ink} strokeWidth="3" strokeLinejoin="round" />
+      <circle cx="60" cy="102" r="4" fill="#E8483B" stroke={ink} strokeWidth="3" />
+    </>
+  ),
+  dustMask: (
+    <>
+      <path d="M41 83L24 74M79 83l17-9" stroke={ink} strokeWidth="2.5" strokeLinecap="round" />
+      <path d="M40 80q20-7 40 0v9q-20 15-40 0z" fill="#FFFFFF" stroke={ink} strokeWidth="3" strokeLinejoin="round" />
+      <path d="M50 86h20" stroke="#B9C0C9" strokeWidth="2.5" strokeLinecap="round" />
+    </>
+  ),
+};
+
+const describeCharacter = (id: CharacterId, costume: CostumeId | null) =>
+  costume ? `${CHARACTER_INFO[id].name} in ${COSTUME_INFO[costume].name.toLowerCase()}` : CHARACTER_INFO[id].name;
 
 /** A character from the cast, with moods. People's chosen character guides them on Today. */
-export function Character({ id = 'brix', mood = 'idle', size = 92 }: { id?: CharacterId; mood?: BrixMood; size?: number }) {
+export function Character({ id = 'brix', mood = 'idle', size = 92, costume = null }: { id?: CharacterId; mood?: BrixMood; size?: number; costume?: CostumeId | null }) {
   const still = useReducedMotion() ?? false;
   const m = mouth[mood];
   const eyesOpen = mood !== 'sleeping';
@@ -138,7 +210,7 @@ export function Character({ id = 'brix', mood = 'idle', size = 92 }: { id?: Char
       height={size}
       viewBox="0 0 120 120"
       role="img"
-      aria-label={`${describeCharacter(id)}, ${describe[mood]}`}
+      aria-label={`${describeCharacter(id, costume)}, ${describe[mood]}`}
       animate={still ? undefined : bodyMotion[mood]}
       style={{ transformOrigin: '50% 90%', flexShrink: 0, overflow: 'visible' }}
     >
@@ -163,6 +235,7 @@ export function Character({ id = 'brix', mood = 'idle', size = 92 }: { id?: Char
       <circle cx="35" cy="87" r="5" fill="#FF5D7A" opacity="0.35" />
       <circle cx="85" cy="87" r="5" fill="#FF5D7A" opacity="0.35" />
       <path d={m.d} fill={m.fill} stroke={ink} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+      {costume && COSTUMES[costume]}
     </motion.svg>
   );
 }
