@@ -30,7 +30,7 @@ function signedInWithEmail(request: CallableRequest) {
   return { uid: auth.uid, email, verified: auth.token.email_verified === true, claims: auth.token as Claims };
 }
 
-function requireAdmin(request: CallableRequest): { uid: string; orgId: string } {
+export function requireAdmin(request: CallableRequest): { uid: string; orgId: string } {
   const claims = request.auth?.token as Claims | undefined;
   if (!request.auth || !claims?.orgId || claims.role !== 'admin') {
     throw new HttpsError('permission-denied', 'Only your company admin can do this.');

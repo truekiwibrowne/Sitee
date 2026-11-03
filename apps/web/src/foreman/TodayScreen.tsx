@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import {
+  ASSIGNS_TO,
   dayHalves,
   formatTimeOfDay,
   isCleared,
@@ -376,7 +377,7 @@ export function TodayScreen({ orgId, uid, visible, onOpenTask, onViewSubmission,
           {pendingPhotos} {pendingPhotos === 1 ? 'photo' : 'photos'} waiting to upload
         </p>
       )}
-      {user.role !== 'foreman' && (
+      {ASSIGNS_TO[user.role].length > 0 && (
         <Button variant="ghost" caps={false} onClick={onAssign}>
           + Assign a task
         </Button>

@@ -5,6 +5,15 @@ export const ROLES = [...ROLE_LADDER, 'admin'] as const;
 
 export type Role = (typeof ROLES)[number];
 
+/** Who each role can assign tasks to. */
+export const ASSIGNS_TO: Record<Role, readonly Role[]> = {
+  foreman: [],
+  siteManager: ['foreman'],
+  projectManager: ['siteManager', 'foreman'],
+  constructionManager: ['projectManager', 'siteManager'],
+  admin: ['constructionManager', 'projectManager', 'siteManager', 'foreman'],
+};
+
 export const ROLE_LABEL: Record<Role, string> = {
   foreman: 'Foreman',
   siteManager: 'Site manager',

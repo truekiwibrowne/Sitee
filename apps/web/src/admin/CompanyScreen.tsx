@@ -1,15 +1,30 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
-import { addDoc, collection, doc, serverTimestamp, updateDoc } from 'firebase/firestore';
-import { orgSchema, paths, projectSchema, zoneSchema } from '@site-streak/shared';
-import { db } from '../lib/firebase';
-import { useDocData, useQueryData } from '../data/useFirestore';
-import { Button } from '../ui/Button';
-import { ErrorNote, inputClass, TextField } from '../ui/Field';
+import { useState, type FormEvent, type ReactNode } from "react";
+import {
+  addDoc,
+  collection,
+  doc,
+  serverTimestamp,
+  updateDoc,
+} from "firebase/firestore";
+import {
+  DEFAULT_KNOCK_OFF_TIME,
+  DEFAULT_LUNCH_TIME,
+  orgSchema,
+  paths,
+  projectSchema,
+  zoneSchema,
+  type Project,
+} from "@site-streak/shared";
+import { db } from "../lib/firebase";
+import { deleteProject, messageOf, updateProject } from "./api";
+import { useDocData, useQueryData } from "../data/useFirestore";
+import { Button } from "../ui/Button";
+import { ErrorNote, inputClass, TextField } from "../ui/Field";
 
 // Admin: the company's name, and its projects and their zones.
 
 const deviceTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-const timeZones = Intl.supportedValuesOf('timeZone');
+const timeZones = Intl.supportedValuesOf("timeZone");
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -23,16 +38,23 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function CompanyName({ orgId }: { orgId: string }) {
   const { data: org } = useDocData(paths.org(orgId), orgSchema);
   const [name, setName] = useState<string | null>(null);
-  const value = name ?? org?.name ?? '';
+  const value = name ?? org?.name ?? "";
   const changed = name !== null && name.trim() !== org?.name;
   return (
     <div className="flex gap-2">
-      <input aria-label="Company name" className={inputClass} value={value} onChange={(e) => setName(e.target.value)} />
+      <input
+        aria-label="Company name"
+        className={inputClass}
+        value={value}
+        onChange={(e) => setName(e.target.value)}
+      />
       {changed && (
         <Button
           variant="ink"
           onClick={() => {
-            void updateDoc(doc(db, paths.org(orgId)), { name: value.trim() }).catch(console.error);
+            void updateDoc(doc(db, paths.org(orgId)), {
+              name: value.trim(),
+            }).catch(console.error);
             setName(null);
           }}
         >
@@ -44,16 +66,27 @@ function CompanyName({ orgId }: { orgId: string }) {
 }
 
 function AddZone({ orgId, projectId }: { orgId: string; projectId: string }) {
-  const [name, setName] = useState('');
+  const [name, setName] = useState("");
   async function add(e: FormEvent) {
     e.preventDefault();
     if (!name.trim()) return;
-    await addDoc(collection(db, paths.zones(orgId)), { name: name.trim(), projectId, geofence: null, createdAt: serverTimestamp() });
-    setName('');
+    await addDoc(collection(db, paths.zones(orgId)), {
+      name: name.trim(),
+      projectId,
+      geofence: null,
+      createdAt: serverTimestamp(),
+    });
+    setName("");
   }
   return (
     <form onSubmit={(e) => void add(e)} className="flex gap-2">
-      <input aria-label="New zone name" placeholder="e.g. Block A, Level 2" className={inputClass} value={name} onChange={(e) => setName(e.target.value)} />
+      <input
+        aria-label="New zone name"
+        placeholder="e.g. Block A, Level 2"
+        className={inputClass}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+      />
       <Button type="submit" variant="ghost" disabled={!name.trim()}>
         Add
       </Button>
@@ -62,10 +95,10 @@ function AddZone({ orgId, projectId }: { orgId: string; projectId: string }) {
 }
 
 function AddProject({ orgId, onDone }: { orgId: string; onDone: () => void }) {
-  const [name, setName] = useState('');
-  const [address, setAddress] = useState('');
+  const [name, setName] = useState("");
+  const [address, setAddress] = useState("");
   const [timezone, setTimezone] = useState(deviceTimeZone);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
 
   async function add(e: FormEvent) {
     e.preventDefault();
@@ -80,27 +113,35 @@ function AddProject({ orgId, onDone }: { orgId: string; onDone: () => void }) {
       onDone();
     } catch (err) {
       console.error(err);
-      setError('Couldn’t add the project. Check your signal and try again.');
+      setError("Couldn’t add the project. Check your signal and try again.");
     }
   }
 
   return (
-    <form onSubmit={(e) => void add(e)} className="flex flex-col gap-3 rounded-card border-2 border-yellow bg-white p-4">
-      <TextField label="Project name" placeholder="e.g. Riverside Apartments" value={name} onChange={(e) => setName(e.target.value)} />
-      <TextField label="Address (optional)" value={address} onChange={(e) => setAddress(e.target.value)} />
-      <label className="flex flex-col gap-1.5 text-sm">
-        Timezone (due times and streaks follow it)
-        <select className={inputClass} value={timezone} onChange={(e) => setTimezone(e.target.value)}>
-          {timeZones.map((tz) => (
-            <option key={tz} value={tz}>
-              {tz.replaceAll('_', ' ')}
-            </option>
-          ))}
-        </select>
-      </label>
+    <form
+      onSubmit={(e) => void add(e)}
+      className="flex flex-col gap-3 rounded-card border-2 border-yellow bg-white p-4"
+    >
+      <TextField
+        label="Project name"
+        placeholder="e.g. Riverside Apartments"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+      />
+      <TextField
+        label="Address (optional)"
+        value={address}
+        onChange={(e) => setAddress(e.target.value)}
+      />
+      <TimeZonePicker value={timezone} onChange={setTimezone} />
       <ErrorNote>{error}</ErrorNote>
       <div className="flex gap-2">
-        <Button type="submit" variant="ink" className="flex-1" disabled={!name.trim()}>
+        <Button
+          type="submit"
+          variant="ink"
+          className="flex-1"
+          disabled={!name.trim()}
+        >
           Add project
         </Button>
         <Button variant="ghost" onClick={onDone}>
@@ -111,10 +152,180 @@ function AddProject({ orgId, onDone }: { orgId: string; onDone: () => void }) {
   );
 }
 
+function TimeZonePicker({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (tz: string) => void;
+}) {
+  return (
+    <label className="flex flex-col gap-1.5 text-sm">
+      Time zone (due times and streaks follow it)
+      <select
+        className={inputClass}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      >
+        {timeZones.map((tz) => (
+          <option key={tz} value={tz}>
+            {tz.replaceAll("_", " ")}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/** Rename a project, change its address, time zone and break times, or delete it. */
+function EditProject({
+  projectId,
+  project,
+  onDone,
+}: {
+  projectId: string;
+  project: Project;
+  onDone: (note?: string) => void;
+}) {
+  const [name, setName] = useState(project.name);
+  const [address, setAddress] = useState(project.address);
+  const [timezone, setTimezone] = useState(project.timezone);
+  const [lunchTime, setLunchTime] = useState(
+    project.lunchTime ?? DEFAULT_LUNCH_TIME,
+  );
+  const [knockOffTime, setKnockOffTime] = useState(
+    project.knockOffTime ?? DEFAULT_KNOCK_OFF_TIME,
+  );
+  const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [error, setError] = useState("");
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const { data } = await updateProject({
+        projectId,
+        name: name.trim(),
+        address: address.trim(),
+        timezone,
+        lunchTime,
+        knockOffTime,
+      });
+      onDone(
+        data.moved
+          ? `Saved. ${data.moved} upcoming ${data.moved === 1 ? "task moves" : "tasks move"} to the new time zone.`
+          : "Saved.",
+      );
+    } catch (err) {
+      setError(messageOf(err));
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    if (!confirmDelete) {
+      setConfirmDelete(true);
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const { data } = await deleteProject({ projectId });
+      onDone(
+        `${project.name} deleted, with ${data.zonesRemoved} ${data.zonesRemoved === 1 ? "zone" : "zones"} and ${data.tasksRemoved} tasks still to do.`,
+      );
+    } catch (err) {
+      setError(messageOf(err));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form
+      onSubmit={(e) => void save(e)}
+      className="flex flex-col gap-3 rounded-card border-2 border-yellow bg-white p-4"
+    >
+      <TextField
+        label="Project name"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+      />
+      <TextField
+        label="Address"
+        value={address}
+        onChange={(e) => setAddress(e.target.value)}
+      />
+      <TimeZonePicker value={timezone} onChange={setTimezone} />
+      {timezone !== project.timezone && (
+        <p className="text-sm text-muted">
+          Upcoming tasks keep their clock times (a 6 pm report stays 6 pm) in
+          the new zone.
+        </p>
+      )}
+      <div className="grid grid-cols-2 gap-2">
+        <TextField
+          label="Lunch (lunchbox 1)"
+          type="time"
+          value={lunchTime}
+          onChange={(e) => setLunchTime(e.target.value)}
+        />
+        <TextField
+          label="Knock-off (lunchbox 2)"
+          type="time"
+          value={knockOffTime}
+          onChange={(e) => setKnockOffTime(e.target.value)}
+        />
+      </div>
+      <ErrorNote>{error}</ErrorNote>
+      <div className="flex gap-2">
+        <Button
+          type="submit"
+          variant="ink"
+          className="flex-1"
+          disabled={busy || !name.trim()}
+        >
+          {busy ? "Saving…" : "Save"}
+        </Button>
+        <Button variant="ghost" onClick={() => onDone()}>
+          Cancel
+        </Button>
+      </div>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => void remove()}
+        className="min-h-11 font-bold text-coral-shadow underline"
+      >
+        {confirmDelete
+          ? "Tap again to delete this project for good"
+          : "Delete project"}
+      </button>
+      {confirmDelete && (
+        <p className="text-sm text-muted">
+          Deletes its zones and every task still to do, and takes it off
+          everyone’s list. Reports already sent are kept.
+        </p>
+      )}
+    </form>
+  );
+}
+
 export function CompanyScreen({ orgId }: { orgId: string }) {
-  const { data: projects } = useQueryData(collection(db, paths.projects(orgId)), `${orgId}/projects`, projectSchema);
-  const { data: zones } = useQueryData(collection(db, paths.zones(orgId)), `${orgId}/zones`, zoneSchema);
+  const { data: projects } = useQueryData(
+    collection(db, paths.projects(orgId)),
+    `${orgId}/projects`,
+    projectSchema,
+  );
+  const { data: zones } = useQueryData(
+    collection(db, paths.zones(orgId)),
+    `${orgId}/zones`,
+    zoneSchema,
+  );
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
 
   return (
     <div className="flex flex-col gap-6 px-5 pt-[max(20px,env(safe-area-inset-top))] pb-8">
@@ -126,26 +337,68 @@ export function CompanyScreen({ orgId }: { orgId: string }) {
 
       <Section title="Projects and zones">
         {projects.length === 0 && !adding && (
-          <p className="text-muted">Add your first project. Then add its zones (blocks, levels, areas) and invite your team.</p>
+          <p className="text-muted">
+            Add your first project. Then add its zones (blocks, levels, areas)
+            and invite your team.
+          </p>
         )}
-        {projects.map((p) => (
-          <div key={p.id} className="flex flex-col gap-3 rounded-card border-2 border-card-line bg-white p-4">
-            <div>
-              <h3 className="text-lg font-black">{p.name}</h3>
-              <p className="text-sm text-muted">{[p.address, p.timezone.replaceAll('_', ' ')].filter(Boolean).join(' · ')}</p>
+        {note && (
+          <p
+            role="status"
+            className="rounded-card bg-white px-4 py-3 font-bold"
+          >
+            {note}
+          </p>
+        )}
+        {projects.map((p) =>
+          editing === p.id ? (
+            <EditProject
+              key={p.id}
+              projectId={p.id}
+              project={p}
+              onDone={(message) => {
+                setEditing(null);
+                setNote(message ?? null);
+              }}
+            />
+          ) : (
+            <div
+              key={p.id}
+              className="flex flex-col gap-3 rounded-card border-2 border-card-line bg-white p-4"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h3 className="text-lg font-black">{p.name}</h3>
+                  <p className="text-sm text-muted">
+                    {[p.address, p.timezone.replaceAll("_", " ")]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEditing(p.id)}
+                  className="min-h-11 shrink-0 px-2 font-bold text-muted underline"
+                >
+                  Edit
+                </button>
+              </div>
+              <ul className="flex flex-wrap gap-2">
+                {zones
+                  .filter((z) => z.projectId === p.id)
+                  .map((z) => (
+                    <li
+                      key={z.id}
+                      className="rounded-full border-2 border-card-line bg-cream px-3 py-1 text-sm font-black"
+                    >
+                      {z.name}
+                    </li>
+                  ))}
+              </ul>
+              <AddZone orgId={orgId} projectId={p.id} />
             </div>
-            <ul className="flex flex-wrap gap-2">
-              {zones
-                .filter((z) => z.projectId === p.id)
-                .map((z) => (
-                  <li key={z.id} className="rounded-full border-2 border-card-line bg-cream px-3 py-1 text-sm font-black">
-                    {z.name}
-                  </li>
-                ))}
-            </ul>
-            <AddZone orgId={orgId} projectId={p.id} />
-          </div>
-        ))}
+          ),
+        )}
         {adding ? (
           <AddProject orgId={orgId} onDone={() => setAdding(false)} />
         ) : (
@@ -154,7 +407,6 @@ export function CompanyScreen({ orgId }: { orgId: string }) {
           </Button>
         )}
       </Section>
-
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { collection } from 'firebase/firestore';
 import {
   CATEGORY_LABEL,
@@ -16,7 +16,9 @@ import {
 import { db } from '../lib/firebase';
 import { useQueryData } from '../data/useFirestore';
 import { Button } from '../ui/Button';
+import { ErrorNote } from '../ui/Field';
 import { BLANK_FORM, FormEditor } from './FormEditor';
+import { downloadFormExcel, readFormExcel } from './formExcel';
 
 // Admin: the company's forms (toolbox talks, inspections, audits…) and the starter library.
 
@@ -41,6 +43,20 @@ export function FormsScreen({ orgId }: { orgId: string }) {
   const { data: forms } = useQueryData(collection(db, paths.taskTemplates(orgId)), `${orgId}/templates`, taskTemplateSchema);
   const { data: projects } = useQueryData(collection(db, paths.projects(orgId)), `${orgId}/projects`, projectSchema);
   const [editing, setEditing] = useState<Editing>(null);
+  const [problems, setProblems] = useState<string[]>([]);
+  const [reading, setReading] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  async function upload(file: File | undefined) {
+    if (!file) return;
+    setReading(true);
+    setProblems([]);
+    const { form, problems } = await readFormExcel(file, projects);
+    setReading(false);
+    if (fileInput.current) fileInput.current.value = '';
+    if (form) setEditing({ id: null, isNew: true, body: form });
+    else setProblems(problems);
+  }
 
   if (editing && editing !== 'pick') {
     return <FormEditor orgId={orgId} formId={editing.id} isNew={editing.isNew} initial={editing.body} projects={projects} onDone={() => setEditing(null)} />;
@@ -48,7 +64,8 @@ export function FormsScreen({ orgId }: { orgId: string }) {
 
   const projectNames = (t: TaskTemplate) =>
     t.projectIds.length === 0 ? 'All projects' : t.projectIds.map((id) => projects.find((p) => p.id === id)?.name).filter(Boolean).join(', ');
-  const used = new Set(forms.map((f) => f.id));
+  const shown = forms.filter((f) => !f.deleted);
+  const used = new Set(shown.map((f) => f.id));
   // The body schema drops id and createdAt, leaving what the editor changes.
   const bodyOf = (f: TaskTemplate): TemplateBody => templateBodySchema.parse(f);
 
@@ -65,6 +82,29 @@ export function FormsScreen({ orgId }: { orgId: string }) {
           <Button variant="ghost" caps={false} onClick={() => setEditing({ id: null, isNew: true, body: BLANK_FORM })}>
             A blank form
           </Button>
+          <Button variant="ghost" caps={false} disabled={reading} onClick={() => fileInput.current?.click()}>
+            {reading ? 'Reading…' : 'From an Excel file'}
+          </Button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            className="hidden"
+            onChange={(e) => void upload(e.target.files?.[0])}
+          />
+          <button type="button" onClick={() => void downloadFormExcel(BLANK_FORM, projects)} className="min-h-11 self-start text-sm font-bold text-muted underline">
+            Download the Excel template
+          </button>
+          {problems.length > 0 && (
+            <ErrorNote>
+              <span className="block font-black">Fix these in the file, then upload it again:</span>
+              <span className="mt-1 flex flex-col gap-1">
+                {problems.map((p) => (
+                  <span key={p}>• {p}</span>
+                ))}
+              </span>
+            </ErrorNote>
+          )}
           {Object.entries(STARTER_FORMS)
             .filter(([id]) => !used.has(id))
             .map(([id, starter]) => (
@@ -93,7 +133,7 @@ export function FormsScreen({ orgId }: { orgId: string }) {
       )}
 
       <ul className="flex flex-col gap-2">
-        {forms.map((f) => (
+        {shown.map((f) => (
           <li key={f.id}>
             <button
               type="button"

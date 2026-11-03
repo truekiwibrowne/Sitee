@@ -6,6 +6,8 @@ export * from './xp.js';
 export * from './people.js';
 export * from './templates.js';
 export * from './formLibrary.js';
+export * from './formSheet.js';
+export * from './assignSheet.js';
 export * from './work.js';
 export * from './game.js';
 export * from './training.js';

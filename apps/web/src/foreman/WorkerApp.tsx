@@ -9,8 +9,8 @@ import { BottomNav, FOREMAN_TABS, type ForemanTab } from '../shell/BottomNav';
 import { ComingSoon, MeScreen } from '../shell/SimpleScreens';
 import { TodayScreen } from './TodayScreen';
 
-/** The app for everyone who does the work (foremen up to construction managers): Today with
- * their tasks and reviews, Learn, League and Me, plus the report form, reviews and past reports. */
+/** The app for everyone who does the work (foremen up to construction managers): Today (lessons included) with
+ * their tasks and reviews, League and Me, plus the report form, reviews and past reports. */
 export function WorkerApp({ orgId, uid }: { orgId: string; uid: string }) {
   const [tab, setTab] = useState<ForemanTab>('today');
   const [openTask, setOpenTask] = useState<(Task & { id: string }) | null>(null);
@@ -75,7 +75,6 @@ export function WorkerApp({ orgId, uid }: { orgId: string; uid: string }) {
       <div className={`mx-auto min-h-dvh max-w-[430px] flex-col ${overlay ? 'hidden' : 'flex'}`}>
         <main className="flex flex-1 flex-col pt-[env(safe-area-inset-top)]">
           {tab === 'today' && <TodayScreen orgId={orgId} uid={uid} visible={!overlay} onOpenTask={setOpenTask} onViewSubmission={setViewing} onReview={setReviewing} onAssign={() => setAssigning(true)} flash={flash} />}
-          {tab === 'learn' && <ComingSoon title="Learn" blurb="Lessons your site manager assigns will show up here." />}
           {tab === 'league' && <ComingSoon title="League" blurb="This week’s league table is on its way." />}
           {tab === 'me' && <MeScreen onOpenSubmission={setViewing} />}
         </main>

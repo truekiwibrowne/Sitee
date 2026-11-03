@@ -18,13 +18,16 @@ import {
   STARTER_FORMS,
   addDays,
   recurringTaskId,
+  monthEndOf,
+  scheduleTaskId,
   type DemoPerson,
 } from '@site-streak/shared';
 import { handleReview, handleSubmission } from '../../functions/src/work.js';
 import { runHourlyTick } from '../../functions/src/daily.js';
 import { openLunchboxFor } from '../../functions/src/lunchbox.js';
 import { cleanupExpiredDemos } from '../../functions/src/demo.js';
-import { assignTask } from '../../functions/src/assign.js';
+import { assignBulk, assignTask } from '../../functions/src/assign.js';
+import { deleteForm, deleteProject, updateProject } from '../../functions/src/projects.js';
 import { claimInvite, createCompany, inviteMember, removeMember, updateMember } from '../../functions/src/admin.js';
 
 beforeAll(() => {
@@ -356,12 +359,105 @@ describe('assigning tasks', () => {
     expect((await get(`${paths.tasks(orgId)}/review_${taskId}`)).assigneeId).toBe(uid('projectManager'));
   });
 
+  it('follows the ladder: construction managers assign project and site managers, admins anyone', async () => {
+    const { orgId, uid } = await seedOrg();
+    await expect(assignTask.run(as(uid('constructionManager'), 'constructionManager', orgId, job(uid)))).rejects.toThrow(/roles below you/);
+    const visit = { ...job(uid), formId: 'monthly-site-visit', assigneeId: uid('constructionManager'), zoneId: null };
+    await expect(assignTask.run(as(uid('projectManager'), 'projectManager', orgId, visit))).rejects.toThrow(/roles below you/);
+    const { taskId } = await assignTask.run(as(uid('admin'), 'admin', orgId, visit));
+    expect((await get(`${paths.tasks(orgId)}/${taskId}`)).assigneeId).toBe(uid('constructionManager'));
+  });
+
   it('refuses: foremen assigning, zones you don’t cover, and past days', async () => {
     const { orgId, uid } = await seedOrg();
     await expect(assignTask.run(as(uid('foreman'), 'foreman', orgId, job(uid)))).rejects.toThrow(/below you/);
     await db().doc(`${paths.users(orgId)}/${uid('siteManager')}`).update({ zoneIds: ['zone-b'] });
     await expect(assignTask.run(as(uid('siteManager'), 'siteManager', orgId, job(uid)))).rejects.toThrow(/don’t cover/);
     await expect(assignTask.run(as(uid('projectManager'), 'projectManager', orgId, { ...job(uid), date: addDays(today(), -1) }))).rejects.toThrow(/Pick a day/);
+  });
+});
+
+describe('bulk assigning (the Excel sheet)', () => {
+  const as = (uid: string, role: string, orgId: string, data: Record<string, unknown>) =>
+    ({ auth: { uid, token: { orgId, role } }, data }) as unknown as CallableRequest;
+  const row = (over: Record<string, unknown>) => ({
+    line: 2,
+    formId: 'rebar-hold-point',
+    projectId: 'riverside',
+    zoneId: 'zone-a',
+    from: today(),
+    to: null,
+    repeat: 'once',
+    weekdays: [],
+    monthDays: [],
+    dueTime: '10:00',
+    ...over,
+  });
+
+  it('one-offs become tasks, repeating jobs schedules; the hourly job carries them into next month', async () => {
+    const { orgId, uid } = await seedOrg();
+    const end = monthEndOf(today());
+    const rows = [
+      row({ assigneeId: uid('foreman'), from: addDays(today(), 1) }),
+      row({ line: 3, assigneeId: uid('foreman'), repeat: 'daily', to: addDays(today(), 400), dueTime: '15:00' }),
+    ];
+    const result = await assignBulk.run(as(uid('siteManager'), 'siteManager', orgId, { rows }));
+    const daysLeft = (Date.parse(end) - Date.parse(today())) / 86_400_000 + 1;
+    expect(result).toEqual({ problems: [], schedules: 1, tasks: 1 + daysLeft });
+    const schedules = await db().collection(paths.schedules(orgId)).get();
+    expect(schedules.docs[0]!.data()).toMatchObject({ assigneeId: uid('foreman'), assignedById: uid('siteManager'), repeat: 'daily', dueTime: '15:00' });
+
+    const firstOfNext = addDays(end, 1);
+    await runHourlyTick(new Date(zonedTimeToUtc(firstOfNext, '06:00', DEMO_TIMEZONE)));
+    const next = await get(`${paths.tasks(orgId)}/${scheduleTaskId(firstOfNext, schedules.docs[0]!.id, '15:00', 'zone-a', uid('foreman'))}`);
+    expect(next).toMatchObject({ kind: 'assigned', status: 'open', assignedById: uid('siteManager'), templateId: 'rebar-hold-point' });
+  });
+
+  it('all or nothing: any row with a problem and nothing is saved', async () => {
+    const { orgId, uid } = await seedOrg();
+    const before = (await db().collection(paths.tasks(orgId)).get()).size;
+    const rows = [row({ assigneeId: uid('foreman') }), row({ line: 3, assigneeId: uid('foreman'), repeat: 'weekly', to: addDays(today(), 30) })];
+    const result = await assignBulk.run(as(uid('siteManager'), 'siteManager', orgId, { rows }));
+    expect(result).toEqual({ problems: ['Row 3: Say which days of the week.'], tasks: 0, schedules: 0 });
+    expect((await db().collection(paths.tasks(orgId)).get()).size).toBe(before);
+    expect((await db().collection(paths.schedules(orgId)).get()).size).toBe(0);
+    // Construction managers don't assign foremen.
+    const cm = await assignBulk.run(as(uid('constructionManager'), 'constructionManager', orgId, { rows: [rows[0]] }));
+    expect(cm.problems).toEqual(['Row 2: You can only assign tasks to the roles below you.']);
+  });
+});
+
+describe('admin: projects and forms', () => {
+  const asAdmin = (orgId: string, data: Record<string, unknown>) => ({ auth: { uid: 'a', token: { orgId, role: 'admin' } }, data }) as unknown as CallableRequest;
+
+  it('a new time zone keeps upcoming tasks at the same clock time', async () => {
+    const { orgId } = await seedOrg();
+    const report = `${paths.tasks(orgId)}/${today()}-report`;
+    const { moved } = await updateProject.run(
+      asAdmin(orgId, { projectId: 'riverside', name: 'Riverside', address: '1 Road', timezone: 'Pacific/Auckland', lunchTime: '12:00', knockOffTime: '16:30' }),
+    );
+    expect(moved).toBeGreaterThan(0);
+    expect((await get(report)).dueAt.toMillis()).toBe(zonedTimeToUtc(today(), '18:00', 'Pacific/Auckland'));
+    expect(await get(`${paths.projects(orgId)}/riverside`)).toMatchObject({ name: 'Riverside', timezone: 'Pacific/Auckland', lunchTime: '12:00' });
+    const asForeman = { auth: { uid: 'f', token: { orgId, role: 'foreman' } }, data: {} } as unknown as CallableRequest;
+    await expect(updateProject.run(asForeman)).rejects.toThrow(/admin/);
+  });
+
+  it('deleting a project clears its zones, tasks still to do and everyone’s lists; done ones stay', async () => {
+    const { orgId, uid } = await seedOrg();
+    await deleteProject.run(asAdmin(orgId, { projectId: 'riverside' }));
+    expect((await db().doc(`${paths.projects(orgId)}/riverside`).get()).exists).toBe(false);
+    expect((await db().collection(paths.zones(orgId)).get()).size).toBe(0);
+    expect((await db().doc(`${paths.tasks(orgId)}/${today()}-report`).get()).exists).toBe(false);
+    expect((await get(`${paths.tasks(orgId)}/${today()}-toolbox`)).status).toBe('reviewed');
+    expect(await get(`${paths.users(orgId)}/${uid('siteManager')}`)).toMatchObject({ projectIds: [], zoneIds: [] });
+  });
+
+  it('deleting a form hides it and removes its tasks still to do', async () => {
+    const { orgId } = await seedOrg();
+    await deleteForm.run(asAdmin(orgId, { formId: 'rebar-hold-point' }));
+    expect(await get(`${paths.taskTemplates(orgId)}/rebar-hold-point`)).toMatchObject({ deleted: true, active: false });
+    expect((await db().doc(`${paths.tasks(orgId)}/${today()}-rebar`).get()).exists).toBe(false);
   });
 });
 

@@ -5,6 +5,7 @@ import {
   FORM_CATEGORIES,
   FREQUENCIES,
   FREQUENCY_LABEL,
+  fieldIdFor,
   paths,
   ROLE_LABEL,
   ROLES,
@@ -15,6 +16,8 @@ import {
   type TemplateField,
 } from '@site-streak/shared';
 import { db } from '../lib/firebase';
+import { deleteForm, messageOf } from './api';
+import { downloadFormExcel } from './formExcel';
 import { Button } from '../ui/Button';
 import { Check, ErrorNote, inputClass, Select, TextField } from '../ui/Field';
 
@@ -47,16 +50,6 @@ export const BLANK_FORM: TemplateBody = {
   fields: [{ id: 'notes', label: 'Notes', type: 'text', required: true }],
   active: true,
 };
-
-/** A field id from its label: letters and digits, camelCase, unique in the form. */
-function fieldIdFor(label: string, taken: string[]): string {
-  const words = label.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').trim().split(/\s+/).filter(Boolean);
-  let base = words.map((w, i) => (i === 0 ? w : w[0]!.toUpperCase() + w.slice(1))).join('') || 'field';
-  if (!/^[a-z]/.test(base)) base = `f${base}`;
-  let candidate = base;
-  for (let n = 2; taken.includes(candidate); n++) candidate = `${base}${n}`;
-  return candidate;
-}
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -139,6 +132,24 @@ export function FormEditor({ orgId, formId, isNew, initial, projects, onDone }: 
   const [form, setForm] = useState<TemplateBody>(initial);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  async function remove() {
+    if (!formId) return;
+    if (!confirmDelete) {
+      setConfirmDelete(true);
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      await deleteForm({ formId });
+      onDone();
+    } catch (err) {
+      setError(messageOf(err));
+      setSaving(false);
+    }
+  }
   const set = <K extends keyof TemplateBody>(key: K, value: TemplateBody[K]) => setForm((f) => ({ ...f, [key]: value }));
   const scheduled = form.frequency !== 'onDemand';
 
@@ -188,6 +199,8 @@ export function FormEditor({ orgId, formId, isNew, initial, projects, onDone }: 
           ...parsed.data,
           // Clearing the reference must remove the old one (merge keeps fields that aren't sent).
           standardRef: parsed.data.standardRef ?? deleteField(),
+          // A starter re-added after being deleted reuses its id.
+          deleted: false,
           ...(isNew ? { createdAt: serverTimestamp() } : {}),
         },
         { merge: true },
@@ -205,7 +218,12 @@ export function FormEditor({ orgId, formId, isNew, initial, projects, onDone }: 
       <button type="button" onClick={onDone} className="min-h-11 self-start font-bold text-muted underline">
         ← Forms
       </button>
-      <h1 className="text-3xl font-black">{isNew ? 'New form' : 'Edit form'}</h1>
+      <div className="flex items-end justify-between gap-2">
+        <h1 className="text-3xl font-black">{isNew ? 'New form' : 'Edit form'}</h1>
+        <button type="button" onClick={() => void downloadFormExcel(form, projects)} className="min-h-11 text-sm font-bold text-muted underline">
+          Download as Excel
+        </button>
+      </div>
 
       <Section title="Basics">
         <TextField label="Form name" value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="e.g. Scaffold inspection" />
@@ -345,6 +363,16 @@ export function FormEditor({ orgId, formId, isNew, initial, projects, onDone }: 
       <Button variant="ink" className="w-full" disabled={saving} onClick={() => void save()}>
         {saving ? 'Saving…' : 'Save form'}
       </Button>
+      {!isNew && formId && (
+        <>
+          <button type="button" disabled={saving} onClick={() => void remove()} className="min-h-11 font-bold text-coral-shadow underline">
+            {confirmDelete ? 'Tap again to delete this form' : 'Delete form'}
+          </button>
+          {confirmDelete && (
+            <p className="text-center text-sm text-muted">Its tasks still to do are removed from everyone’s path. Reports already sent are kept.</p>
+          )}
+        </>
+      )}
     </div>
   );
 }

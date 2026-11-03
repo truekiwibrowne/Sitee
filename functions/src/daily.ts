@@ -7,28 +7,31 @@ import {
   localMinutesIn,
   monthEndOf,
   paths,
+  planSchedule,
   planTasks,
   projectSchema,
+  scheduleSchema,
   taskTemplateSchema,
   userSchema,
   zoneSchema,
   type PlannedTask,
+  type Schedule,
 } from '@site-streak/shared';
 import { cleanupExpiredDemos } from './demo.js';
 
 // One hourly job does all the scheduled work, so the project uses a single Cloud Scheduler
 // job (three are free per billing account). Each run, for every project in every real company:
-//  1. after local midnight, creates every form's tasks from today to the end of the month
-//     (planTasks in packages/shared/src/planner.ts), skipping any that exist, so each person's
-//     path runs to month end. Once per project per day.
+//  1. after local midnight, creates every form's tasks, and every manager's repeating job
+//     (schedules), from today to the end of the month (packages/shared/src/planner.ts),
+//     skipping any that exist, so each person's path runs to month end. Once per project per day.
 //  2. once a streak form's due time has passed, judges each person's day: any missed one
 //     uses a streak freeze if they have one, otherwise the streak resets to 0.
 // It also deletes expired demo sandboxes.
 
-type Planned = PlannedTask & { ref: DocumentReference };
+export type Planned = PlannedTask & { ref: DocumentReference };
 
 /** Creates the tasks that don't exist yet, so made-ahead ones already done aren't reset. */
-async function createMissing(tasks: Planned[]) {
+export async function createMissing(tasks: Planned[]) {
   const db = getFirestore();
   let created = 0;
   for (let i = 0; i < tasks.length; i += 400) {
@@ -89,6 +92,8 @@ export async function runHourlyTick(now: Date = new Date()) {
       return parsed.success ? [{ ...parsed.data, id: d.id }] : [];
     });
     const people = usersSnap.docs.map((d) => ({ ...userSchema.parse(d.data()), id: d.id }));
+    // Managers' repeating jobs, read only on a day there's planning to do.
+    let schedules: (Schedule & { id: string })[] | null = null;
     /** person|date → that day's streak-form tasks whose due time has passed. */
     const days = new Map<string, { userId: string; date: string; refs: DocumentReference[] }>();
 
@@ -109,7 +114,21 @@ export async function runHourlyTick(now: Date = new Date()) {
         to: monthEndOf(date),
         toTimestamp: (ms) => Timestamp.fromMillis(ms),
       }).map((p) => ({ ...p, ref: db.doc(`${paths.tasks(org.id)}/${p.id}`) }));
-      const toCreate = generate ? planned : [];
+      const toCreate = generate ? [...planned] : [];
+      if (generate) {
+        schedules ??= (await db.collection(paths.schedules(org.id)).get()).docs.map((d) => ({ ...scheduleSchema.parse(d.data()), id: d.id }));
+        for (const schedule of schedules.filter((s) => s.projectId === projectDoc.id && s.to >= date)) {
+          // A switched-off or deleted form, or someone who's left, stops the job.
+          const form = forms.find((f) => f.id === schedule.formId);
+          if (!form || !people.some((p) => p.id === schedule.assigneeId)) continue;
+          toCreate.push(
+            ...planSchedule({ schedule, form, timezone: project.timezone, from: date, to: monthEndOf(date), toTimestamp: (ms) => Timestamp.fromMillis(ms) }).map((p) => ({
+              ...p,
+              ref: db.doc(`${paths.tasks(org.id)}/${p.id}`),
+            })),
+          );
+        }
+      }
 
       // Streaks are judged on today's tasks, once a streak form's due time has passed.
       for (const p of planned) {

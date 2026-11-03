@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { gps, id, localDate, timestamp } from './common.js';
+import { gps, id, localDate, timeOfDay, timestamp } from './common.js';
 
 export const TASK_STATUSES = ['locked', 'open', 'submitted', 'reviewed', 'late', 'excused'] as const;
 export const taskStatusSchema = z.enum(TASK_STATUSES);
@@ -39,6 +39,46 @@ export const taskSchema = z.object({
   createdAt: timestamp,
 });
 export type Task = z.infer<typeof taskSchema>;
+
+/** How an assigned job repeats. "once" makes a single task; the rest make a schedule. */
+export const REPEATS = ['once', 'daily', 'workday', 'weekly', 'monthly'] as const;
+export type Repeat = (typeof REPEATS)[number];
+
+/** One job a manager assigns: one person, one form, one place, once or repeating between two days. */
+export type AssignRow = {
+  assigneeId: string;
+  formId: string;
+  projectId: string;
+  zoneId: string | null;
+  from: string;
+  /** Last day for repeating jobs (inclusive); ignored for once. */
+  to: string | null;
+  repeat: Repeat;
+  /** Weekly: 0 = Sunday … 6 = Saturday. */
+  weekdays: number[];
+  /** Monthly: day numbers; 31 = last day. */
+  monthDays: number[];
+  dueTime: string | null;
+};
+
+// orgs/{orgId}/schedules/{scheduleId} — a repeating job a manager assigned to one person
+// (bulk assigning). Written only by Cloud Functions; the hourly job turns it into tasks
+// a month at a time.
+export const scheduleSchema = z.object({
+  formId: id,
+  assigneeId: id,
+  assignedById: id,
+  projectId: id,
+  zoneId: id.nullable(),
+  repeat: z.enum(['daily', 'workday', 'weekly', 'monthly']),
+  weekdays: z.array(z.number().int().min(0).max(6)),
+  monthDays: z.array(z.number().int().min(1).max(31)),
+  dueTime: timeOfDay.nullable(),
+  from: localDate,
+  to: localDate,
+  createdAt: timestamp,
+});
+export type Schedule = z.infer<typeof scheduleSchema>;
 
 export const photoSchema = z.object({
   id,

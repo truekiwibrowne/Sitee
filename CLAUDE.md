@@ -4,6 +4,7 @@ Gamified construction site-reporting PWA: Duolingo-style streaks, XP, leagues an
 
 ## Stack (don't substitute without asking)
 - React 18 + TypeScript + Vite PWA (vite-plugin-pwa), Tailwind, Framer Motion
+- ExcelJS for the Excel templates (forms, bulk assigning): loaded on demand and kept out of the offline cache
 - Firebase: Hosting, Auth (email + password, Google), Firestore (offline persistence), Storage (photos), Functions v2 (TS, Node 22), scheduled functions, FCM, App Check
 - Firebase Emulator Suite for local dev and tests
 - GitHub Actions: lint + typecheck + test (incl. emulator rules tests) on PR and main. No deploys and no Firebase access from GitHub.
@@ -19,7 +20,7 @@ Gamified construction site-reporting PWA: Duolingo-style streaks, XP, leagues an
 
 ## Structure and roles
 Company (org) → Projects → Zones. A project is one construction site (address, timezone); zones are areas within it. All data under `orgs/{orgId}/`.
-foreman → siteManager → projectManager → constructionManager, plus admin. Foremen work in one or more zones (a daily report per zone); site managers cover several zones; project managers several projects. Each role has recurring tasks, reviews the level below (plus cross-site peer reviews), and assigns tasks and training to the level below. Roles + orgId live in Auth custom claims; projectIds/zoneIds on the user doc.
+foreman → siteManager → projectManager → constructionManager, plus admin. Foremen work in one or more zones (a daily report per zone); site managers cover several zones; project managers several projects. Each role has recurring tasks and reviews the level below (plus cross-site peer reviews). Assigning follows ASSIGNS_TO (packages/shared/src/roles.ts): site manager → foreman; project manager → site manager, foreman; construction manager → project manager, site manager; admin → everyone. There is no Learn tab: lessons are tasks on the path. Roles + orgId live in Auth custom claims; projectIds/zoneIds on the user doc.
 Anyone signed in can create a company (becoming its admin); admins invite people by email with a role, projects and zones.
 Forms (task templates) are built by the admin (Forms tab): a type (daily report, toolbox talk, quality, H&S, environmental, audit), an optional ISO reference, the projects and role it's for, a schedule (daily, work days, weekly, monthly, yearly, once or as needed) with one or more due times, and who checks it (the role above, or nobody: XP straight away). Starters in `packages/shared/src/formLibrary.ts`.
 

@@ -10,6 +10,7 @@ export const paths = {
   users: (orgId: string) => `${org(orgId)}/users`,
   taskTemplates: (orgId: string) => `${org(orgId)}/taskTemplates`,
   tasks: (orgId: string) => `${org(orgId)}/tasks`,
+  schedules: (orgId: string) => `${org(orgId)}/schedules`,
   submissions: (orgId: string) => `${org(orgId)}/submissions`,
   reviews: (orgId: string) => `${org(orgId)}/reviews`,
   xpEvents: (orgId: string) => `${org(orgId)}/xpEvents`,

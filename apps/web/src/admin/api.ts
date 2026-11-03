@@ -13,6 +13,12 @@ export const inviteMember = httpsCallable<{ email: string; name: string; role: R
 export const cancelInvite = httpsCallable<{ email: string }, { email: string }>(functions, 'cancelInvite');
 export const updateMember = httpsCallable<{ uid: string; role: Role } & Places, { uid: string }>(functions, 'updateMember');
 export const removeMember = httpsCallable<{ uid: string }, { uid: string }>(functions, 'removeMember');
+export const updateProject = httpsCallable<
+  { projectId: string; name: string; address: string; timezone: string; lunchTime: string; knockOffTime: string },
+  { moved: number }
+>(functions, 'updateProject');
+export const deleteProject = httpsCallable<{ projectId: string }, { tasksRemoved: number; zonesRemoved: number }>(functions, 'deleteProject');
+export const deleteForm = httpsCallable<{ formId: string }, { tasksRemoved: number }>(functions, 'deleteForm');
 
 /** The function's own message, or a fallback when there's no signal. */
 export function messageOf(err: unknown): string {

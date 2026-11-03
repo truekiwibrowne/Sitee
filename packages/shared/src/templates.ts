@@ -134,7 +134,14 @@ export const templateBodySchema = z.object({
 });
 
 // orgs/{orgId}/taskTemplates/{templateId}
-export const taskTemplateSchema = z.preprocess(upgradeLegacy, templateBodySchema.extend({ createdAt: timestamp }));
+export const taskTemplateSchema = z.preprocess(
+  upgradeLegacy,
+  templateBodySchema.extend({
+    /** Deleted by the admin: hidden and off, but kept so past reports still show their questions. */
+    deleted: z.boolean().default(false),
+    createdAt: timestamp,
+  }),
+);
 export type TaskTemplate = z.infer<typeof taskTemplateSchema>;
 export type TemplateBody = z.infer<typeof templateBodySchema>;
 

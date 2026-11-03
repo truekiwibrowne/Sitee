@@ -12,4 +12,5 @@ export { hourlyTick } from './daily.js';
 export { openLunchbox } from './lunchbox.js';
 export { startDemo } from './demo.js';
 export { onReview, onSubmission } from './work.js';
-export { assignTask } from './assign.js';
+export { assignBulk, assignTask } from './assign.js';
+export { deleteForm, deleteProject, updateProject } from './projects.js';

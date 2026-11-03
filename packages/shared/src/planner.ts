@@ -3,7 +3,7 @@ import { NO_ZONE } from './paths.js';
 import type { Role } from './roles.js';
 import { formRunsOn, type TaskTemplate } from './templates.js';
 import { addDays, zonedTimeToUtc } from './time.js';
-import type { Task } from './work.js';
+import type { Schedule, Task } from './work.js';
 
 // Which recurring tasks a form makes for whom, on which days. The hourly job uses this for
 // real companies (today to the end of the month) and the demo uses it for a whole month.
@@ -78,5 +78,52 @@ export function planTasks(opts: {
       }
     }
   });
+  return planned;
+}
+
+/** A schedule's task ids, so re-runs find the same tasks. */
+export const scheduleTaskId = (date: string, scheduleId: string, dueTime: string | null, zoneId: string | null, uid: string) =>
+  recurringTaskId(date, `s_${scheduleId}`, dueTime, zoneId, uid);
+
+/** The tasks a manager's repeating job makes between two days (inclusive), within its own dates. */
+export function planSchedule(opts: {
+  schedule: Omit<Schedule, 'createdAt'> & { id: string };
+  form: Pick<TaskTemplate, 'name' | 'xp' | 'allowEarly'>;
+  timezone: string;
+  from: string;
+  to: string;
+  toTimestamp: (ms: number) => TimestampLike;
+}): PlannedTask[] {
+  const { schedule: s, form, timezone, toTimestamp } = opts;
+  const runs = { frequency: s.repeat, weekdays: s.weekdays, monthDays: s.monthDays, yearDates: [], onceDate: null };
+  const first = opts.from > s.from ? opts.from : s.from;
+  const last = opts.to < s.to ? opts.to : s.to;
+  const planned: PlannedTask[] = [];
+  for (let date = first; date <= last; date = addDays(date, 1)) {
+    if (!formRunsOn(runs, date)) continue;
+    planned.push({
+      id: scheduleTaskId(date, s.id, s.dueTime, s.zoneId, s.assigneeId),
+      task: {
+        kind: 'assigned',
+        title: form.name,
+        templateId: s.formId,
+        assigneeId: s.assigneeId,
+        assignedById: s.assignedById,
+        zoneId: s.zoneId,
+        projectId: s.projectId,
+        date,
+        dueAt: s.dueTime ? toTimestamp(zonedTimeToUtc(date, s.dueTime, timezone)) : null,
+        opensAt: form.allowEarly ? null : toTimestamp(zonedTimeToUtc(date, '00:00', timezone)),
+        status: 'open',
+        doneOn: null,
+        doneAt: null,
+        dependsOn: [],
+        parentTaskId: null,
+        order: 5,
+        xp: form.xp,
+        submissionId: null,
+      },
+    });
+  }
   return planned;
 }
