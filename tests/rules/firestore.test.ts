@@ -307,6 +307,22 @@ describe('setup collections', () => {
     await assertFails(foreman().doc(`${tpl}/new`).set({ name: 'Free XP' }));
   });
 
+  it('a lesson’s right answers: its maker and admins can read them, the people taking it can’t, nobody writes them', async () => {
+    const tpl = paths.taskTemplates(ORG);
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc(`${tpl}/lesson-1`).set({ name: 'Working at height', category: 'lesson', createdById: 'cm1' });
+      await ctx.firestore().doc(`${tpl}/lesson-1/private/answerKey`).set({ correct: { q1: 0 } });
+    });
+    const cm = () => as('cm1', { orgId: ORG, role: 'constructionManager' });
+    await assertSucceeds(cm().doc(`${tpl}/lesson-1/private/answerKey`).get());
+    await assertSucceeds(admin().doc(`${tpl}/lesson-1/private/answerKey`).get());
+    await assertFails(foreman().doc(`${tpl}/lesson-1/private/answerKey`).get());
+    await assertFails(siteManager().doc(`${tpl}/lesson-1/private/answerKey`).get());
+    await assertFails(outsider().doc(`${tpl}/lesson-1/private/answerKey`).get());
+    await assertFails(admin().doc(`${tpl}/lesson-1/private/answerKey`).set({ correct: { q1: 1 } }));
+    await assertFails(cm().doc(`${tpl}/lesson-1/private/answerKey`).set({ correct: { q1: 1 } }));
+  });
+
   it('quiz answer keys are hidden from everyone, admins included', async () => {
     await assertFails(admin().doc(`${paths.trainingModules(ORG)}/m1/private/answerKey`).get());
     await assertFails(foreman().doc(`${paths.trainingModules(ORG)}/m1/private/answerKey`).get());
@@ -323,6 +339,19 @@ describe('setup collections', () => {
     await assertFails(admin().doc('invites/new@demo.test').set({ orgId: ORG, role: 'admin' }));
     // The invitee can't peek either; claiming happens in a Cloud Function.
     await assertFails(env.authenticatedContext('newbie', { email: 'mine@demo.test' }).firestore().doc('invites/mine@demo.test').get());
+  });
+
+  it('admins can set the XP shop prices, within limits; nobody else can', async () => {
+    const org = (db: ReturnType<typeof admin>) => db.doc(paths.org(ORG));
+    await assertSucceeds(org(admin()).update({ prices: { lessonRetry: 30, streakFreeze: 150 } }));
+    await assertSucceeds(org(admin()).update({ prices: { lessonRetry: 0, streakFreeze: 5000 } }));
+    await assertFails(org(admin()).update({ prices: { lessonRetry: 30, streakFreeze: 9999 } }));
+    await assertFails(org(admin()).update({ prices: { lessonRetry: -1, streakFreeze: 100 } }));
+    await assertFails(org(admin()).update({ prices: { lessonRetry: 2.5, streakFreeze: 100 } }));
+    await assertFails(org(admin()).update({ prices: { lessonRetry: 30 } }));
+    await assertFails(org(admin()).update({ prices: { lessonRetry: 30, streakFreeze: 100, xpPerDay: 1 } }));
+    await assertFails(org(siteManager()).update({ prices: { lessonRetry: 0, streakFreeze: 0 } }));
+    await assertFails(org(foreman()).update({ prices: { lessonRetry: 0, streakFreeze: 0 } }));
   });
 
   it('admins can rename the company, and change nothing else on it', async () => {

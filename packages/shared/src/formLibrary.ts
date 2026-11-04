@@ -16,6 +16,7 @@ const base = {
   unlockRules: [],
   allowEarly: true,
   active: true,
+  lesson: null,
 } satisfies Partial<TemplateBody>;
 
 export const STARTER_FORMS: Record<string, TemplateBody> = {

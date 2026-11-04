@@ -25,6 +25,10 @@ export const orgSchema = z.object({
   expiresAt: timestamp.optional(),
   /** The league week (e.g. "2026-W45") running now. The hourly job closes it once it's over on every project. */
   leagueWeek: z.string().optional(),
+  /** What things cost in XP: one quiz retry, one streak freeze. */
+  prices: z
+    .object({ lessonRetry: z.number().int().min(0).max(1000), streakFreeze: z.number().int().min(0).max(5000) })
+    .default({ lessonRetry: 50, streakFreeze: 200 }),
 });
 export type Org = z.infer<typeof orgSchema>;
 

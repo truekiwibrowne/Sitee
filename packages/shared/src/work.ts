@@ -33,6 +33,18 @@ export const taskSchema = z.object({
   parentTaskId: id.nullable(),
   /** The manager's repeating job (schedule) that made it, if any, so cancelling it can find it. */
   scheduleId: id.nullable().default(null),
+  /**
+   * Lessons only: how the last try went, and after a fail on a free try, where the lesson was
+   * (`retryFrom`) so a bought retry can bring it back. `retryUsed`: this try was a bought retry.
+   */
+  quiz: z
+    .object({
+      lastTry: z.object({ on: localDate, correct: z.number().int().nonnegative(), total: z.number().int().positive(), wrong: z.array(z.string()), passed: z.boolean() }).nullable(),
+      retryFrom: z.object({ date: localDate, dueAt: timestamp.nullable(), opensAt: timestamp.nullable() }).nullable(),
+      retryUsed: z.boolean(),
+    })
+    .nullable()
+    .default(null),
   /** Position on the day's task path, lowest first. */
   order: z.number().int(),
   xp: z.number().int().nonnegative(),

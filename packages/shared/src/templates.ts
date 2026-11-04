@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { id, localDate, timestamp, timeOfDay } from './common.js';
 import { roleSchema } from './people.js';
-import { weekdayOf } from './time.js';
+import { addDays, weekdayOf } from './time.js';
 
 // Forms (task templates): what to fill in, who fills it in, for which projects, and when.
 // Company admins build these in the app (Admin → Forms).
@@ -34,7 +34,7 @@ export const templateFieldSchema = z.discriminatedUnion('type', [
 export type TemplateField = z.infer<typeof templateFieldSchema>;
 export type FieldType = TemplateField['type'];
 
-export const FORM_CATEGORIES = ['dailyReport', 'toolboxTalk', 'quality', 'healthSafety', 'environment', 'audit', 'other'] as const;
+export const FORM_CATEGORIES = ['dailyReport', 'toolboxTalk', 'quality', 'healthSafety', 'environment', 'audit', 'lesson', 'other'] as const;
 export type FormCategory = (typeof FORM_CATEGORIES)[number];
 export const CATEGORY_LABEL: Record<FormCategory, string> = {
   dailyReport: 'Daily report',
@@ -43,6 +43,7 @@ export const CATEGORY_LABEL: Record<FormCategory, string> = {
   healthSafety: 'Health & safety inspection',
   environment: 'Environmental inspection',
   audit: 'Audit',
+  lesson: 'Lesson',
   other: 'Other',
 };
 
@@ -73,6 +74,69 @@ export const unlockRuleSchema = z.object({
 });
 export type UnlockRule = z.infer<typeof unlockRuleSchema>;
 
+/** The YouTube or Vimeo player for a lesson's video link, or null if it isn't one. */
+export function videoEmbedUrl(link: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(link.trim());
+  } catch {
+    return null;
+  }
+  const host = url.hostname.replace(/^(www|m)\./, '');
+  const youtube =
+    host === 'youtu.be' ? url.pathname.slice(1)
+    : host === 'youtube.com' && url.pathname === '/watch' ? url.searchParams.get('v')
+    : host === 'youtube.com' ? /^\/(shorts|embed|live)\/([\w-]+)/.exec(url.pathname)?.[2]
+    : null;
+  if (youtube && /^[\w-]{6,20}$/.test(youtube)) return `https://www.youtube-nocookie.com/embed/${youtube}`;
+  const vimeo = host === 'vimeo.com' || host === 'player.vimeo.com' ? /\/(\d{5,12})(?:\/|$)/.exec(url.pathname)?.[1] : null;
+  return vimeo ? `https://player.vimeo.com/video/${vimeo}` : null;
+}
+
+export const quizQuestionSchema = z.object({
+  id: z.string().regex(/^q\d+$/),
+  question: z.string().min(1).max(300),
+  options: z.array(z.string().min(1).max(200)).min(2).max(6),
+});
+export type QuizQuestion = z.infer<typeof quizQuestionSchema>;
+
+/** A failed lesson moves to the next day or the next week, until it's passed. */
+export const FAIL_MOVES = ['nextDay', 'nextWeek'] as const;
+
+/**
+ * A lesson's video and quiz (forms of type "lesson"). The right answers aren't here: they're
+ * in taskTemplates/{id}/private/answerKey, which the people taking it can't read.
+ */
+export const lessonSchema = z.object({
+  videoUrl: z.string().refine((v) => videoEmbedUrl(v) !== null, 'Use a YouTube or Vimeo link'),
+  questions: z.array(quizQuestionSchema).min(1).max(20),
+  /** Share of questions to get right to pass, 0–1. */
+  passMark: z.number().min(0).max(1),
+  xpPerCorrect: z.number().int().min(1).max(100),
+  failMovesTo: z.enum(FAIL_MOVES),
+});
+export type Lesson = z.infer<typeof lessonSchema>;
+
+/** taskTemplates/{id}/private/answerKey: the right option for each question. */
+export const answerKeySchema = z.object({ correct: z.record(z.string(), z.number().int().nonnegative()) });
+
+export type QuizResult = { correct: number; total: number; wrong: string[]; passed: boolean };
+
+/** Marks a quiz against its answer key. Unanswered questions are wrong. */
+export function markQuiz(lesson: Pick<Lesson, 'questions' | 'passMark'>, correct: Record<string, number>, answers: Record<string, unknown>): QuizResult {
+  const wrong = lesson.questions.filter((q) => answers[q.id] !== correct[q.id]).map((q) => q.id);
+  const total = lesson.questions.length;
+  const right = total - wrong.length;
+  // A small allowance so 80% of 5 (= 4) isn't lost to rounding.
+  return { correct: right, total, wrong, passed: right / total >= lesson.passMark - 1e-9 };
+}
+
+/** The day a failed lesson moves to. */
+export const lessonRetryDate = (today: string, failMovesTo: Lesson['failMovesTo']) => addDays(today, failMovesTo === 'nextDay' ? 1 : 7);
+
+/** What a lesson is worth with every answer right (its tasks' XP, and par for the league). */
+export const lessonXp = (lesson: Pick<Lesson, 'questions' | 'xpPerCorrect'>) => lesson.questions.length * lesson.xpPerCorrect;
+
 const monthDate = z.string().regex(/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, 'Expected MM-DD');
 
 /** Forms saved before the forms builder (single dueTime, older names) still read correctly. */
@@ -93,6 +157,7 @@ function upgradeLegacy(input: unknown): unknown {
   v.yearDates ??= [];
   v.onceDate ??= null;
   v.allowEarly ??= true;
+  v.lesson ??= null;
   v.countsForStreak ??=
     v.category === 'dailyReport' && (v.frequency === 'daily' || v.frequency === 'workday') && (v.dueTimes as unknown[]).length > 0;
   return v;
@@ -125,12 +190,14 @@ export const templateBodySchema = z.object({
   /** Tasks made ahead can be done before their day. Off: each one opens on its day. */
   allowEarly: z.boolean(),
   unlockRules: z.array(unlockRuleSchema),
+  /** At least one, except on lessons, which have a quiz instead. */
   fields: z
     .array(templateFieldSchema)
-    .min(1)
     .max(60)
     .refine((fs) => new Set(fs.map((f) => f.id)).size === fs.length, 'Field ids must be unique'),
   active: z.boolean(),
+  /** Lessons only: the video and quiz. */
+  lesson: lessonSchema.nullable().default(null),
 });
 
 // orgs/{orgId}/taskTemplates/{templateId}
@@ -139,6 +206,8 @@ export const taskTemplateSchema = z.preprocess(
   templateBodySchema.extend({
     /** Deleted by the admin: hidden and off, but kept so past reports still show their questions. */
     deleted: z.boolean().default(false),
+    /** Who made it. Construction managers can change the lessons they made. */
+    createdById: id.nullable().default(null),
     createdAt: timestamp,
   }),
 );

@@ -110,15 +110,24 @@ export const deleteProject = onCall(async (request) => {
   return { tasksRemoved: toDo.length, zonesRemoved: zoneIds.length };
 });
 
-/** Admin: delete a form and its tasks still to do. It's kept, hidden, so past reports still show their questions. */
+/**
+ * Admin: delete a form and its tasks still to do. It's kept, hidden, so past reports still
+ * show their questions. Construction managers can delete lessons they made.
+ */
 export const deleteForm = onCall(async (request) => {
-  const admin = requireAdmin(request);
+  const token = request.auth?.token as { orgId?: string; role?: string } | undefined;
+  const isCm = !!request.auth && !!token?.orgId && token.role === 'constructionManager';
+  const who = isCm ? { uid: request.auth!.uid, orgId: token.orgId! } : requireAdmin(request);
   const formId = typeof (request.data as { formId?: unknown })?.formId === 'string' ? (request.data as { formId: string }).formId : '';
   const db = getFirestore();
-  const ref = db.doc(`${paths.taskTemplates(admin.orgId)}/${formId}`);
-  if (!formId || !(await ref.get()).exists) throw new HttpsError('not-found', 'That form no longer exists.');
+  const ref = db.doc(`${paths.taskTemplates(who.orgId)}/${formId}`);
+  const form = formId ? await ref.get() : null;
+  if (!form?.exists) throw new HttpsError('not-found', 'That form no longer exists.');
+  if (isCm && (form.get('category') !== 'lesson' || form.get('createdById') !== who.uid)) {
+    throw new HttpsError('permission-denied', 'You can only delete lessons you made.');
+  }
   await ref.update({ deleted: true, active: false });
-  const tasks = await db.collection(paths.tasks(admin.orgId)).where('templateId', '==', formId).get();
+  const tasks = await db.collection(paths.tasks(who.orgId)).where('templateId', '==', formId).get();
   const toDo = tasks.docs.filter((t) => TO_DO.includes(t.get('status') as string));
   await deleteAll(toDo.map((t) => t.ref));
   return { tasksRemoved: toDo.length };

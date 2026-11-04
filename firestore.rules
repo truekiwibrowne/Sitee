@@ -34,12 +34,22 @@ service cloud.firestore {
 
     match /orgs/{orgId} {
       allow read: if inOrg(orgId);
-      // Admins can rename the company. Everything else on the org is server-only.
+      // Admins can rename the company and set the shop's prices in XP (limits as in orgSchema).
+      // Everything else on the org is server-only.
       allow update: if inOrg(orgId) && isAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'prices'])
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
-        && request.resource.data.name.size() <= 80;
+        && request.resource.data.name.size() <= 80
+        && (!('prices' in request.resource.data) || validPrices(request.resource.data.prices));
+
+      function validPrices(p) {
+        return p is map
+          && p.keys().hasOnly(['lessonRetry', 'streakFreeze'])
+          && p.keys().hasAll(['lessonRetry', 'streakFreeze'])
+          && p.lessonRetry is int && p.lessonRetry >= 0 && p.lessonRetry <= 1000
+          && p.streakFreeze is int && p.streakFreeze >= 0 && p.streakFreeze <= 5000;
+      }
 
       function task(taskId) {
         return get(/databases/$(database)/documents/orgs/$(orgId)/tasks/$(taskId)).data;
@@ -83,6 +93,13 @@ service cloud.firestore {
       match /taskTemplates/{templateId} {
         allow read: if inOrg(orgId);
         allow write: if inOrg(orgId) && isAdmin();
+        // A lesson's right answers. Saved only by Cloud Functions (saveLesson), which also mark
+        // the quizzes; readable by whoever can change the lesson, never by the people taking it.
+        match /private/{docId} {
+          allow read: if inOrg(orgId) && (isAdmin()
+            || get(/databases/$(database)/documents/orgs/$(orgId)/taskTemplates/$(templateId)).data.get('createdById', null) == uid());
+          allow write: if false;
+        }
       }
 
       // Managers' repeating jobs (bulk assigning): written by Cloud Functions; readable by

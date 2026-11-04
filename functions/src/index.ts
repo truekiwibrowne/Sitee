@@ -14,3 +14,5 @@ export { startDemo } from './demo.js';
 export { onReview, onSubmission } from './work.js';
 export { assignBulk, assignTask, cancelSchedule } from './assign.js';
 export { deleteForm, deleteProject, updateProject } from './projects.js';
+export { buyLessonRetry, saveLesson, takeLesson } from './lessons.js';
+export { buyStreakFreeze } from './shop.js';

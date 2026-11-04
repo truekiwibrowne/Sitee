@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
-import { ASSIGNS_TO, paths, userSchema, type Task } from '@site-streak/shared';
-import { useDocData } from '../data/useFirestore';
+import { collection } from 'firebase/firestore';
+import { ASSIGNS_TO, paths, projectSchema, userSchema, type Task, type TemplateBody } from '@site-streak/shared';
+import { db } from '../lib/firebase';
+import { useDocData, useQueryData } from '../data/useFirestore';
+import { blankLesson, LessonEditor } from '../lessons/LessonEditor';
+import { MyLessons } from '../lessons/MyLessons';
 import { SubmissionView } from '../history/History';
 import { ReportForm } from '../report/ReportForm';
 import { AssignScreen } from './AssignScreen';
@@ -14,22 +18,35 @@ import { TodayScreen } from './TodayScreen';
 import { XpScreen } from './XpScreen';
 
 /** The app for everyone who does the work (foremen up to construction managers): Today (lessons included) with
- * their tasks and reviews, Assign (everyone above foreman), League and Me, plus the report form, reviews and past reports. */
+ * their tasks and reviews, Assign (everyone above foreman; construction managers also make lessons there), League and Me,
+ * plus the report form, reviews and past reports. */
 export function WorkerApp({ orgId, uid }: { orgId: string; uid: string }) {
   const [tab, setTab] = useState<ForemanTab>('today');
   const [openTask, setOpenTask] = useState<(Task & { id: string }) | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
   const [reviewing, setReviewing] = useState<(Task & { id: string }) | null>(null);
   const [progress, setProgress] = useState<'streak' | 'xp' | null>(null);
+  const [lesson, setLesson] = useState<{ id: string | null; body: TemplateBody } | null>(null);
   const { data: user } = useDocData(`${paths.users(orgId)}/${uid}`, userSchema);
+  const makesLessons = user?.role === 'constructionManager';
+  const { data: projects } = useQueryData(makesLessons ? collection(db, paths.projects(orgId)) : null, `${orgId}/projects`, projectSchema);
   usePhotoUploader();
 
   // Each screen opens at the top, not wherever the last one was scrolled to.
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [openTask, viewing, reviewing, progress, tab]);
+  }, [openTask, viewing, reviewing, progress, lesson, tab]);
 
-  const overlay = openTask ? (
+  const overlay = lesson && user ? (
+    <LessonEditor
+      orgId={orgId}
+      role={user.role}
+      formId={lesson.id}
+      initial={lesson.body}
+      projects={projects.filter((p) => user.projectIds.includes(p.id))}
+      onDone={() => setLesson(null)}
+    />
+  ) : openTask ? (
     <ReportForm
       orgId={orgId}
       uid={uid}
@@ -65,7 +82,13 @@ export function WorkerApp({ orgId, uid }: { orgId: string; uid: string }) {
       <div className={`mx-auto min-h-dvh max-w-[430px] flex-col ${overlay ? 'hidden' : 'flex'}`}>
         <main className="flex flex-1 flex-col pt-[env(safe-area-inset-top)]">
           {tab === 'today' && <TodayScreen orgId={orgId} uid={uid} visible={!overlay} onOpenTask={setOpenTask} onViewSubmission={setViewing} onReview={setReviewing} onStreak={() => setProgress('streak')} onXp={() => setProgress('xp')} onLeague={() => setTab('league')} />}
-          {tab === 'assign' && <AssignScreen orgId={orgId} uid={uid} />}
+          {tab === 'assign' && (
+            <AssignScreen
+              orgId={orgId}
+              uid={uid}
+              lessons={makesLessons && user ? <MyLessons orgId={orgId} uid={uid} onEdit={(id, body) => setLesson({ id, body: body ?? { ...blankLesson('siteManager'), projectIds: user.projectIds } })} /> : null}
+            />
+          )}
           {tab === 'league' && <LeagueScreen orgId={orgId} uid={uid} />}
           {tab === 'me' && <MeScreen onOpenSubmission={setViewing} />}
         </main>

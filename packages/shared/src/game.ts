@@ -3,7 +3,8 @@ import { id, localDate, timestamp } from './common.js';
 import { CHARACTERS, COSTUMES } from './characters.js';
 import { leagueTierSchema } from './people.js';
 
-export const XP_SOURCES = ['review', 'reviewGiven', 'lunchbox', 'training', 'quest', 'adjustment'] as const;
+/** `purchase` is XP spent in the shop (a quiz retry, a streak freeze): a negative amount. */
+export const XP_SOURCES = ['review', 'reviewGiven', 'lunchbox', 'training', 'quest', 'adjustment', 'purchase'] as const;
 
 // orgs/{orgId}/xpEvents/{eventId} — append-only ledger, written only by Cloud Functions.
 export const xpEventSchema = z.object({

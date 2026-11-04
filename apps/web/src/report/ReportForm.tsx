@@ -22,6 +22,7 @@ import { compressPhoto, sha256 } from './compress';
 import { NumberField, PhotoField, PickListField, TextField } from './fields';
 import { deletePhoto, forgetTaskPhotos, getPhoto, putPhoto, queueTaskPhotos } from './photoStore';
 import { photosQueued } from './uploader';
+import { LessonScreen } from '../lessons/LessonScreen';
 
 type Props = { orgId: string; uid: string; task: Task & { id: string }; onBack: () => void; onSent: () => void };
 
@@ -101,6 +102,7 @@ export function ReportForm(props: Props) {
     );
   }
   if (!template) return <MarkDone {...props} />;
+  if (template.lesson) return <LessonScreen key={task.id} orgId={orgId} uid={props.uid} task={task} lesson={template.lesson} onBack={props.onBack} onDone={props.onSent} />;
   // Keyed so a different task starts with its own draft.
   return <Form key={task.id} {...props} template={template} zoneName={zone?.name ?? ''} />;
 }

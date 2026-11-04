@@ -129,6 +129,7 @@ function oneOffTask(ctx: Ctx, row: AssignRow): Omit<Task, 'createdAt'> & { creat
     dependsOn: [],
     parentTaskId: null,
     scheduleId: null,
+    quiz: null,
     order: 5,
     xp: form.xp,
     submissionId: null,

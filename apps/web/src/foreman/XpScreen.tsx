@@ -26,6 +26,7 @@ const SOURCE_LABEL: Record<XpEvent['source'], string> = {
   training: 'Lesson',
   quest: 'Team quest',
   adjustment: 'Adjustment',
+  purchase: 'Spent',
 };
 
 const STARS: Record<number, number> = { 0.5: 1, 1: 2, 1.5: 3 };
@@ -44,6 +45,13 @@ export function explainXp(e: Pick<XpEvent, 'source' | 'base' | 'multiplier' | 'b
     parts.push('For checking a report');
   } else if (e.source === 'lunchbox') {
     parts.push('Out of the box');
+  } else if (e.source === 'purchase') {
+    parts.push('Spent in the shop');
+  } else if (e.source === 'training') {
+    const earliness = e.breakdown?.earliness ?? e.multiplier;
+    parts.push(`${e.base} for right answers`);
+    if (earliness > 1) parts.push(`early ${times(earliness)}`);
+    if (earliness < 1) parts.push(`late ${times(earliness)}`);
   } else if (e.multiplier !== 1) {
     parts.push(`${e.base}`, times(e.multiplier));
   }
@@ -73,7 +81,7 @@ export function XpScreen({ orgId, uid, onBack }: { orgId: string; uid: string; o
   const weekXp = sum(events.filter((e) => e.date >= weekStart));
   const cap = org?.dailyXpCap ?? null;
   const shown = events
-    .filter((e) => e.date >= monthStart && e.amount > 0)
+    .filter((e) => e.date >= monthStart && e.amount !== 0)
     .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.toMillis() - a.createdAt.toMillis());
   const byDay = [...new Set(shown.map((e) => e.date))].map((date) => ({ date, items: shown.filter((e) => e.date === date) }));
 
@@ -136,7 +144,7 @@ export function XpScreen({ orgId, uid, onBack }: { orgId: string; uid: string; o
         {byDay.map(({ date, items }) => (
           <div key={date} className="flex flex-col gap-1.5">
             <h3 className="text-sm font-black text-muted">
-              {date === today ? 'Today' : dayLabel(date)} · {sum(items)} XP
+              {date === today ? 'Today' : dayLabel(date)} · {sum(items) < 0 ? `−${-sum(items)}` : sum(items)} XP
             </h3>
             <ul className="flex flex-col gap-1.5">
               {items.map((e) => (
@@ -145,7 +153,9 @@ export function XpScreen({ orgId, uid, onBack }: { orgId: string; uid: string; o
                     <span className="block font-black">{e.label ?? SOURCE_LABEL[e.source]}</span>
                     <span className="block text-sm text-muted">{explainXp(e)}</span>
                   </span>
-                  <span className="shrink-0 font-black text-teal-shadow">+{e.amount}</span>
+                  <span className={`shrink-0 font-black ${e.amount < 0 ? 'text-coral-shadow' : 'text-teal-shadow'}`}>
+                    {e.amount < 0 ? `−${-e.amount}` : `+${e.amount}`}
+                  </span>
                 </li>
               ))}
             </ul>

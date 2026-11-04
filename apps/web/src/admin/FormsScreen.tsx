@@ -18,6 +18,7 @@ import { useQueryData } from '../data/useFirestore';
 import { Button } from '../ui/Button';
 import { ErrorNote } from '../ui/Field';
 import { BLANK_FORM, FormEditor } from './FormEditor';
+import { blankLesson, LessonEditor } from '../lessons/LessonEditor';
 import { downloadFormExcel, readFormExcel } from './formExcel';
 
 // Admin: the company's forms (toolbox talks, inspections, audits…) and the starter library.
@@ -38,11 +39,13 @@ function scheduleSummary(t: TemplateBody): string {
 }
 
 type Editing = { id: string | null; isNew: boolean; body: TemplateBody } | 'pick' | null;
+type EditingLesson = { id: string | null; body: TemplateBody } | null;
 
 export function FormsScreen({ orgId }: { orgId: string }) {
   const { data: forms } = useQueryData(collection(db, paths.taskTemplates(orgId)), `${orgId}/templates`, taskTemplateSchema);
   const { data: projects } = useQueryData(collection(db, paths.projects(orgId)), `${orgId}/projects`, projectSchema);
   const [editing, setEditing] = useState<Editing>(null);
+  const [lesson, setLesson] = useState<EditingLesson>(null);
   const [problems, setProblems] = useState<string[]>([]);
   const [reading, setReading] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -58,6 +61,21 @@ export function FormsScreen({ orgId }: { orgId: string }) {
     else setProblems(problems);
   }
 
+  if (lesson) {
+    return (
+      <LessonEditor
+        orgId={orgId}
+        role="admin"
+        formId={lesson.id}
+        initial={lesson.body}
+        projects={projects}
+        onDone={() => {
+          setLesson(null);
+          setEditing(null);
+        }}
+      />
+    );
+  }
   if (editing && editing !== 'pick') {
     return <FormEditor orgId={orgId} formId={editing.id} isNew={editing.isNew} initial={editing.body} projects={projects} onDone={() => setEditing(null)} />;
   }
@@ -73,7 +91,7 @@ export function FormsScreen({ orgId }: { orgId: string }) {
     <div className="flex flex-col gap-5 px-5 pt-[max(20px,env(safe-area-inset-top))] pb-8">
       <h1 className="text-3xl font-black">Forms</h1>
       <p className="text-muted">
-        Toolbox talks, inspections and audits. Each form runs on the projects you pick, for one role, on the days and times you set.
+        Toolbox talks, inspections, audits and lessons. Each form runs on the projects you pick, for one role, on the days and times you set.
       </p>
 
       {editing === 'pick' ? (
@@ -81,6 +99,9 @@ export function FormsScreen({ orgId }: { orgId: string }) {
           <h2 className="text-lg font-black">Start from…</h2>
           <Button variant="ghost" caps={false} onClick={() => setEditing({ id: null, isNew: true, body: BLANK_FORM })}>
             A blank form
+          </Button>
+          <Button variant="ghost" caps={false} onClick={() => setLesson({ id: null, body: blankLesson('foreman') })}>
+            A lesson (video + quiz)
           </Button>
           <Button variant="ghost" caps={false} disabled={reading} onClick={() => fileInput.current?.click()}>
             {reading ? 'Reading…' : 'From an Excel file'}
@@ -137,7 +158,7 @@ export function FormsScreen({ orgId }: { orgId: string }) {
           <li key={f.id}>
             <button
               type="button"
-              onClick={() => setEditing({ id: f.id, isNew: false, body: bodyOf(f) })}
+              onClick={() => (f.lesson ? setLesson({ id: f.id, body: bodyOf(f) }) : setEditing({ id: f.id, isNew: false, body: bodyOf(f) }))}
               className={`press flex w-full flex-col items-start gap-0.5 rounded-card border-2 bg-white px-4 py-3 text-left shadow-chunky-locked ${f.active ? 'border-card-line' : 'border-dashed border-locked-shadow opacity-70'}`}
             >
               <span className="font-black">
@@ -145,7 +166,7 @@ export function FormsScreen({ orgId }: { orgId: string }) {
                 {!f.active && <span className="ml-2 text-sm font-bold text-muted">off</span>}
               </span>
               <span className="text-sm text-muted">
-                {CATEGORY_LABEL[f.category]} · {ROLE_LABEL[f.role]} · {f.xp} XP
+                {CATEGORY_LABEL[f.category]} · {ROLE_LABEL[f.role]} · {f.lesson ? `up to ${f.xp}` : f.xp} XP
               </span>
               <span className="text-sm text-muted">{scheduleSummary(f)}</span>
               <span className="text-sm text-muted">{projectNames(f)}</span>

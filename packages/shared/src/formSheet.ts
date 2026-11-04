@@ -31,7 +31,7 @@ type Setting = { key: string; label: string; help: string; choices?: string[] };
 /** The "Form" sheet: one setting per row, label in column A, value in B, help in C. */
 export const FORM_SETTINGS: Setting[] = [
   { key: 'name', label: 'Form name', help: 'e.g. Scaffold inspection' },
-  { key: 'category', label: 'Type', help: 'Pick from the list', choices: FORM_CATEGORIES.map((c) => CATEGORY_LABEL[c]) },
+  { key: 'category', label: 'Type', help: 'Pick from the list', choices: FORM_CATEGORIES.filter((c) => c !== 'lesson').map((c) => CATEGORY_LABEL[c]) },
   { key: 'standardRef', label: 'Standard reference', help: 'Optional, e.g. ISO 45001 §9.1.1' },
   { key: 'role', label: 'Filled in by', help: 'Pick from the list', choices: ROLES.map((r) => ROLE_LABEL[r]) },
   { key: 'xp', label: 'XP', help: '0 to 500' },
@@ -178,6 +178,7 @@ export function formFromSheets(settings: Record<string, string>, questions: stri
   };
 
   if (!body.name) problems.push('Form sheet: give the form a name.');
+  if (body.category === 'lesson') problems.push('Form sheet: lessons are built in the app (Forms → New form → A lesson), not in Excel.');
   if (frequency === 'weekly' && weekdays.length === 0) problems.push('Form sheet: a weekly form needs days of the week.');
   if (frequency === 'monthly' && monthDays.length === 0) problems.push('Form sheet: a monthly form needs days of the month.');
   if (frequency === 'yearly' && body.yearDates.length === 0) problems.push('Form sheet: a yearly form needs dates.');

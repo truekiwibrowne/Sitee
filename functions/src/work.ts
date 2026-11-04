@@ -184,6 +184,7 @@ export async function handleSubmission(orgId: string, submissionId: string) {
       dependsOn: [],
       parentTaskId: null,
       scheduleId: null,
+      quiz: null,
       order: 0,
       xp: REVIEW_XP,
       submissionId,

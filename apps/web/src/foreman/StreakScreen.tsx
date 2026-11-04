@@ -6,6 +6,7 @@ import {
   MAX_STREAK_FREEZES,
   monthEndOf,
   nextMilestone,
+  orgSchema,
   paths,
   projectSchema,
   STREAK_MILESTONES,
@@ -29,6 +30,7 @@ import { FlameIcon } from './StatusChips';
 // milestones (each a gold lunchbox). The rules are in packages/shared/src/streak.ts.
 
 const callOpenStreakBox = httpsCallable<{ days: number }, OpenedLunchbox>(functions, 'openStreakBox');
+const callBuyFreeze = httpsCallable<void, { price: number; streakFreezes: number }>(functions, 'buyStreakFreeze');
 
 const DAY_STYLE: Record<StreakDayResult, { cell: string; label: string }> = {
   kept: { cell: 'bg-coral text-white border-coral-shadow', label: 'kept' },
@@ -49,7 +51,10 @@ export function StreakScreen({ orgId, uid, onBack }: { orgId: string; uid: strin
   const { data: user } = useDocData(`${paths.users(orgId)}/${uid}`, userSchema);
   const projectId = user?.projectIds[0];
   const { data: project } = useDocData(projectId ? `${paths.projects(orgId)}/${projectId}` : null, projectSchema);
+  const { data: org } = useDocData(paths.org(orgId), orgSchema);
   const [opening, setOpening] = useState(false);
+  const [buying, setBuying] = useState(false);
+  const [bought, setBought] = useState<string | null>(null);
   const [reveal, setReveal] = useState<OpenedLunchbox | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -64,6 +69,21 @@ export function StreakScreen({ orgId, uid, onBack }: { orgId: string; uid: strin
   const kept = dates.filter((d) => user.streakDays[d] === 'kept').length;
   const next = nextMilestone(user.streak);
   const waitingBox = user.streakBoxes[0];
+
+  async function buyFreeze() {
+    setBuying(true);
+    setError(null);
+    setBought(null);
+    try {
+      const { data } = await callBuyFreeze();
+      tapHaptic();
+      setBought(`Bought for ${data.price} XP. You have ${data.streakFreezes} of ${MAX_STREAK_FREEZES}.`);
+    } catch (err) {
+      setError(messageOf(err));
+    } finally {
+      setBuying(false);
+    }
+  }
 
   async function openBox(days: number) {
     setOpening(true);
@@ -116,7 +136,24 @@ export function StreakScreen({ orgId, uid, onBack }: { orgId: string; uid: strin
             <FreezeIcon key={i} filled={i < user.streakFreezes} />
           ))}
         </div>
-        <p className="text-sm text-muted">A freeze covers a day you miss, like a rain day. You can hold {MAX_STREAK_FREEZES}; win them in lunchboxes.</p>
+        <p className="text-sm text-muted">A freeze covers a day you miss, like a rain day. You can hold {MAX_STREAK_FREEZES}; win them in lunchboxes or buy them with XP.</p>
+        {org && user.streakFreezes < MAX_STREAK_FREEZES && (
+          <>
+            <Button variant="ghost" caps={false} disabled={buying || user.xpTotal < org.prices.streakFreeze} onClick={() => void buyFreeze()}>
+              {buying ? 'Buying…' : `Buy a freeze · ${org.prices.streakFreeze} XP`}
+            </Button>
+            <p className="text-xs text-muted">
+              {user.xpTotal < org.prices.streakFreeze
+                ? `You have ${user.xpTotal} XP: not enough yet.`
+                : 'Comes off your XP and this week’s league.'}
+            </p>
+          </>
+        )}
+        {bought && (
+          <p role="status" className="text-sm font-bold text-teal-shadow">
+            {bought}
+          </p>
+        )}
       </section>
 
       <section className="flex flex-col gap-3 rounded-card border-2 border-card-line bg-white p-4">

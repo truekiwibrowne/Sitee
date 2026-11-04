@@ -67,3 +67,45 @@ export function awardXp(tx: Transaction, a: Award): number {
   }
   return amount;
 }
+
+type Spend = {
+  orgId: string;
+  eventId: string;
+  userId: string;
+  price: number;
+  /** e.g. "Retry: Working at height". */
+  label: string;
+  /** Project-local today. */
+  date: string;
+  /** This week's league XP as read in the transaction: the league can't go below 0. */
+  weeklyXp: number;
+  taskId: string | null;
+};
+
+/**
+ * Inside a transaction (after all its reads; the caller checks they can afford it): XP spent in
+ * the shop comes off the person's total and this week's league XP, as a negative ledger entry.
+ * It also lowers what counts as earned today, but only by what was spent, so the daily cap
+ * still holds on what they keep.
+ */
+export function spendXp(tx: Transaction, s: Spend) {
+  const db = getFirestore();
+  const event: Omit<XpEvent, 'createdAt'> & { createdAt: FieldValue } = {
+    userId: s.userId,
+    source: 'purchase',
+    base: -s.price,
+    multiplier: 1,
+    label: s.label,
+    amount: -s.price,
+    date: s.date,
+    taskId: s.taskId,
+    reviewId: null,
+    createdAt: FieldValue.serverTimestamp(),
+  };
+  tx.create(db.doc(`${paths.xpEvents(s.orgId)}/${s.eventId}`), event);
+  tx.update(db.doc(`${paths.users(s.orgId)}/${s.userId}`), { xpTotal: FieldValue.increment(-s.price) });
+  const fromLeague = Math.min(s.price, s.weeklyXp);
+  if (fromLeague > 0) {
+    tx.set(db.doc(`${paths.leagueMembers(s.orgId, isoWeekId(s.date))}/${s.userId}`), { weeklyXp: FieldValue.increment(-fromLeague) }, { merge: true });
+  }
+}

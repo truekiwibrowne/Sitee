@@ -21,7 +21,7 @@ import { useDocData, useQueryData } from "../data/useFirestore";
 import { Button } from "../ui/Button";
 import { ErrorNote, inputClass, TextField } from "../ui/Field";
 
-// Admin: the company's name, and its projects and their zones.
+// Admin: the company's name, the XP shop's prices, and its projects and their zones.
 
 const deviceTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const timeZones = Intl.supportedValuesOf("timeZone");
@@ -62,6 +62,76 @@ function CompanyName({ orgId }: { orgId: string }) {
         </Button>
       )}
     </div>
+  );
+}
+
+/** What things cost in the XP shop: a quiz retry and a streak freeze. */
+function ShopPrices({ orgId }: { orgId: string }) {
+  const { data: org } = useDocData(paths.org(orgId), orgSchema);
+  const [draft, setDraft] = useState<{ lessonRetry: string; streakFreeze: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  if (!org) return null;
+  const value = draft ?? {
+    lessonRetry: String(org.prices.lessonRetry),
+    streakFreeze: String(org.prices.streakFreeze),
+  };
+  const retry = Number(value.lessonRetry);
+  const freeze = Number(value.streakFreeze);
+  const valid =
+    Number.isInteger(retry) && retry >= 0 && retry <= 1000 &&
+    Number.isInteger(freeze) && freeze >= 0 && freeze <= 5000;
+  const changed =
+    draft !== null &&
+    (retry !== org.prices.lessonRetry || freeze !== org.prices.streakFreeze);
+  return (
+    <>
+      <p className="text-sm text-muted">
+        People spend XP on these. Spending comes off their total and this
+        week’s league.
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        <TextField
+          label="Quiz retry (XP)"
+          type="number"
+          min={0}
+          max={1000}
+          value={value.lessonRetry}
+          onChange={(e) => setDraft({ ...value, lessonRetry: e.target.value })}
+        />
+        <TextField
+          label="Streak freeze (XP)"
+          type="number"
+          min={0}
+          max={5000}
+          value={value.streakFreeze}
+          onChange={(e) => setDraft({ ...value, streakFreeze: e.target.value })}
+        />
+      </div>
+      {changed && !valid && (
+        <ErrorNote>
+          Use whole numbers: up to 1,000 XP for a retry and 5,000 for a freeze.
+        </ErrorNote>
+      )}
+      <ErrorNote>{error}</ErrorNote>
+      {changed && valid && (
+        <Button
+          variant="ink"
+          onClick={() => {
+            setError(null);
+            updateDoc(doc(db, paths.org(orgId)), {
+              prices: { lessonRetry: retry, streakFreeze: freeze },
+            })
+              .then(() => setDraft(null))
+              .catch((err: unknown) => {
+                console.error(err);
+                setError("Couldn’t save. Check your signal and try again.");
+              });
+          }}
+        >
+          Save prices
+        </Button>
+      )}
+    </>
   );
 }
 
@@ -333,6 +403,10 @@ export function CompanyScreen({ orgId }: { orgId: string }) {
 
       <Section title="Name">
         <CompanyName orgId={orgId} />
+      </Section>
+
+      <Section title="XP shop prices">
+        <ShopPrices orgId={orgId} />
       </Section>
 
       <Section title="Projects and zones">

@@ -27,9 +27,11 @@ import { handleReview, handleSubmission } from '../../functions/src/work.js';
 import { runHourlyTick } from '../../functions/src/daily.js';
 import { openFinalBoxFor, openLunchboxFor, openStreakBoxFor } from '../../functions/src/lunchbox.js';
 import { closeWeek } from '../../functions/src/league.js';
+import { buyStreakFreezeFor } from '../../functions/src/shop.js';
 import { cleanupExpiredDemos } from '../../functions/src/demo.js';
 import { assignBulk, assignTask, cancelSchedule } from '../../functions/src/assign.js';
 import { deleteForm, deleteProject, updateProject } from '../../functions/src/projects.js';
+import { answerKeyPath, buyLessonRetryFor, saveLessonFor, takeLessonFor } from '../../functions/src/lessons.js';
 import { claimInvite, createCompany, inviteMember, removeMember, updateMember } from '../../functions/src/admin.js';
 
 beforeAll(() => {
@@ -583,6 +585,179 @@ describe('admin: projects and forms', () => {
     await deleteForm.run(asAdmin(orgId, { formId: 'rebar-hold-point' }));
     expect(await get(`${paths.taskTemplates(orgId)}/rebar-hold-point`)).toMatchObject({ deleted: true, active: false });
     expect((await db().doc(`${paths.tasks(orgId)}/${today()}-rebar`).get()).exists).toBe(false);
+  });
+});
+
+describe('lessons', () => {
+  const lessonBody = (over: Record<string, unknown> = {}) => ({
+    ...STARTER_FORMS['daily-site-report'],
+    name: 'Working at height',
+    category: 'lesson',
+    role: 'siteManager',
+    projectIds: ['riverside'],
+    frequency: 'yearly',
+    yearDates: ['01-15'],
+    dueTimes: [],
+    lesson: {
+      videoUrl: 'https://youtu.be/dQw4w9WgXcQ',
+      questions: [
+        { id: 'q1', question: 'When do you clip on?', options: ['Above 2 m', 'Only in wind'] },
+        { id: 'q2', question: 'Who checks harnesses?', options: ['Nobody', 'A competent person', 'The client'] },
+      ],
+      passMark: 0.5,
+      xpPerCorrect: 15,
+      failMovesTo: 'nextWeek',
+    },
+    ...over,
+  });
+
+  it('saves the quiz for everyone to see and the right answers where only Cloud Functions and its makers can', async () => {
+    const { orgId, uid } = await seedOrg();
+    const cm = { uid: uid('constructionManager'), orgId, role: 'constructionManager' as const };
+    const { formId } = await saveLessonFor(cm, { body: lessonBody(), correct: { q1: 0, q2: 1 } });
+    expect(await get(`${paths.taskTemplates(orgId)}/${formId}`)).toMatchObject({
+      category: 'lesson',
+      xp: 30, // Two questions at 15 XP.
+      fields: [],
+      reviewRule: 'none',
+      createdById: cm.uid,
+      lesson: { questions: [{ id: 'q1', options: ['Above 2 m', 'Only in wind'] }, { id: 'q2' }] },
+    });
+    expect(await get(answerKeyPath(orgId, formId))).toEqual({ correct: { q1: 0, q2: 1 } });
+
+    // Every question needs a right answer that's one of its choices.
+    await expect(saveLessonFor(cm, { formId, body: lessonBody(), correct: { q1: 0, q2: 3 } })).rejects.toThrow(/right answer/);
+    // Construction managers: only the roles they assign to, on their own projects, and their own lessons.
+    await expect(saveLessonFor(cm, { body: lessonBody({ role: 'foreman' }), correct: { q1: 0, q2: 1 } })).rejects.toThrow(/roles you assign/);
+    await expect(saveLessonFor(cm, { body: lessonBody({ projectIds: [] }), correct: { q1: 0, q2: 1 } })).rejects.toThrow(/projects you’re on/);
+    const admin = { uid: 'admin-x', orgId, role: 'admin' as const };
+    const { formId: adminLesson } = await saveLessonFor(admin, { body: lessonBody({ role: 'foreman', projectIds: [] }), correct: { q1: 1, q2: 0 } });
+    await expect(saveLessonFor(cm, { formId: adminLesson, body: lessonBody(), correct: { q1: 0, q2: 1 } })).rejects.toThrow(/lessons you made/);
+    await expect(saveLessonFor({ ...cm, uid: uid('siteManager'), role: 'siteManager' }, { body: lessonBody(), correct: { q1: 0, q2: 1 } })).rejects.toThrow(/admin and construction managers/);
+    // Not a YouTube or Vimeo link.
+    await expect(
+      saveLessonFor(admin, { body: lessonBody({ lesson: { ...lessonBody().lesson, videoUrl: 'https://example.com/a.mp4' } }), correct: { q1: 0, q2: 1 } }),
+    ).rejects.toThrow(/YouTube or Vimeo/);
+
+    // A construction manager can delete their own lesson, but not anyone else's form.
+    const asCm = (formId: string) => ({ auth: { uid: cm.uid, token: { orgId, role: 'constructionManager' } }, data: { formId } }) as unknown as CallableRequest;
+    await expect(deleteForm.run(asCm('daily-site-report'))).rejects.toThrow(/lessons you made/);
+    await deleteForm.run(asCm(formId));
+    expect(await get(`${paths.taskTemplates(orgId)}/${formId}`)).toMatchObject({ deleted: true, active: false });
+  });
+});
+
+describe('taking a lesson', () => {
+  const at = (date: string, time: string) => new Date(zonedTimeToUtc(date, time, DEMO_TIMEZONE));
+  const right = { q1: 0, q2: 1 };
+
+  /** A foreman's lesson (2 questions at 15 XP, both to pass), due at 17:00 today. */
+  async function setUp(failMovesTo: 'nextDay' | 'nextWeek' = 'nextDay') {
+    const { orgId, uid } = await seedOrg({ dailyXpCap: 10_000 });
+    const foreman = uid('foreman');
+    const lesson = {
+      videoUrl: 'https://youtu.be/dQw4w9WgXcQ',
+      questions: [
+        { id: 'q1', question: 'When do you clip on?', options: ['Above 2 m', 'Only in wind'] },
+        { id: 'q2', question: 'Who checks harnesses?', options: ['Nobody', 'A competent person'] },
+      ],
+      passMark: 1,
+      xpPerCorrect: 15,
+      failMovesTo,
+    };
+    const body = { ...STARTER_FORMS['daily-site-report'], name: 'Working at height', category: 'lesson', frequency: 'onDemand', dueTimes: [], lesson };
+    const { formId } = await saveLessonFor({ uid: 'admin-x', orgId, role: 'admin' }, { body, correct: right });
+    const day = today();
+    const taskId = `lesson-${orgCount}`;
+    await db().doc(`${paths.tasks(orgId)}/${taskId}`).set({
+      kind: 'assigned', title: 'Working at height', templateId: formId, assigneeId: foreman, assignedById: 'admin-x',
+      zoneId: null, projectId: 'riverside', date: day, dueAt: Timestamp.fromDate(at(day, '17:00')), opensAt: null,
+      status: 'open', doneOn: null, doneAt: null, dependsOn: [], parentTaskId: null, scheduleId: null, quiz: null,
+      order: 0, xp: 30, submissionId: null, createdAt: Timestamp.now(),
+    });
+    return { orgId, foreman, taskId, day, task: () => get(`${paths.tasks(orgId)}/${taskId}`) };
+  }
+
+  it('a pass finishes it, with XP for each right answer × earliness', async () => {
+    const { orgId, foreman, taskId, day, task } = await setUp();
+    const result = await takeLessonFor(orgId, foreman, taskId, right, at(day, '10:00'));
+    // 2 × 15 XP, 7 hours early (×1.25).
+    expect(result).toMatchObject({ passed: true, correct: 2, total: 2, wrong: [], xp: 38, movedTo: null });
+    expect(await task()).toMatchObject({ status: 'reviewed', doneOn: day, quiz: { lastTry: { passed: true } } });
+    await expect(takeLessonFor(orgId, foreman, taskId, right, at(day, '10:05'))).rejects.toThrow(/already done/);
+  });
+
+  it('a fail moves it; one retry can be bought with XP, which comes off the total and the league', async () => {
+    const { orgId, foreman, taskId, day, task } = await setUp();
+    const tomorrow = addDays(day, 1);
+    const fail = await takeLessonFor(orgId, foreman, taskId, { q1: 0, q2: 0 }, at(day, '10:00'));
+    expect(fail).toMatchObject({ passed: false, correct: 1, wrong: ['q2'], xp: 0, movedTo: tomorrow, canRetry: true, retryPrice: 50 });
+    const moved = await task();
+    expect(moved).toMatchObject({ date: tomorrow, status: 'open', quiz: { retryFrom: { date: day }, retryUsed: false } });
+    expect(moved.dueAt.toMillis()).toBe(at(tomorrow, '17:00').getTime());
+    expect(moved.opensAt.toMillis()).toBe(at(tomorrow, '00:00').getTime());
+    // It opens on its day: no taking it again early for free.
+    await expect(takeLessonFor(orgId, foreman, taskId, right, at(day, '10:01'))).rejects.toThrow(/opens on its day/);
+
+    const before = await get(`${paths.users(orgId)}/${foreman}`);
+    const league = `${paths.leagueMembers(orgId, isoWeekId(day))}/${foreman}`;
+    const leagueBefore = (await get(league)).weeklyXp as number;
+    expect(await buyLessonRetryFor(orgId, foreman, taskId, at(day, '10:02'))).toEqual({ price: 50 });
+    expect((await get(`${paths.users(orgId)}/${foreman}`)).xpTotal).toBe(before.xpTotal - 50);
+    expect((await get(league)).weeklyXp).toBe(leagueBefore - 50);
+    const spent = await db().collection(paths.xpEvents(orgId)).where('userId', '==', foreman).where('source', '==', 'purchase').get();
+    expect(spent.docs.map((d) => [d.get('amount'), d.get('label')])).toEqual([[-50, 'Retry: Working at height']]);
+    expect(await task()).toMatchObject({ date: day, opensAt: null, quiz: { retryFrom: null, retryUsed: true } });
+    await expect(buyLessonRetryFor(orgId, foreman, taskId, at(day, '10:03'))).rejects.toThrow(/no retry/);
+
+    // Fail the bought retry: it just moves, with no retry on offer.
+    const again = await takeLessonFor(orgId, foreman, taskId, { q1: 1, q2: 1 }, at(day, '10:04'));
+    expect(again).toMatchObject({ passed: false, movedTo: tomorrow, canRetry: false });
+    expect(await task()).toMatchObject({ date: tomorrow, quiz: { retryFrom: null, retryUsed: false } });
+    await expect(buyLessonRetryFor(orgId, foreman, taskId, at(day, '10:05'))).rejects.toThrow(/no retry/);
+    // Tomorrow it's a fresh free try, and passing it then finishes it.
+    expect(await takeLessonFor(orgId, foreman, taskId, right, at(tomorrow, '09:00'))).toMatchObject({ passed: true, xp: 38 });
+  });
+
+  it('a retry needs enough XP; a weekly lesson moves a week', async () => {
+    const { orgId, foreman, taskId, day } = await setUp('nextWeek');
+    await db().doc(`${paths.users(orgId)}/${foreman}`).update({ xpTotal: 20 });
+    expect((await takeLessonFor(orgId, foreman, taskId, {}, at(day, '10:00'))).movedTo).toBe(addDays(day, 7));
+    await expect(buyLessonRetryFor(orgId, foreman, taskId, at(day, '10:01'))).rejects.toThrow(/costs 50 XP and you have 20/);
+    // Someone else can't take or buy it.
+    await expect(takeLessonFor(orgId, 'someone-else', taskId, right, at(day, '10:02'))).rejects.toThrow(/someone else/);
+  });
+});
+
+describe('the XP shop', () => {
+  it('buys streak freezes with XP, up to 3, at the company’s price', async () => {
+    const { orgId, uid } = await seedOrg();
+    const foreman = uid('foreman');
+    const user = () => get(`${paths.users(orgId)}/${foreman}`);
+    const league = `${paths.leagueMembers(orgId, isoWeekId(today()))}/${foreman}`;
+    await db().doc(`${paths.users(orgId)}/${foreman}`).update({ streakFreezes: 1, xpTotal: 500 });
+    await db().doc(paths.org(orgId)).update({ prices: { lessonRetry: 50, streakFreeze: 150 } });
+    const leagueBefore = (await get(league)).weeklyXp as number;
+
+    expect(await buyStreakFreezeFor(orgId, foreman)).toEqual({ price: 150, streakFreezes: 2 });
+    expect(await user()).toMatchObject({ streakFreezes: 2, xpTotal: 350 });
+    expect((await get(league)).weeklyXp).toBe(Math.max(0, leagueBefore - 150));
+    expect(await buyStreakFreezeFor(orgId, foreman)).toEqual({ price: 150, streakFreezes: 3 });
+    await expect(buyStreakFreezeFor(orgId, foreman)).rejects.toThrow(/most you can hold/);
+    const spent = await db().collection(paths.xpEvents(orgId)).where('userId', '==', foreman).where('source', '==', 'purchase').get();
+    expect(spent.docs.map((d) => [d.get('amount'), d.get('label')])).toEqual([
+      [-150, 'Streak freeze'],
+      [-150, 'Streak freeze'],
+    ]);
+
+    await db().doc(`${paths.users(orgId)}/${foreman}`).update({ streakFreezes: 0, xpTotal: 100 });
+    await expect(buyStreakFreezeFor(orgId, foreman)).rejects.toThrow(/costs 150 XP and you have 100/);
+  });
+
+  it('a company that never set prices uses the defaults', async () => {
+    const { orgId, uid } = await seedOrg();
+    await db().doc(`${paths.users(orgId)}/${uid('siteManager')}`).update({ streakFreezes: 0 });
+    expect((await buyStreakFreezeFor(orgId, uid('siteManager'))).price).toBe(200);
   });
 });
 

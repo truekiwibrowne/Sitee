@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { timestamp } from './common.js';
 import { weekId } from './game.js';
 import { STARTER_FORMS } from './formLibrary.js';
-import { answersSchemaFor, formRunsOn, taskTemplateSchema, templateBodySchema, type TemplateField } from './templates.js';
+import { answersSchemaFor, formRunsOn, lessonRetryDate, lessonSchema, lessonXp, markQuiz, taskTemplateSchema, templateBodySchema, videoEmbedUrl, type TemplateField } from './templates.js';
 import { starsSchema } from './work.js';
 
 const ts = { seconds: 1, nanoseconds: 0, toMillis: () => 1000 };
@@ -127,5 +127,36 @@ describe('forms: schedules and the starter library', () => {
 
   it('every starter form is valid', () => {
     for (const form of Object.values(STARTER_FORMS)) expect(templateBodySchema.safeParse(form).success).toBe(true);
+  });
+});
+
+describe('lessons', () => {
+  it('takes YouTube and Vimeo links and plays them in their own player', () => {
+    expect(videoEmbedUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10s')).toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
+    expect(videoEmbedUrl('https://youtu.be/dQw4w9WgXcQ')).toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
+    expect(videoEmbedUrl('https://m.youtube.com/shorts/dQw4w9WgXcQ')).toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
+    expect(videoEmbedUrl(' https://vimeo.com/76979871 ')).toBe('https://player.vimeo.com/video/76979871');
+    expect(['https://example.com/video.mp4', 'youtube.com/watch?v=abc', 'not a link', 'https://vimeo.com/channels/staff'].map(videoEmbedUrl)).toEqual([null, null, null, null]);
+  });
+
+  it('a lesson is worth XP for every question, and old forms read as not lessons', () => {
+    const lesson = lessonSchema.parse({
+      videoUrl: 'https://youtu.be/dQw4w9WgXcQ',
+      questions: [
+        { id: 'q1', question: 'When do you clip on?', options: ['Always above 2 m', 'Only in wind'] },
+        { id: 'q2', question: 'Who signs the permit?', options: ['Anyone', 'The site manager'] },
+      ],
+      passMark: 0.8,
+      xpPerCorrect: 10,
+      failMovesTo: 'nextDay',
+    });
+    expect(lessonXp(lesson)).toBe(20);
+    // Marking: 80% to pass, so both right. Unanswered counts as wrong.
+    expect(markQuiz(lesson, { q1: 0, q2: 1 }, { q1: 0, q2: 1 })).toEqual({ correct: 2, total: 2, wrong: [], passed: true });
+    expect(markQuiz(lesson, { q1: 0, q2: 1 }, { q1: 0 })).toEqual({ correct: 1, total: 2, wrong: ['q2'], passed: false });
+    expect(markQuiz({ ...lesson, passMark: 0.5 }, { q1: 0, q2: 1 }, { q1: 0, q2: 0 }).passed).toBe(true);
+    expect([lessonRetryDate('2026-11-30', 'nextDay'), lessonRetryDate('2026-11-30', 'nextWeek')]).toEqual(['2026-12-01', '2026-12-07']);
+    expect(lessonSchema.safeParse({ ...lesson, videoUrl: 'https://example.com/a.mp4' }).success).toBe(false);
+    expect(taskTemplateSchema.parse({ ...STARTER_FORMS['daily-site-report'], lesson: undefined, createdAt: ts }).lesson).toBeNull();
   });
 });

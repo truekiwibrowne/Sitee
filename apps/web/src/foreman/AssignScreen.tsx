@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { collection, query, where } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import {
@@ -137,8 +137,11 @@ function useTheirTasks(orgId: string, assigneeId: string | null) {
   return useQueryData(q, `${orgId}/${assigneeId}/from/${start}`, taskSchema);
 }
 
-/** Without onBack and onDone (the admin's tab) it stays open and shows what was assigned. */
-export function AssignScreen({ orgId, uid, onBack, onDone }: { orgId: string; uid: string; onBack?: () => void; onDone?: (message: string) => void }) {
+/**
+ * Without onBack and onDone (a tab) it stays open and shows what was assigned. `lessons` is the
+ * construction manager's own lessons, shown above their repeating jobs.
+ */
+export function AssignScreen({ orgId, uid, onBack, onDone, lessons }: { orgId: string; uid: string; onBack?: () => void; onDone?: (message: string) => void; lessons?: ReactNode }) {
   const { data: me } = useDocData(`${paths.users(orgId)}/${uid}`, userSchema);
   const { data: people } = useQueryData(collection(db, paths.users(orgId)), `${orgId}/users`, userSchema);
   const { data: forms } = useQueryData(collection(db, paths.taskTemplates(orgId)), `${orgId}/templates`, taskTemplateSchema);
@@ -260,6 +263,8 @@ export function AssignScreen({ orgId, uid, onBack, onDone }: { orgId: string; ui
       </Button>
 
       {team.length > 0 && <BulkAssign lists={bulkLists} today={today || localDateIn(Intl.DateTimeFormat().resolvedOptions().timeZone)} />}
+      {lessons}
+
       <RepeatingJobs
         orgId={orgId}
         uid={uid}
