@@ -27,7 +27,7 @@ Forms (task templates) are built by the admin (Forms tab): a type (daily report,
 ## Non-negotiable rules
 - XP, streaks, unlocks, review routing and training sign-off results are written ONLY by Cloud Functions. Clients never write XP fields or `xpEvents`. Cover with emulator rule tests.
 - XP = base × reviewer stars (1★ ×0.5, 2★ ×1, 3★ ×1.5) × earliness (≥4 h before due ×1.25, ≥2 h ×1.1, on time ×1, late ×0.5) × speed (done within 10 min of opening the form ×1.1), daily cap per user. Weights live in `packages/shared/src/xp.ts`.
-- Streak breaks if a daily report misses the template due time (project timezone). Streak freezes for rain days/holidays.
+- Streaks, every role: a day is kept when everything due on your path that day is done by its end (project timezone; nothing due = no effect). A missed day uses a streak freeze (rain days/holidays) or resets the streak. Milestones 7/30/100 give a gold lunchbox. Rules in `packages/shared/src/streak.ts`.
 - Offline-first: queue submissions and photos; compress photos to ~300 KB; in-app camera with GPS + time.
 - Photos go to Firebase Storage, never the repo.
 

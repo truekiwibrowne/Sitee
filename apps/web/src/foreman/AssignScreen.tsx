@@ -24,6 +24,7 @@ import { useDocData, useQueryData } from '../data/useFirestore';
 import { messageOf } from '../admin/api';
 import { Button } from '../ui/Button';
 import { ErrorNote, Select, TextField } from '../ui/Field';
+import { RepeatingJobs } from './RepeatingJobs';
 import { TaskList } from './TaskList';
 import { downloadAssignTemplate, readAssignExcel, type AssignLists } from './assignExcel';
 
@@ -259,6 +260,16 @@ export function AssignScreen({ orgId, uid, onBack, onDone }: { orgId: string; ui
       </Button>
 
       {team.length > 0 && <BulkAssign lists={bulkLists} today={today || localDateIn(Intl.DateTimeFormat().resolvedOptions().timeZone)} />}
+      <RepeatingJobs
+        orgId={orgId}
+        uid={uid}
+        isAdmin={isAdmin}
+        today={today || localDateIn(Intl.DateTimeFormat().resolvedOptions().timeZone)}
+        people={people}
+        forms={forms}
+        projects={projects}
+        zones={zones}
+      />
 
       {person && project && today && (
         <section className="flex flex-col gap-3">

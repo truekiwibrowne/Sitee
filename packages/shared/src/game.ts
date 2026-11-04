@@ -13,6 +13,8 @@ export const xpEventSchema = z.object({
   multiplier: z.number().nonnegative(),
   /** For reports: the parts of the multiplier (stars × earliness × speed). */
   breakdown: z.record(z.string(), z.number()).optional(),
+  /** What it was for, e.g. "Daily site report" or "Gold lunchbox". */
+  label: z.string().optional(),
   /** What was actually awarded, after the multiplier and the daily cap. */
   amount: z.number().int(),
   /** Site-local day it counts towards, for the daily cap. */

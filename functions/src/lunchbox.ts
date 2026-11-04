@@ -16,13 +16,27 @@ import {
   rollLunchbox,
   taskSchema,
   userSchema,
+  type LunchboxTier,
   type OpenedLunchbox,
+  type UserDoc,
 } from '@site-streak/shared';
 import { awardXp, rerankLeague, xpEarnedOn } from './xp.js';
 
 // Two lunchboxes a day on everyone's path (packages/shared/src/lunchbox.ts decides when one
 // can open). The tier comes from when that half was finished; the reward is rolled here so
 // nobody can pick their own.
+
+const tierLabel = (tier: LunchboxTier) => tier[0]!.toUpperCase() + tier.slice(1);
+
+/** What a lunchbox's prize changes on the user doc. */
+function bonusUpdate(user: UserDoc, reward: Pick<OpenedLunchbox, 'bonus'>) {
+  const bonus = reward.bonus;
+  return {
+    ...(bonus?.kind === 'freeze' ? { streakFreezes: user.streakFreezes + 1 } : {}),
+    ...(bonus?.kind === 'character' ? { unlockedCharacters: FieldValue.arrayUnion(bonus.id) } : {}),
+    ...(bonus?.kind === 'costume' ? { unlockedCostumes: FieldValue.arrayUnion(bonus.id) } : {}),
+  };
+}
 
 export async function openLunchboxFor(orgId: string, uid: string, date: string, box: 1 | 2, now: Date = new Date()): Promise<OpenedLunchbox> {
   const db = getFirestore();
@@ -78,6 +92,7 @@ export async function openLunchboxFor(orgId: string, uid: string, date: string, 
       source: 'lunchbox',
       base: reward.xp,
       multiplier: 1,
+      label: `${tierLabel(reward.tier)} lunchbox`,
       date: today,
       dailyCap: org.dailyXpCap,
       earnedToday,
@@ -86,13 +101,7 @@ export async function openLunchboxFor(orgId: string, uid: string, date: string, 
     });
     // Only this month's boxes are kept.
     const thisMonth = Object.fromEntries(Object.entries(fresh.lunchboxes).filter(([d]) => d >= monthStart));
-    const bonus = reward.bonus;
-    tx.update(userRef, {
-      lunchboxes: { ...thisMonth, [date]: [...already, reward] },
-      ...(bonus?.kind === 'freeze' ? { streakFreezes: fresh.streakFreezes + 1 } : {}),
-      ...(bonus?.kind === 'character' ? { unlockedCharacters: FieldValue.arrayUnion(bonus.id) } : {}),
-      ...(bonus?.kind === 'costume' ? { unlockedCostumes: FieldValue.arrayUnion(bonus.id) } : {}),
-    });
+    tx.update(userRef, { lunchboxes: { ...thisMonth, [date]: [...already, reward] }, ...bonusUpdate(fresh, reward) });
     return reward;
   });
 
@@ -108,4 +117,55 @@ export const openLunchbox = onCall(async (request) => {
     throw new HttpsError('invalid-argument', 'Which lunchbox?');
   }
   return openLunchboxFor(orgId, request.auth.uid, date, box);
+});
+
+/** Opens a gold lunchbox won at a streak milestone (`days`), if they have one waiting. */
+export async function openStreakBoxFor(orgId: string, uid: string, days: number, now: Date = new Date()): Promise<OpenedLunchbox> {
+  const db = getFirestore();
+  const userRef = db.doc(`${paths.users(orgId)}/${uid}`);
+  const user = userSchema.parse((await userRef.get()).data());
+  const projectId = user.projectIds[0];
+  const timezone = projectId ? projectSchema.parse((await db.doc(`${paths.projects(orgId)}/${projectId}`).get()).data()).timezone : 'UTC';
+  const today = localDateIn(timezone, now);
+  const earnedToday = await xpEarnedOn(orgId, uid, today);
+
+  const opened = await db.runTransaction(async (tx) => {
+    const [userSnap, orgSnap] = await Promise.all([tx.get(userRef), tx.get(db.doc(paths.org(orgId)))]);
+    const fresh = userSchema.parse(userSnap.data());
+    const at = fresh.streakBoxes.indexOf(days);
+    if (at < 0) throw new HttpsError('failed-precondition', 'There’s no streak lunchbox to open.');
+    const org = orgSchema.parse(orgSnap.data());
+    const reward: OpenedLunchbox = {
+      box: 1,
+      ...rollLunchbox('gold', { characters: fresh.unlockedCharacters, costumes: fresh.unlockedCostumes, streakFreezes: fresh.streakFreezes }),
+    };
+    // Taking the box off the list in this transaction is what stops it opening twice.
+    awardXp(tx, {
+      orgId,
+      eventId: `streakbox_${uid}_${days}_${now.getTime()}`,
+      userId: uid,
+      tier: fresh.league,
+      source: 'lunchbox',
+      base: reward.xp,
+      multiplier: 1,
+      label: `${days}-day streak lunchbox`,
+      date: today,
+      dailyCap: org.dailyXpCap,
+      earnedToday,
+      taskId: null,
+      reviewId: null,
+    });
+    tx.update(userRef, { streakBoxes: fresh.streakBoxes.filter((_, i) => i !== at), ...bonusUpdate(fresh, reward) });
+    return reward;
+  });
+  await rerankLeague(orgId, isoWeekId(today));
+  return opened;
+}
+
+export const openStreakBox = onCall(async (request) => {
+  const orgId = request.auth?.token.orgId as string | undefined;
+  if (!request.auth || !orgId) throw new HttpsError('unauthenticated', 'Sign in first.');
+  const { days } = (request.data ?? {}) as { days?: unknown };
+  if (typeof days !== 'number' || !Number.isInteger(days)) throw new HttpsError('invalid-argument', 'Which streak lunchbox?');
+  return openStreakBoxFor(orgId, request.auth.uid, days);
 });

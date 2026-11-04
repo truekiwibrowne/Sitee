@@ -1,6 +1,6 @@
 import type { CharacterId } from './characters.js';
 import type { TimestampLike } from './common.js';
-import { leagueMemberSchema } from './game.js';
+import { leagueMemberSchema, xpEventSchema } from './game.js';
 import { paths } from './paths.js';
 import { orgSchema, projectSchema, userSchema, zoneSchema, type LeagueTier } from './people.js';
 import type { Role } from './roles.js';
@@ -9,7 +9,8 @@ import type { OpenedLunchbox } from './lunchbox.js';
 import { dayHalves } from './lunchbox.js';
 import { planTasks, type PlannedTask } from './planner.js';
 import { taskTemplateSchema, type TemplateBody } from './templates.js';
-import { addDays, isoWeekId, localDateIn, monthEndOf, zonedTimeToUtc } from './time.js';
+import { trimStreakDays, type StreakDayResult } from './streak.js';
+import { addDays, isoWeekId, isWorkday, localDateIn, monthEndOf, weekStartOf, zonedTimeToUtc } from './time.js';
 import { REVIEW_XP } from './xp.js';
 import { taskSchema } from './work.js';
 
@@ -119,6 +120,18 @@ export function buildDemoOrg(opts: {
     );
   };
 
+  /** The streak calendar: the last `streak` work days were kept. */
+  const pastStreakDays = (p: DemoPerson): Record<string, StreakDayResult> => {
+    const days: Record<string, StreakDayResult> = {};
+    let kept = 0;
+    for (let d = addDays(today, -1), n = 0; kept < p.streak && n < 62; d = addDays(d, -1), n++) {
+      if (!isWorkday(d)) continue;
+      days[d] = 'kept';
+      kept++;
+    }
+    return trimStreakDays(days, today);
+  };
+
   add(paths.org(orgId), {
     ...orgSchema.parse({
       name: 'Demo Construction Ltd',
@@ -153,7 +166,11 @@ export function buildDemoOrg(opts: {
         zoneIds: p.zoneIds,
         xpTotal: p.xpTotal,
         streak: p.streak,
-        streakFreezes: 0,
+        bestStreak: p.streak + 4,
+        streakDays: pastStreakDays(p),
+        // Grace passed 7 days a while ago and hasn't opened that lunchbox yet.
+        streakBoxes: p.key === 'foreman' ? [7] : [],
+        streakFreezes: p.key === 'foreman' ? 1 : 0,
         league: p.league,
         reviewAccuracy: null,
         lunchboxes: pastLunchboxes(uidFor(p)),
@@ -227,6 +244,26 @@ export function buildDemoOrg(opts: {
   }
 
   for (const p of planned) add(`${paths.tasks(orgId)}/${p.id}`, taskSchema.parse({ ...p.task, createdAt: now }));
+
+  // XP history for this week's earlier days (3★, on time), so the XP screen has something to explain.
+  for (const p of planned.filter((x) => x.task.date < today && x.task.date >= weekStartOf(today))) {
+    add(
+      `${paths.xpEvents(orgId)}/demo_${p.id}`,
+      xpEventSchema.parse({
+        userId: p.task.assigneeId,
+        source: 'review',
+        base: p.task.xp,
+        multiplier: 1.5,
+        breakdown: { stars: 1.5, earliness: 1, speed: 1 },
+        label: p.task.title,
+        amount: Math.round(p.task.xp * 1.5),
+        date: p.task.date,
+        taskId: p.id,
+        reviewId: 'demo',
+        createdAt: now,
+      }),
+    );
+  }
 
   // The foreman's last report, waiting on the site manager's path to be reviewed.
   const lastReport = planned.filter((p) => p.task.assigneeId === uidFor(foreman) && p.task.date < today && p.task.templateId === 'daily-site-report').at(-1);

@@ -85,6 +85,13 @@ service cloud.firestore {
         allow write: if inOrg(orgId) && isAdmin();
       }
 
+      // Managers' repeating jobs (bulk assigning): written by Cloud Functions; readable by
+      // whoever assigned it, whoever does it, and admins.
+      match /schedules/{scheduleId} {
+        allow read: if inOrg(orgId)
+          && (resource.data.assignedById == uid() || resource.data.assigneeId == uid() || isAdmin());
+      }
+
       // Created and moved through locked → open → submitted → reviewed by Cloud Functions.
       match /tasks/{taskId} {
         allow read: if inOrg(orgId) && (resource.data.assigneeId == uid() || isManager());

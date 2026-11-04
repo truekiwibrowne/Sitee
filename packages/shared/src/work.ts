@@ -31,6 +31,8 @@ export const taskSchema = z.object({
   /** Task ids that must finish first (from unlock rules); shown as "waiting on…". */
   dependsOn: z.array(id),
   parentTaskId: id.nullable(),
+  /** The manager's repeating job (schedule) that made it, if any, so cancelling it can find it. */
+  scheduleId: id.nullable().default(null),
   /** Position on the day's task path, lowest first. */
   order: z.number().int(),
   xp: z.number().int().nonnegative(),

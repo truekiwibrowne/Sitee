@@ -21,7 +21,8 @@ describe('forms as spreadsheets', () => {
       const { settings, questions } = asUploaded(formToSheets(form, projects));
       const { form: back, problems } = formFromSheets(settings, questions, projects);
       expect(problems, id).toEqual([]);
-      const withoutIds = (f: typeof form) => ({ ...f, fields: f.fields.map((field) => ({ ...field, id: '' })) });
+      // countsForStreak isn't on the sheet any more: every task due counts for the streak.
+      const withoutIds = (f: typeof form) => ({ ...f, countsForStreak: false, fields: f.fields.map((field) => ({ ...field, id: '' })) });
       expect(withoutIds(back!), id).toEqual(withoutIds(form));
     }
   });

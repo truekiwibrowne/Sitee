@@ -24,9 +24,9 @@ import {
 } from '@site-streak/shared';
 import { handleReview, handleSubmission } from '../../functions/src/work.js';
 import { runHourlyTick } from '../../functions/src/daily.js';
-import { openLunchboxFor } from '../../functions/src/lunchbox.js';
+import { openLunchboxFor, openStreakBoxFor } from '../../functions/src/lunchbox.js';
 import { cleanupExpiredDemos } from '../../functions/src/demo.js';
-import { assignBulk, assignTask } from '../../functions/src/assign.js';
+import { assignBulk, assignTask, cancelSchedule } from '../../functions/src/assign.js';
 import { deleteForm, deleteProject, updateProject } from '../../functions/src/projects.js';
 import { claimInvite, createCompany, inviteMember, removeMember, updateMember } from '../../functions/src/admin.js';
 
@@ -89,15 +89,14 @@ async function submit(
 const get = async (path: string) => (await db().doc(path).get()).data() ?? {};
 
 describe('onSubmission', () => {
-  it('marks the task submitted, counts the streak once and routes a review to the zone’s site manager', async () => {
+  it('marks the task submitted and routes a review to the zone’s site manager', async () => {
     const { orgId, uid } = await seedOrg();
     const reportId = `${today()}-report`;
     await submit(orgId, reportId, uid('foreman'), 'daily-site-report');
 
     expect((await get(`${paths.tasks(orgId)}/${reportId}`)).status).toBe('submitted');
-    const foreman = await get(`${paths.users(orgId)}/${uid('foreman')}`);
-    expect(foreman.streak).toBe(13);
-    expect(foreman.lastReportDate).toBe(today());
+    // Other tasks are still due today, so the day isn't kept yet.
+    expect((await get(`${paths.users(orgId)}/${uid('foreman')}`)).streak).toBe(12);
 
     const reviewTask = await get(`${paths.tasks(orgId)}/review_${reportId}`);
     expect(reviewTask).toMatchObject({ kind: 'review', assigneeId: uid('siteManager'), zoneId: 'zone-a', status: 'open', submissionId: reportId, date: today() });
@@ -105,7 +104,21 @@ describe('onSubmission', () => {
 
     // A retried trigger changes nothing.
     await handleSubmission(orgId, reportId);
-    expect((await get(`${paths.users(orgId)}/${uid('foreman')}`)).streak).toBe(13);
+    expect((await get(`${paths.tasks(orgId)}/review_${reportId}`)).status).toBe('open');
+  });
+
+  it('the day’s last task keeps the streak straight away, once', async () => {
+    const { orgId, uid } = await seedOrg();
+    const foreman = uid('foreman');
+    await submit(orgId, `${today()}-rebar`, foreman, 'rebar-hold-point');
+    await submit(orgId, `${today()}-report`, foreman, 'daily-site-report');
+    expect((await get(`${paths.users(orgId)}/${foreman}`)).streak).toBe(12);
+    await submit(orgId, `${today()}-pour`, foreman, null);
+    const user = await get(`${paths.users(orgId)}/${foreman}`);
+    expect(user).toMatchObject({ streak: 13, bestStreak: 16, streakDays: { [today()]: 'kept' } });
+
+    await handleSubmission(orgId, `${today()}-pour`);
+    expect((await get(`${paths.users(orgId)}/${foreman}`)).streak).toBe(13);
   });
 
   it('unlocks a task once the one it was waiting on is done', async () => {
@@ -191,30 +204,64 @@ describe('hourly tick', () => {
   const monday = '2026-11-02';
   const evening = new Date(zonedTimeToUtc(monday, '19:00', DEMO_TIMEZONE));
 
-  it('creates a report task per zone once, then resets the streak when one is missed', async () => {
-    const { orgId, uid } = await seedOrg();
+  const tuesdayNight = new Date(zonedTimeToUtc('2026-11-03', '00:30', DEMO_TIMEZONE));
+  /** The demo already marks the last few days kept and gives Grace a freeze; these tests judge Monday themselves. */
+  const seedForMonday = async () => {
+    const org = await seedOrg();
+    await db().doc(`${paths.users(org.orgId)}/${org.uid('foreman')}`).update({ streakDays: {}, streakFreezes: 0 });
+    return org;
+  };
+  const reportOn = (orgId: string, zone: string, foreman: string) => `${paths.tasks(orgId)}/${recurringTaskId(monday, 'daily-site-report', '18:00', zone, foreman)}`;
+
+  it('creates a report task per zone once; after midnight a missed day resets the streak', async () => {
+    const { orgId, uid } = await seedForMonday();
+    const foreman = uid('foreman');
     await runHourlyTick(evening);
-    const taskPath = `${paths.tasks(orgId)}/${recurringTaskId(monday, 'daily-site-report', '18:00', 'zone-a', uid('foreman'))}`;
-    expect((await get(taskPath)).status).toBe('late');
-    expect((await get(`${paths.users(orgId)}/${uid('foreman')}`)).streak).toBe(0);
+    expect((await get(reportOn(orgId, 'zone-a', foreman))).status).toBe('open');
     expect((await get(`${paths.projects(orgId)}/riverside`)).tasksGeneratedFor).toBe(monday);
     // The foreman isn't in Block B, so no report there.
-    expect((await db().doc(`${paths.tasks(orgId)}/${recurringTaskId(monday, 'daily-site-report', '18:00', 'zone-b', uid('foreman'))}`).get()).exists).toBe(false);
+    expect((await db().doc(reportOn(orgId, 'zone-b', foreman)).get()).exists).toBe(false);
+    // Monday isn't over yet.
+    expect((await get(`${paths.users(orgId)}/${foreman}`)).streak).toBe(12);
+
+    await runHourlyTick(tuesdayNight);
+    expect((await get(reportOn(orgId, 'zone-a', foreman))).status).toBe('late');
+    expect(await get(`${paths.users(orgId)}/${foreman}`)).toMatchObject({ streak: 0, streakCheckedOn: monday, streakDays: { [monday]: 'missed' } });
 
     // Running again creates nothing new and doesn't re-check.
-    await db().doc(`${paths.users(orgId)}/${uid('foreman')}`).update({ streak: 5 });
-    await runHourlyTick(evening);
-    expect((await get(`${paths.users(orgId)}/${uid('foreman')}`)).streak).toBe(5);
+    await db().doc(`${paths.users(orgId)}/${foreman}`).update({ streak: 5 });
+    await runHourlyTick(tuesdayNight);
+    expect((await get(`${paths.users(orgId)}/${foreman}`)).streak).toBe(5);
   });
 
   it('a foreman in two zones gets a report for each; one freeze covers the whole day', async () => {
-    const { orgId, uid } = await seedOrg();
-    await db().doc(`${paths.users(orgId)}/${uid('foreman')}`).update({ zoneIds: ['zone-a', 'zone-b'], streakFreezes: 1 });
+    const { orgId, uid } = await seedForMonday();
+    const foreman = uid('foreman');
+    await db().doc(`${paths.users(orgId)}/${foreman}`).update({ zoneIds: ['zone-a', 'zone-b'], streakFreezes: 1 });
     await runHourlyTick(evening);
-    for (const zone of ['zone-a', 'zone-b']) {
-      expect((await get(`${paths.tasks(orgId)}/${recurringTaskId(monday, 'daily-site-report', '18:00', zone, uid('foreman'))}`)).status).toBe('excused');
-    }
-    expect(await get(`${paths.users(orgId)}/${uid('foreman')}`)).toMatchObject({ streak: 12, streakFreezes: 0 });
+    await runHourlyTick(tuesdayNight);
+    for (const zone of ['zone-a', 'zone-b']) expect((await get(reportOn(orgId, zone, foreman))).status).toBe('excused');
+    expect(await get(`${paths.users(orgId)}/${foreman}`)).toMatchObject({ streak: 12, streakFreezes: 0, streakDays: { [monday]: 'frozen' } });
+  });
+
+  it('a day finished early is kept at midnight, and 7 days wins a gold lunchbox', async () => {
+    const { orgId, uid } = await seedForMonday();
+    const foreman = uid('foreman');
+    await db().doc(`${paths.users(orgId)}/${foreman}`).update({ streak: 6, streakBoxes: [] });
+    await runHourlyTick(evening);
+    const mondays = await db().collection(paths.tasks(orgId)).where('assigneeId', '==', foreman).where('date', '==', monday).get();
+    expect(mondays.size).toBeGreaterThan(0);
+    for (const t of mondays.docs) await t.ref.update({ status: 'submitted', doneOn: '2026-11-01' });
+    await runHourlyTick(tuesdayNight);
+    expect(await get(`${paths.users(orgId)}/${foreman}`)).toMatchObject({ streak: 7, streakBoxes: [7], streakDays: { [monday]: 'kept' } });
+  });
+
+  it('people with nothing due keep their streak', async () => {
+    const { orgId, uid } = await seedOrg();
+    await runHourlyTick(evening);
+    await runHourlyTick(tuesdayNight);
+    // The construction manager's forms are monthly: nothing on Monday.
+    expect(await get(`${paths.users(orgId)}/${uid('constructionManager')}`)).toMatchObject({ streak: 3, streakCheckedOn: monday });
   });
 
   it('deletes expired demo sandboxes', async () => {
@@ -413,6 +460,20 @@ describe('bulk assigning (the Excel sheet)', () => {
     expect(next).toMatchObject({ kind: 'assigned', status: 'open', assignedById: uid('siteManager'), templateId: 'rebar-hold-point' });
   });
 
+  it('cancelling a repeating job removes it and its tasks still to do; done ones stay', async () => {
+    const { orgId, uid } = await seedOrg();
+    await assignBulk.run(as(uid('siteManager'), 'siteManager', orgId, { rows: [row({ assigneeId: uid('foreman'), repeat: 'daily', to: addDays(today(), 60) })] }));
+    const scheduleId = (await db().collection(paths.schedules(orgId)).get()).docs[0]!.id;
+    const todays = `${paths.tasks(orgId)}/${scheduleTaskId(today(), scheduleId, '10:00', 'zone-a', uid('foreman'))}`;
+    await db().doc(todays).update({ status: 'reviewed' });
+
+    await expect(cancelSchedule.run(as(uid('foreman'), 'foreman', orgId, { scheduleId }))).rejects.toThrow(/whoever assigned it/);
+    const { tasksRemoved } = await cancelSchedule.run(as(uid('siteManager'), 'siteManager', orgId, { scheduleId }));
+    expect(tasksRemoved).toBe((Date.parse(monthEndOf(today())) - Date.parse(today())) / 86_400_000);
+    expect((await db().doc(`${paths.schedules(orgId)}/${scheduleId}`).get()).exists).toBe(false);
+    expect((await db().collection(paths.tasks(orgId)).where('scheduleId', '==', scheduleId).get()).docs.map((d) => d.ref.path)).toEqual([todays]);
+  });
+
   it('all or nothing: any row with a problem and nothing is saved', async () => {
     const { orgId, uid } = await seedOrg();
     const before = (await db().collection(paths.tasks(orgId)).get()).size;
@@ -509,7 +570,18 @@ describe('lunchboxes', () => {
     const user = await get(`${paths.users(orgId)}/${foreman}`);
     if (bonus?.kind === 'character') expect(user.unlockedCharacters).toContain(bonus.id);
     if (bonus?.kind === 'costume') expect(user.unlockedCostumes).toContain(bonus.id);
-    if (bonus?.kind === 'freeze') expect(user.streakFreezes).toBe(1);
+    if (bonus?.kind === 'freeze') expect(user.streakFreezes).toBe(2); // Grace starts with one.
+  });
+
+  it('a streak milestone’s gold lunchbox opens once', async () => {
+    const { orgId, uid } = await seedOrg();
+    const foreman = uid('foreman');
+    const box = await openStreakBoxFor(orgId, foreman, 7);
+    expect(box.tier).toBe('gold');
+    expect((await get(`${paths.users(orgId)}/${foreman}`)).streakBoxes).toEqual([]);
+    const events = await db().collection(paths.xpEvents(orgId)).where('userId', '==', foreman).where('label', '==', '7-day streak lunchbox').get();
+    expect(events.docs.map((d) => d.get('amount'))).toEqual([box.xp]);
+    await expect(openStreakBoxFor(orgId, foreman, 7)).rejects.toThrow(/no streak lunchbox/);
   });
 });
 

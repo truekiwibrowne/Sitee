@@ -22,6 +22,7 @@ import {
   type Submission,
   type Task,
 } from '@site-streak/shared';
+import { creditStreakDay } from './streak.js';
 import { awardXp, rerankLeague, xpEarnedOn } from './xp.js';
 
 // The task engine's reaction to a report (onSubmission) and to a review (onReview).
@@ -131,12 +132,6 @@ export async function handleSubmission(orgId: string, submissionId: string) {
       logger.warn('Submission answers do not match the template', { orgId, submissionId });
     }
 
-    // Streak: an on-time report from a streak form counts once per day.
-    const onTime = task.dueAt !== null && sentAt(sub) <= task.dueAt.toMillis();
-    if (template?.countsForStreak && onTime && author.lastReportDate !== task.date) {
-      tx.update(authorSnap.ref, { streak: author.streak + 1, lastReportDate: task.date });
-    }
-
     for (const d of dependents.docs) {
       const deps = d.get('dependsOn') as string[];
       const ready = deps.every((id) => id === sub.taskId || DONE.includes(otherDeps.get(id) as Task['status']));
@@ -157,6 +152,7 @@ export async function handleSubmission(orgId: string, submissionId: string) {
         base: task.xp,
         multiplier: xp.multiplier,
         breakdown: xp.breakdown,
+        label: task.title,
         date,
         dailyCap: org.dailyXpCap,
         earnedToday,
@@ -186,6 +182,7 @@ export async function handleSubmission(orgId: string, submissionId: string) {
       doneAt: null,
       dependsOn: [],
       parentTaskId: null,
+      scheduleId: null,
       order: 0,
       xp: REVIEW_XP,
       submissionId,
@@ -195,6 +192,8 @@ export async function handleSubmission(orgId: string, submissionId: string) {
   });
 
   if (outcome?.scored) await rerankLeague(orgId, isoWeekId(outcome.date));
+  // Sent (even waiting for review) counts as done: maybe that was the day's last task.
+  if (outcome) await creditStreakDay(orgId, sub.authorId, doneOn);
 
   // In demo sandboxes the made-up reviewer reviews straight away, so visitors see XP land.
   if (outcome?.demo && outcome.reviewTaskId && outcome.reviewerId && isDemoColleague(orgId, outcome.reviewerId)) {
@@ -261,6 +260,7 @@ export async function handleReview(orgId: string, reviewId: string) {
       base: task.xp,
       multiplier: xp.multiplier,
       breakdown: xp.breakdown,
+      label: task.title,
       earnedToday: authorEarned,
       taskId: review.taskId,
     });
@@ -272,6 +272,7 @@ export async function handleReview(orgId: string, reviewId: string) {
       source: 'reviewGiven',
       base: reviewTask.xp,
       multiplier: 1,
+      label: reviewTask.title,
       earnedToday: reviewerEarned,
       taskId: reviewId,
     });
@@ -282,6 +283,7 @@ export async function handleReview(orgId: string, reviewId: string) {
 
   if (awarded) {
     await rerankLeague(orgId, isoWeekId(date));
+    await creditStreakDay(orgId, review.reviewerId, reviewedOn);
     logger.info('Review scored', { orgId, reviewId, stars: review.stars, ...awarded });
   }
 }

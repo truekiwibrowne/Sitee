@@ -202,6 +202,21 @@ describe('tasks', () => {
   });
 });
 
+describe('repeating jobs (schedules)', () => {
+  it('whoever assigned it, whoever does it and admins can read it; nobody writes it', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc(`${paths.schedules(ORG)}/s1`).set({ assignedById: 'sm1', assigneeId: 'f1', formId: 'daily-site-report' });
+    });
+    const doc = (db: firebase.firestore.Firestore) => db.doc(`${paths.schedules(ORG)}/s1`);
+    await assertSucceeds(doc(siteManager()).get());
+    await assertSucceeds(doc(foreman()).get());
+    await assertSucceeds(doc(admin()).get());
+    await assertFails(doc(otherForeman()).get());
+    await assertFails(doc(outsider()).get());
+    await assertFails(doc(siteManager()).update({ to: '2030-01-01' }));
+  });
+});
+
 describe('submissions', () => {
   const ref = (db: firebase.firestore.Firestore, id = 't1') => db.doc(`${paths.submissions(ORG)}/${id}`);
 

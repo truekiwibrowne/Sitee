@@ -3,6 +3,7 @@ import { CHARACTERS, COSTUMES, PRIZE_CHARACTERS } from './characters.js';
 import { gps, id, timeOfDay, timestamp } from './common.js';
 import { openedLunchboxSchema } from './lunchbox.js';
 import { ROLES } from './roles.js';
+import { streakDayResultSchema } from './streak.js';
 
 // Company (org) → Projects → Zones. A project is one construction site; zones are
 // areas within it (Block A, Level 2…). People are assigned to projects and zones.
@@ -79,8 +80,14 @@ export const userSchema = z.object({
   reviewAccuracy: z.number().min(0).max(1).nullable(),
   /** Local day of the last on-time daily report that counted towards the streak. */
   lastReportDate: z.iso.date().nullable().optional(),
-  /** Day the hourly job last checked this person's streak after the due time. */
+  /** The last day the hourly job judged for this person's streak. */
   streakCheckedOn: z.iso.date().nullable().optional(),
+  /** Longest streak so far. */
+  bestStreak: z.number().int().nonnegative().default(0),
+  /** How each day went (kept, frozen or missed), this month and last. Days with nothing due aren't here. */
+  streakDays: z.record(z.iso.date(), streakDayResultSchema).default({}),
+  /** Gold lunchboxes won at streak milestones (7, 30, 100 days), waiting to be opened. */
+  streakBoxes: z.array(z.number().int().positive()).default([]),
   /** Day this person last opened their lunchbox (the old one-a-day box). */
   lunchboxOpenedOn: z.iso.date().nullable().optional(),
   /** Lunchboxes opened this month by day, with what was in them. */
@@ -107,6 +114,9 @@ export const SERVER_ONLY_USER_FIELDS = [
   'reviewAccuracy',
   'lastReportDate',
   'streakCheckedOn',
+  'bestStreak',
+  'streakDays',
+  'streakBoxes',
   'lunchboxOpenedOn',
   'lunchboxes',
   'unlockedCharacters',

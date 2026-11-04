@@ -245,9 +245,6 @@ export function FormEditor({ orgId, formId, isNew, initial, projects, onDone }: 
         <p className="-mt-2 text-sm text-muted">
           {form.reviewRule === 'none' ? 'XP is paid as soon as it’s sent, at two stars.' : 'The person above rates it 1–3 stars, which sets the XP.'}
         </p>
-        <Check checked={form.countsForStreak} onChange={(v) => set('countsForStreak', v)}>
-          Missing the due time breaks the streak
-        </Check>
         <Check checked={form.allowEarly} onChange={(v) => set('allowEarly', v)}>
           Can be done early (before its day)
         </Check>

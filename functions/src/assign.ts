@@ -128,6 +128,7 @@ function oneOffTask(ctx: Ctx, row: AssignRow): Omit<Task, 'createdAt'> & { creat
     doneAt: null,
     dependsOn: [],
     parentTaskId: null,
+    scheduleId: null,
     order: 5,
     xp: form.xp,
     submissionId: null,
@@ -233,4 +234,25 @@ export const assignBulk = onCall(async (request) => {
   await writer.close();
   tasks += await createMissing(planned);
   return { problems: [], tasks, schedules: rows.filter((r) => r.repeat !== 'once').length };
+});
+
+/** Stops a repeating job: deletes it and its tasks still to do; done ones stay. Whoever assigned it, or an admin. */
+export const cancelSchedule = onCall(async (request) => {
+  const { orgId, myRole, myId } = caller(request);
+  const scheduleId = (request.data as { scheduleId?: unknown })?.scheduleId;
+  if (typeof scheduleId !== 'string' || !scheduleId) throw new HttpsError('invalid-argument', 'Which job?');
+  const db = getFirestore();
+  const ref = db.doc(`${paths.schedules(orgId)}/${scheduleId}`);
+  const snap = await ref.get();
+  if (!snap.exists) throw new HttpsError('not-found', 'That job was already cancelled.');
+  if (myRole !== 'admin' && snap.get('assignedById') !== myId) {
+    throw new HttpsError('permission-denied', 'Only whoever assigned it, or an admin, can cancel it.');
+  }
+  const tasks = await db.collection(paths.tasks(orgId)).where('scheduleId', '==', scheduleId).get();
+  const toDo = tasks.docs.filter((t) => ['open', 'locked', 'late'].includes(t.get('status') as string));
+  const writer = db.bulkWriter();
+  for (const t of toDo) void writer.delete(t.ref);
+  void writer.delete(ref);
+  await writer.close();
+  return { tasksRemoved: toDo.length };
 });

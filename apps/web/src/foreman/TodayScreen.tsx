@@ -48,7 +48,7 @@ import { TaskNode, type NodeIcon, type NodeState, type NodeTone } from './TaskNo
 const PATH_OFFSETS = [10, 64, 104, 64];
 const offsetAt = (i: number) => PATH_OFFSETS[i % PATH_OFFSETS.length]!;
 
-/** The guide starts worrying this close to a streak form's due time. */
+/** The guide starts worrying this close to the next due time. */
 const WORRY_MINUTES = 120;
 
 type Celebration = { gain: string; message: string } | null;
@@ -91,9 +91,12 @@ type Props = {
   onAssign: () => void;
   /** A one-off note from the screen that just closed, e.g. "Assigned to Grace". */
   flash: string | null;
+  /** Open the streak and XP screens (the chips at the top). */
+  onStreak: () => void;
+  onXp: () => void;
 };
 
-export function TodayScreen({ orgId, uid, visible, onOpenTask, onViewSubmission, onReview, onAssign, flash }: Props) {
+export function TodayScreen({ orgId, uid, visible, onOpenTask, onViewSubmission, onReview, onAssign, flash, onStreak, onXp }: Props) {
   const now = useNow();
   const { data: user } = useDocData(`${paths.users(orgId)}/${uid}`, userSchema);
   // Due times and "today" follow the project's timezone.
@@ -196,6 +199,7 @@ export function TodayScreen({ orgId, uid, visible, onOpenTask, onViewSubmission,
     if (openedCount > previous.boxes) return; // The lunchbox reveal does its own celebrating.
 
     const finished = mine.find((t) => isDone(t) && previous.statuses.has(t.id) && !['submitted', 'reviewed'].includes(previous.statuses.get(t.id)!));
+    const dayDone = finished?.date === today && mine.filter((t) => t.date === today).every(isCleared);
     const xpGain = previous.xp !== undefined ? user.xpTotal - previous.xp : 0;
     if (!finished && xpGain <= 0) return;
 
@@ -205,8 +209,8 @@ export function TodayScreen({ orgId, uid, visible, onOpenTask, onViewSubmission,
       message: finished
         ? sent.get(finished.id)
           ? `${finished.title} saved! It sends the moment you have signal.`
-          : templateById.get(finished.templateId ?? '')?.countsForStreak
-            ? `${finished.title} in! Your streak is safe.`
+          : dayDone
+            ? `${finished.title} in! That’s today done: your streak is safe.`
             : `${finished.title} done. Nice work!`
         : `+${xpGain} XP landed. Nice work!`,
     });
@@ -245,9 +249,10 @@ export function TodayScreen({ orgId, uid, visible, onOpenTask, onViewSubmission,
     );
   }
 
-  // The guide's message and mood, led by today and the next streak form due.
+  // The guide's message and mood, led by today and the next task due. Everything due today keeps the streak.
   const firstName = user.name.split(' ')[0];
-  const report = todays.find((t) => !isDone(t) && t.dueAt && templateById.get(t.templateId ?? '')?.countsForStreak);
+  const report = todays.filter((t) => !isCleared(t) && t.dueAt).sort((a, b) => a.dueAt!.toMillis() - b.dueAt!.toMillis())[0];
+  const streakNote = user.streak > 0 ? `to keep your ${user.streak}-day streak` : 'to start a streak';
   const minutesLeft = report?.dueAt ? Math.floor((report.dueAt.toMillis() - now.getTime()) / 60_000) : null;
   const dueLabel = (t: Task) => (t.dueAt ? timeLabel(t.dueAt.toMillis()) : null);
   function timeLabel(ms: number) {
@@ -266,7 +271,7 @@ export function TodayScreen({ orgId, uid, visible, onOpenTask, onViewSubmission,
     message = `A lunchbox is ready, ${firstName}! Tap it to see what’s inside.`;
   } else if (report && (report.status === 'late' || (minutesLeft !== null && minutesLeft <= 0))) {
     mood = 'worried';
-    message = `Your ${report.title.toLowerCase()} is late! Send it now to save your ${user.streak}-day streak.`;
+    message = `Your ${report.title.toLowerCase()} is past its due time! Finish it today ${streakNote}.`;
   } else if (overdue.length > 0) {
     mood = 'worried';
     message = `${overdue.length} overdue ${overdue.length === 1 ? 'task' : 'tasks'}, ${firstName}. Finish ${overdue.length === 1 ? 'it' : 'them'} to unlock your lunchboxes (late earns less XP).`;
@@ -274,14 +279,16 @@ export function TodayScreen({ orgId, uid, visible, onOpenTask, onViewSubmission,
     mood = mine.some((t) => !isCleared(t)) ? 'idle' : 'sleeping';
     message = mine.some((t) => !isCleared(t)) ? `Nothing due today, ${firstName}. Get ahead on what’s coming up.` : `No tasks today, ${firstName}. Enjoy the quiet!`;
   } else if (left === 0) {
-    message = `All done for today, ${firstName}. Get ahead on what’s coming up, or see you tomorrow!`;
+    mood = 'cheer';
+    const counted = user.streakDays[today] === 'kept' ? `that’s a ${user.streak}-day streak!` : 'your streak is safe.';
+    message = `All done for today, ${firstName}: ${counted} Get ahead on what’s coming up, or see you tomorrow.`;
   } else if (report) {
     if (minutesLeft !== null && minutesLeft <= WORRY_MINUTES) mood = 'worried';
-    message = `${left} ${left === 1 ? 'task' : 'tasks'} to go today, ${firstName}! Send your ${report.title.toLowerCase()} by ${dueLabel(report)} to keep your ${user.streak}-day streak.`;
+    message = `${left} ${left === 1 ? 'task' : 'tasks'} to go today, ${firstName}! Next: ${report.title.toLowerCase()} by ${dueLabel(report)}. Finish them all today ${streakNote}.`;
   } else if (reviewsLeft > 0) {
     message = `${left} ${left === 1 ? 'task' : 'tasks'} to go today, including ${reviewsLeft} ${reviewsLeft === 1 ? 'review' : 'reviews'}. Your stars set their XP.`;
   } else {
-    message = `${left} ${left === 1 ? 'task' : 'tasks'} to go today, ${firstName}. Keep it rolling!`;
+    message = `${left} ${left === 1 ? 'task' : 'tasks'} to go today, ${firstName}. Finish them all ${streakNote}.`;
   }
   if (celebration) {
     mood = 'cheer';
@@ -358,7 +365,7 @@ export function TodayScreen({ orgId, uid, visible, onOpenTask, onViewSubmission,
     <div className="flex flex-col gap-3.5 px-5 pb-8">
       {/* Stays in view while the path scrolls. */}
       <div className="sticky top-0 z-10 -mx-5 flex flex-col gap-3 bg-cream px-5 pt-4 pb-3">
-        <StatusChips streak={user.streak} xp={xp} tier={league?.tier ?? user.league} rank={league?.rank ?? null} />
+        <StatusChips streak={user.streak} xp={xp} tier={league?.tier ?? user.league} rank={league?.rank ?? null} onStreak={onStreak} onXp={onXp} />
         <div className="relative flex items-center gap-2.5">
           <Character id={user.avatar} mood={mood} costume={user.costume} size={76} />
           <p className="flex-1 rounded-card border-2 border-card-line bg-white px-3.5 py-2.5 text-[15px] leading-snug" aria-live="polite">

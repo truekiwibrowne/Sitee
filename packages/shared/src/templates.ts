@@ -120,7 +120,7 @@ export const templateBodySchema = z.object({
   /** Base XP before stars, earliness and speed. */
   xp: z.number().int().min(0).max(500),
   reviewRule: z.enum(REVIEW_RULES),
-  /** Missing this form's due time breaks the person's streak (usually just the daily report). */
+  /** Old: only these forms used to count for the streak. Every task due now counts (streak.ts); kept so old forms still read. */
   countsForStreak: z.boolean(),
   /** Tasks made ahead can be done before their day. Off: each one opens on its day. */
   allowEarly: z.boolean(),

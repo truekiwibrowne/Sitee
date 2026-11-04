@@ -25,6 +25,8 @@ type Award = {
   multiplier: number;
   /** For reports: stars × earliness × speed, kept on the ledger entry. */
   breakdown?: Record<string, number>;
+  /** What it was for, shown in the person's XP history. */
+  label?: string;
   /** Project-local day the XP counts towards. */
   date: string;
   dailyCap: number;
@@ -46,6 +48,7 @@ export function awardXp(tx: Transaction, a: Award): number {
     base: a.base,
     multiplier: a.multiplier,
     ...(a.breakdown ? { breakdown: a.breakdown } : {}),
+    ...(a.label ? { label: a.label } : {}),
     amount,
     date: a.date,
     taskId: a.taskId,

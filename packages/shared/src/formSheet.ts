@@ -43,7 +43,6 @@ export const FORM_SETTINGS: Setting[] = [
   { key: 'onceDate', label: 'Date', help: 'Once only, e.g. 2026-12-01' },
   { key: 'dueTimes', label: 'Due times', help: '24-hour, e.g. 08:00, 13:00. Blank = any time that day' },
   { key: 'projects', label: 'Projects', help: 'Project names separated by ; — blank = every project' },
-  { key: 'countsForStreak', label: 'Missing it breaks the streak', help: 'Yes or No', choices: YES_NO },
   { key: 'allowEarly', label: 'Can be done early', help: 'Yes or No', choices: YES_NO },
   { key: 'active', label: 'Switched on', help: 'Yes or No', choices: YES_NO },
 ];
@@ -83,7 +82,6 @@ export function formToSheets(form: TemplateBody, projects: Project[]): { setting
     onceDate: form.onceDate ?? '',
     dueTimes: form.dueTimes.join(', '),
     projects: form.projectIds.map((id) => projects.find((p) => p.id === id)?.name).filter(Boolean).join('; '),
-    countsForStreak: form.countsForStreak ? 'Yes' : 'No',
     allowEarly: form.allowEarly ? 'Yes' : 'No',
     active: form.active ? 'Yes' : 'No',
   };
@@ -172,7 +170,7 @@ export function formFromSheets(settings: Record<string, string>, questions: stri
     onceDate: frequency === 'once' ? get('onceDate') || null : null,
     xp,
     reviewRule: pick('reviewRule', REVIEW_LABEL, 'levelAbove'),
-    countsForStreak: get('countsForStreak') ? yes(get('countsForStreak')) : false,
+    countsForStreak: false,
     allowEarly: get('allowEarly') ? yes(get('allowEarly')) : true,
     unlockRules: [],
     fields,
