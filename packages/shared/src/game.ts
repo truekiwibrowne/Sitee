@@ -48,8 +48,27 @@ export const leagueMemberSchema = z.object({
   points: z.number().int().nonnegative().default(0),
   /** Place in the group. */
   rank: z.number().int().positive(),
+  /** When the company plays in the open leagues: this person's anonymous row there this week. */
+  open: z.object({ id: z.string(), group: z.string(), tier: leagueTierSchema }).nullable().default(null),
 });
 export type LeagueMember = z.infer<typeof leagueMemberSchema>;
+
+// openLeagues/{weekId}/members/{openId} — a person's row in the open leagues, between companies.
+// Only what may be shared with other companies: first name, character (with costume) and
+// standing. No surname, company, email, role or user id; the doc id is an opaque hash.
+export const openMemberSchema = z.strictObject({
+  firstName: z.string(),
+  avatar: z.enum(CHARACTERS),
+  costume: z.enum(COSTUMES).nullable(),
+  tier: leagueTierSchema,
+  group: z.string(),
+  points: z.number().int().nonnegative(),
+  rank: z.number().int().positive(),
+});
+export type OpenMember = z.infer<typeof openMemberSchema>;
+
+/** The fields an open-league row may hold. Checked by tests, so nothing else leaks to other companies. */
+export const OPEN_MEMBER_FIELDS = Object.keys(openMemberSchema.shape) as (keyof OpenMember)[];
 
 // orgs/{orgId}/quests/{questId}
 export const questSchema = z.object({

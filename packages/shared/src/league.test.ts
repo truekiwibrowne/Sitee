@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { companyWeek, finalMonthOf, finalWinners, formGroups, isFinalWeek, leagueMoves, leaguePoints, movedTier, rankGroup, weekMoves, weekPar } from './league.js';
+import { companyWeek, finalMonthOf, finalWinners, firstNameOf, formGroups, isFinalWeek, openWeekAt, leagueMoves, leaguePoints, movedTier, rankGroup, weekMoves, weekPar } from './league.js';
 import { isoWeekStart } from './time.js';
 import type { LeagueTier } from './people.js';
 
@@ -90,5 +90,16 @@ describe('the Diamond final', () => {
     expect(Object.fromEntries(finalWinners(group([90, 80])))).toEqual({ u0: 1 });
     expect(Object.fromEntries(finalWinners(group([90, 80, 15, 10, 5, 0])))).toEqual({ u0: 1, u1: 2 });
     expect(finalWinners(group([10])).size).toBe(0);
+  });
+});
+
+describe('open leagues', () => {
+  it('the week turns at Monday noon UTC, once Sunday is over everywhere', () => {
+    expect(openWeekAt(new Date('2026-11-09T11:59:00Z'))).toBe('2026-W45');
+    expect(openWeekAt(new Date('2026-11-09T12:00:00Z'))).toBe('2026-W46');
+  });
+
+  it('other companies only see a first name', () => {
+    expect(['Grace Foreman', '  Moses  Okello ', 'Cher'].map(firstNameOf)).toEqual(['Grace', 'Moses', 'Cher']);
   });
 });

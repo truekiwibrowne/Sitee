@@ -26,6 +26,15 @@ service cloud.firestore {
       return request.auth.token.role in ['siteManager', 'projectManager', 'constructionManager', 'admin'];
     }
 
+    // Open leagues, between companies: first name, character and standing only, written by
+    // Cloud Functions. Readable by people in real companies that play in them, never by demo
+    // visitors or companies that don't.
+    match /openLeagues/{weekId}/members/{memberId} {
+      allow read: if signedIn() && request.auth.token.get('demo', false) != true
+        && request.auth.token.get('orgId', null) is string
+        && get(/databases/$(database)/documents/orgs/$(request.auth.token.orgId)).data.get('openLeague', false) == true;
+    }
+
     // Pending invites, keyed by email. Created and claimed only by Cloud Functions;
     // admins can list their own company's.
     match /invites/{email} {
@@ -34,10 +43,11 @@ service cloud.firestore {
 
     match /orgs/{orgId} {
       allow read: if inOrg(orgId);
-      // Admins can rename the company and set the shop's prices in XP (limits as in orgSchema).
-      // Everything else on the org is server-only.
+      // Admins can rename the company, set the shop's prices in XP (limits as in orgSchema) and
+      // switch the open leagues on or off. Everything else on the org is server-only.
       allow update: if inOrg(orgId) && isAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'prices'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'prices', 'openLeague'])
+        && request.resource.data.get('openLeague', false) is bool
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
         && request.resource.data.name.size() <= 80

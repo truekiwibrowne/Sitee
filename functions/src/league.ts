@@ -14,10 +14,12 @@ import {
   weekMoves,
   weekPar,
   weekStartOf,
+  type LeagueMember,
   type LeagueTier,
   type Task,
   type UserDoc,
 } from '@site-streak/shared';
+import { syncOpenPoints } from './openLeague.js';
 
 // Weekly company leagues (rules in packages/shared/src/league.ts). Written only here:
 //  - after every award, the week's table is re-ranked by points (rerankLeague);
@@ -45,6 +47,7 @@ export async function rerankLeague(orgId: string, weekId: string) {
       weeklyXp,
       points: leaguePoints(weeklyXp, par),
       group: (d.get('group') as string | undefined) ?? firstGroup(tier),
+      open: (d.get('open') as LeagueMember['open'] | undefined) ?? null,
       was: { rank: d.get('rank') as unknown, points: d.get('points') as unknown, group: d.get('group') as unknown },
     };
   });
@@ -57,6 +60,11 @@ export async function rerankLeague(orgId: string, weekId: string) {
     });
   }
   await batch.commit();
+  // Companies in the open leagues: the same points there.
+  await syncOpenPoints(
+    weekId,
+    members.flatMap((m) => (m.open && m.was.points !== m.points ? [{ open: m.open, points: m.points }] : [])),
+  );
 }
 
 /** This person's par for the week of `today`: their tasks due so far, plus ones done early. */

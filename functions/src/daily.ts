@@ -22,6 +22,7 @@ import {
 } from '@site-streak/shared';
 import { cleanupExpiredDemos } from './demo.js';
 import { closeWeek, playsInLeague, refreshPar, rerankLeague, startWeek } from './league.js';
+import { runOpenLeague } from './openLeague.js';
 import { judgeStreakDayFor } from './streak.js';
 
 // One hourly job does all the scheduled work, so the project uses a single Cloud Scheduler
@@ -34,7 +35,8 @@ import { judgeStreakDayFor } from './streak.js';
 //     their tasks so far this week are worth, for league points (functions/src/league.ts).
 //  3. once the league week is over on every project, moves people up and down a tier and
 //     starts next week's groups.
-// It also deletes expired demo sandboxes.
+// Then, once a week is over everywhere (Monday 12:00 UTC), it does the same for the open
+// leagues between companies (functions/src/openLeague.ts). It also deletes expired demo sandboxes.
 
 export type Planned = PlannedTask & { ref: DocumentReference };
 
@@ -147,8 +149,10 @@ export async function runHourlyTick(now: Date = new Date()) {
     }
     for (const w of weeks) await rerankLeague(org.id, w);
   }
-  logger.info('Hourly tick', { removedSandboxes, created, judged, movedInLeague });
-  return { removedSandboxes, created, judged, movedInLeague };
+  // Open leagues (between companies) turn over once a week is over everywhere.
+  const open = await runOpenLeague(now);
+  logger.info('Hourly tick', { removedSandboxes, created, judged, movedInLeague, open });
+  return { removedSandboxes, created, judged, movedInLeague, movedInOpenLeague: open.moved };
 }
 
 export const hourlyTick = onSchedule('every 1 hours', () => runHourlyTick().then(() => undefined));

@@ -19,9 +19,10 @@ import { db } from "../lib/firebase";
 import { deleteProject, messageOf, updateProject } from "./api";
 import { useDocData, useQueryData } from "../data/useFirestore";
 import { Button } from "../ui/Button";
-import { ErrorNote, inputClass, TextField } from "../ui/Field";
+import { Check, ErrorNote, inputClass, TextField } from "../ui/Field";
 
-// Admin: the company's name, the XP shop's prices, and its projects and their zones.
+// Admin: the company's name, the open-leagues switch, the XP shop's prices, and its projects
+// and their zones.
 
 const deviceTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const timeZones = Intl.supportedValuesOf("timeZone");
@@ -62,6 +63,44 @@ function CompanyName({ orgId }: { orgId: string }) {
         </Button>
       )}
     </div>
+  );
+}
+
+/** The switch that puts everyone in the company into the open leagues too. */
+function OpenLeagueSwitch({ orgId }: { orgId: string }) {
+  const { data: org } = useDocData(paths.org(orgId), orgSchema);
+  const [error, setError] = useState<string | null>(null);
+  if (!org) return null;
+  return (
+    <>
+      <p className="text-sm text-muted">
+        Everyone also plays a weekly league against people from other
+        companies, all roles together, on its own Bronze → Diamond ladder.
+        Other companies only see a first name, the character (with its
+        costume) and league standing: never surnames, your company’s name or
+        anything else.
+      </p>
+      <Check
+        checked={org.openLeague}
+        onChange={(on) => {
+          setError(null);
+          updateDoc(doc(db, paths.org(orgId)), { openLeague: on }).catch(
+            (err: unknown) => {
+              console.error(err);
+              setError("Couldn’t save. Check your signal and try again.");
+            },
+          );
+        }}
+      >
+        Play in the open leagues
+      </Check>
+      {org.openLeague && (
+        <p className="text-sm text-muted">
+          On. People join a group at the start of the next week (Monday).
+        </p>
+      )}
+      <ErrorNote>{error}</ErrorNote>
+    </>
   );
 }
 
@@ -403,6 +442,10 @@ export function CompanyScreen({ orgId }: { orgId: string }) {
 
       <Section title="Name">
         <CompanyName orgId={orgId} />
+      </Section>
+
+      <Section title="Open leagues">
+        <OpenLeagueSwitch orgId={orgId} />
       </Section>
 
       <Section title="XP shop prices">

@@ -25,6 +25,8 @@ export const orgSchema = z.object({
   expiresAt: timestamp.optional(),
   /** The league week (e.g. "2026-W45") running now. The hourly job closes it once it's over on every project. */
   leagueWeek: z.string().optional(),
+  /** The admin's switch: everyone in the company also plays in the open leagues, against other companies. */
+  openLeague: z.boolean().default(false),
   /** What things cost in XP: one quiz retry, one streak freeze. */
   prices: z
     .object({ lessonRetry: z.number().int().min(0).max(1000), streakFreeze: z.number().int().min(0).max(5000) })
@@ -101,6 +103,19 @@ export const userSchema = z.object({
     })
     .nullable()
     .default(null),
+  /** Tier in the open leagues (between companies), separate from the company league. */
+  openTier: leagueTierSchema.default('bronze'),
+  /** How last week's open league ended for this person. */
+  lastOpenLeague: z
+    .object({
+      weekId: z.string(),
+      tier: leagueTierSchema,
+      rank: z.number().int().positive(),
+      points: z.number().int().nonnegative(),
+      move: z.enum(['up', 'down', 'stay']),
+    })
+    .nullable()
+    .default(null),
   /** Diamond final trophies won, oldest first. */
   trophies: z.array(trophySchema).default([]),
   /** Gold lunchboxes won in Diamond finals (by week), waiting to be opened. */
@@ -141,6 +156,8 @@ export const SERVER_ONLY_USER_FIELDS = [
   'streakFreezes',
   'league',
   'lastLeague',
+  'openTier',
+  'lastOpenLeague',
   'trophies',
   'finalBoxes',
   'reviewAccuracy',

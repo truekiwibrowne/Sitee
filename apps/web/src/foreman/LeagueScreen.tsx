@@ -13,6 +13,7 @@ import {
   leagueMoves,
   localDateIn,
   movedTier,
+  orgSchema,
   paths,
   projectSchema,
   rankGroup,
@@ -35,6 +36,7 @@ import { ErrorNote } from '../ui/Field';
 import { OpenLunchbox, TIER_COLOUR } from './Lunchbox';
 import { LunchboxReveal } from './LunchboxReveal';
 import { TierShield } from './StatusChips';
+import { OpenLeague } from './OpenLeague';
 
 // This week's league: your group (up to 30 from your company in your tier), ranked by points,
 // with the move-up and move-down zones, and how last week ended. The last week of each month
@@ -67,7 +69,7 @@ function finalMonthName(weekId: string) {
 }
 
 /** 1 → "1st", 2 → "2nd", 11 → "11th", 23 → "23rd". */
-function ordinal(n: number) {
+export function ordinal(n: number) {
   const teens = n % 100 >= 11 && n % 100 <= 13;
   return `${n}${teens ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th'}`;
 }
@@ -105,6 +107,8 @@ export function LeagueScreen({ orgId, uid }: { orgId: string; uid: string }) {
   const group = me?.group ?? firstGroup(tier);
   const q = weekId ? query(collection(db, paths.leagueMembers(orgId, weekId)), where('group', '==', group)) : null;
   const { data: members, loading } = useQueryData(q, `${orgId}/league/${weekId}/${group}`, leagueMemberSchema);
+  const { data: org } = useDocData(paths.org(orgId), orgSchema);
+  const [view, setView] = useState<'company' | 'open'>('company');
   const [opening, setOpening] = useState(false);
   const [reveal, setReveal] = useState<OpenedLunchbox | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -153,14 +157,48 @@ export function LeagueScreen({ orgId, uid }: { orgId: string; uid: string }) {
     );
   };
 
+  const daysText = daysLeft === 1 ? 'Ends tonight' : daysLeft ? `${daysLeft} days left` : 'This week';
+  // Companies in the open leagues: a switch between the company table and the open one.
+  const views = org?.openLeague ? (
+    <div role="tablist" aria-label="Which league" className="grid grid-cols-2 gap-1 rounded-btn border-2 border-card-line bg-white p-1">
+      {(
+        [
+          ['company', 'My company'],
+          ['open', 'Open'],
+        ] as const
+      ).map(([v, label]) => (
+        <button
+          key={v}
+          type="button"
+          role="tab"
+          aria-selected={view === v}
+          onClick={() => setView(v)}
+          className={`min-h-10 rounded-[10px] text-sm font-black ${view === v ? 'bg-ink text-white' : 'text-muted'}`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  ) : null;
+
+  if (views && view === 'open') {
+    return (
+      <div className="flex flex-col gap-5 px-5 pt-4 pb-8">
+        {views}
+        <OpenLeague orgId={orgId} uid={uid} user={user} daysLeft={daysText} />
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-5 px-5 pt-4 pb-8">
+      {views}
       <div className="flex items-center gap-4">
         <TierShield tier={tier} size={64} />
         <div>
           <h1 className="text-3xl font-black">{TIER_LABEL[tier]} league</h1>
           <p className="font-bold text-muted">
-            {daysLeft === 1 ? 'Ends tonight' : daysLeft ? `${daysLeft} days left` : 'This week'}
+            {daysText}
             {me ? ` · you’re ${ordinal(me.rank)}` : ''}
           </p>
         </div>

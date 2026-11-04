@@ -15,6 +15,10 @@ export const paths = {
   reviews: (orgId: string) => `${org(orgId)}/reviews`,
   xpEvents: (orgId: string) => `${org(orgId)}/xpEvents`,
   leagueMembers: (orgId: string, weekId: string) => `${org(orgId)}/leagues/${weekId}/members`,
+  /** Open leagues, between companies: first name, character and standing only. Outside every org. */
+  openLeagueMembers: (weekId: string) => `openLeagues/${weekId}/members`,
+  /** The open-league week running now (Cloud Functions only). */
+  openLeagueState: 'system/openLeague',
   quests: (orgId: string) => `${org(orgId)}/quests`,
   trainingModules: (orgId: string) => `${org(orgId)}/trainingModules`,
   trainingSessions: (orgId: string) => `${org(orgId)}/trainingSessions`,

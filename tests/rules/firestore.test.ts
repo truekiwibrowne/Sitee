@@ -341,6 +341,30 @@ describe('setup collections', () => {
     await assertFails(env.authenticatedContext('newbie', { email: 'mine@demo.test' }).firestore().doc('invites/mine@demo.test').get());
   });
 
+  it('open leagues: readable in companies that play in them, never by others or demo visitors; nobody writes', async () => {
+    const row = 'openLeagues/2026-W45/members/abc123';
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc(row).set({ firstName: 'Grace', avatar: 'brix', costume: null, tier: 'bronze', group: 'bronze-1', points: 90, rank: 1 });
+    });
+    await assertFails(foreman().doc(row).get()); // Not switched on yet.
+    await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc(paths.org(ORG)).update({ openLeague: true }));
+    await assertSucceeds(foreman().doc(row).get());
+    await assertSucceeds(foreman().collection('openLeagues/2026-W45/members').where('group', '==', 'bronze-1').get());
+    await assertFails(outsider().doc(row).get());
+    await assertFails(demoVisitor().doc(row).get());
+    await assertFails(env.unauthenticatedContext().firestore().doc(row).get());
+    await assertFails(admin().doc(row).update({ points: 999 }));
+    await assertFails(foreman().doc('openLeagues/2026-W45/members/new').set({ firstName: 'Me', points: 999 }));
+    await assertFails(admin().doc('system/openLeague').get());
+  });
+
+  it('admins can switch the open leagues on and off; nobody else can', async () => {
+    await assertSucceeds(admin().doc(paths.org(ORG)).update({ openLeague: true }));
+    await assertSucceeds(admin().doc(paths.org(ORG)).update({ openLeague: false }));
+    await assertFails(admin().doc(paths.org(ORG)).update({ openLeague: 'yes' }));
+    await assertFails(siteManager().doc(paths.org(ORG)).update({ openLeague: true }));
+  });
+
   it('admins can set the XP shop prices, within limits; nobody else can', async () => {
     const org = (db: ReturnType<typeof admin>) => db.doc(paths.org(ORG));
     await assertSucceeds(org(admin()).update({ prices: { lessonRetry: 30, streakFreeze: 150 } }));

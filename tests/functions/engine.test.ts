@@ -21,6 +21,9 @@ import {
   monthEndOf,
   scheduleTaskId,
   userSchema,
+  isoWeekStart,
+  openMemberSchema,
+  OPEN_MEMBER_FIELDS,
   type DemoPerson,
 } from '@site-streak/shared';
 import { handleReview, handleSubmission } from '../../functions/src/work.js';
@@ -28,6 +31,8 @@ import { runHourlyTick } from '../../functions/src/daily.js';
 import { openFinalBoxFor, openLunchboxFor, openStreakBoxFor } from '../../functions/src/lunchbox.js';
 import { closeWeek } from '../../functions/src/league.js';
 import { buyStreakFreezeFor } from '../../functions/src/shop.js';
+import { openIdFor, runOpenLeague } from '../../functions/src/openLeague.js';
+import { rerankLeague } from '../../functions/src/league.js';
 import { cleanupExpiredDemos } from '../../functions/src/demo.js';
 import { assignBulk, assignTask, cancelSchedule } from '../../functions/src/assign.js';
 import { deleteForm, deleteProject, updateProject } from '../../functions/src/projects.js';
@@ -47,10 +52,9 @@ let orgCount = 0;
 
 /** A fresh copy of the demo company. Real (not demo) unless `sandbox` is set. */
 async function seedOrg(opts: { sandbox?: boolean; dailyXpCap?: number } = {}) {
-  orgCount++;
-  const orgId = opts.sandbox ? `demo-visitor${orgCount}` : `test-org-${orgCount}-${Date.now()}`;
-  const uidFor = (p: DemoPerson) =>
-    opts.sandbox ? (p.role === 'foreman' ? `visitor${orgCount}` : `${orgId}-${p.key}`) : `${p.key}-${orgCount}`;
+  const n = ++orgCount; // This company's own number, even after more are seeded.
+  const orgId = opts.sandbox ? `demo-visitor${n}` : `test-org-${n}-${Date.now()}`;
+  const uidFor = (p: DemoPerson) => (opts.sandbox ? (p.role === 'foreman' ? `visitor${n}` : `${orgId}-${p.key}`) : `${p.key}-${n}`);
   const docs = buildDemoOrg({
     orgId,
     now: Timestamp.now(),
@@ -726,6 +730,57 @@ describe('taking a lesson', () => {
     await expect(buyLessonRetryFor(orgId, foreman, taskId, at(day, '10:01'))).rejects.toThrow(/costs 50 XP and you have 20/);
     // Someone else can't take or buy it.
     await expect(takeLessonFor(orgId, 'someone-else', taskId, right, at(day, '10:02'))).rejects.toThrow(/someone else/);
+  });
+});
+
+describe('open leagues', () => {
+  it('mixes companies that switched them on, shares only first name, character and standing, and moves people at week end', async () => {
+    const a = await seedOrg();
+    const b = await seedOrg();
+    const c = await seedOrg(); // Didn't switch them on.
+    for (const o of [a, b]) await db().doc(paths.org(o.orgId)).update({ openLeague: true });
+    const week = isoWeekId(today());
+    const midweek = new Date(`${addDays(isoWeekStart(week), 2)}T12:00:00Z`);
+    await db().doc(paths.openLeagueState).delete();
+    // Only these two companies play (others may be left on from earlier tests).
+    for (const o of (await db().collection('orgs').where('openLeague', '==', true).get()).docs) {
+      if (o.id !== a.orgId && o.id !== b.orgId) await o.ref.update({ openLeague: false });
+    }
+
+    expect(await runOpenLeague(midweek)).toEqual({ moved: 0, started: 8 }); // 4 players in each company.
+    const rows = await db().collection(paths.openLeagueMembers(week)).get();
+    const mine = rows.docs.filter((d) => [a, b].some((o) => DEMO_PEOPLE.some((p) => p.role !== 'admin' && d.id === openIdFor(o.orgId, o.uid(p.role)))));
+    expect(mine).toHaveLength(8);
+    expect(rows.docs.some((d) => d.id === openIdFor(c.orgId, c.uid('foreman')))).toBe(false);
+    for (const d of mine) {
+      // Nothing but what may be shared: no surname, company, role or ids.
+      expect(Object.keys(d.data()).sort()).toEqual([...OPEN_MEMBER_FIELDS].sort());
+      openMemberSchema.parse(d.data());
+      expect(JSON.stringify(d.data())).not.toMatch(new RegExp(`${a.orgId}|${b.orgId}|Foreman|foreman|Demo`));
+    }
+    const graceA = openIdFor(a.orgId, a.uid('foreman'));
+    expect(await get(`${paths.openLeagueMembers(week)}/${graceA}`)).toMatchObject({ firstName: 'Grace', avatar: 'brix', costume: null, tier: 'bronze', group: 'bronze-1' });
+    // Their company row points to it.
+    expect((await get(`${paths.leagueMembers(a.orgId, week)}/${a.uid('foreman')}`)).open).toEqual({ id: graceA, group: 'bronze-1', tier: 'bronze' });
+    // Running again in the same week changes nothing.
+    expect(await runOpenLeague(new Date(midweek.getTime() + 3_600_000))).toEqual({ moved: 0, started: 0 });
+
+    // A good week in her company league shows in the open table too.
+    await db().doc(`${paths.leagueMembers(a.orgId, week)}/${a.uid('foreman')}`).update({ weeklyXp: 600 });
+    await rerankLeague(a.orgId, week);
+    expect(await get(`${paths.openLeagueMembers(week)}/${graceA}`)).toMatchObject({ points: 200, rank: 1 });
+
+    // Monday noon UTC: the week is over everywhere. 8 playing, so 2 move up from Bronze.
+    const nextWeek = isoWeekId(addDays(isoWeekStart(week), 7));
+    const { moved } = await runOpenLeague(new Date(`${addDays(isoWeekStart(week), 7)}T12:00:00Z`));
+    expect(moved).toBe(2);
+    expect(await get(`${paths.users(a.orgId)}/${a.uid('foreman')}`)).toMatchObject({
+      openTier: 'silver',
+      lastOpenLeague: { weekId: week, tier: 'bronze', rank: 1, points: 200, move: 'up' },
+      league: 'silver', // The company league is separate.
+    });
+    expect((await get(`${paths.users(b.orgId)}/${b.uid('projectManager')}`)).openTier).toBe('bronze');
+    expect(await get(`${paths.openLeagueMembers(nextWeek)}/${graceA}`)).toMatchObject({ tier: 'silver', group: 'silver-1' });
   });
 });
 

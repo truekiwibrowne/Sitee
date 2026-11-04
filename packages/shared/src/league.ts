@@ -107,6 +107,17 @@ export function formGroups(people: { userId: string; tier: LeagueTier }[], weekI
 /** The group someone joining mid-week goes into. */
 export const firstGroup = (tier: LeagueTier) => `${tier}-1`;
 
+/**
+ * The open-league week (between companies) at a moment. It changes at Monday 12:00 UTC, once
+ * Sunday is over everywhere (the last time zones are UTC−12).
+ */
+export function openWeekAt(now: Date): string {
+  return isoWeekId(new Date(now.getTime() - 12 * 3_600_000).toISOString().slice(0, 10));
+}
+
+/** The only name other companies see. */
+export const firstNameOf = (name: string) => name.trim().split(/\s+/)[0] ?? '';
+
 /** The earliest week across a company's projects: a week is only over once it's over everywhere. */
 export function companyWeek(projectDates: string[]): string | null {
   return projectDates.map(isoWeekId).sort()[0] ?? null;
