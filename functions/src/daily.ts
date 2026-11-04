@@ -3,9 +3,12 @@ import { logger } from 'firebase-functions';
 import { FieldValue, getFirestore, Timestamp, type DocumentReference } from 'firebase-admin/firestore';
 import {
   addDays,
+  companyWeek,
   formAppliesTo,
+  isoWeekId,
   localDateIn,
   monthEndOf,
+  orgSchema,
   paths,
   planSchedule,
   planTasks,
@@ -18,6 +21,7 @@ import {
   type Schedule,
 } from '@site-streak/shared';
 import { cleanupExpiredDemos } from './demo.js';
+import { closeWeek, playsInLeague, refreshPar, rerankLeague, startWeek } from './league.js';
 import { judgeStreakDayFor } from './streak.js';
 
 // One hourly job does all the scheduled work, so the project uses a single Cloud Scheduler
@@ -26,7 +30,10 @@ import { judgeStreakDayFor } from './streak.js';
 //     (schedules), from today to the end of the month (packages/shared/src/planner.ts),
 //     skipping any that exist, so each person's path runs to month end. Once per project per day.
 //  2. at the same time, judges yesterday's streak for everyone whose first project it is
-//     (functions/src/streak.ts): kept, covered by a freeze, or missed.
+//     (functions/src/streak.ts): kept, covered by a freeze, or missed, and works out what
+//     their tasks so far this week are worth, for league points (functions/src/league.ts).
+//  3. once the league week is over on every project, moves people up and down a tier and
+//     starts next week's groups.
 // It also deletes expired demo sandboxes.
 
 export type Planned = PlannedTask & { ref: DocumentReference };
@@ -56,6 +63,7 @@ export async function runHourlyTick(now: Date = new Date()) {
   const removedSandboxes = await cleanupExpiredDemos(now);
   let created = 0;
   let judged = 0;
+  let movedInLeague = 0;
 
   const orgs = await db.collection('orgs').where('demo', '==', false).get();
   for (const org of orgs.docs) {
@@ -71,15 +79,19 @@ export async function runHourlyTick(now: Date = new Date()) {
       if (!parsed.success) logger.warn('Skipping malformed form', { orgId: org.id, formId: d.id });
       return parsed.success ? [{ ...parsed.data, id: d.id }] : [];
     });
+    const orgData = orgSchema.parse(org.data());
     const people = usersSnap.docs.map((d) => ({ ...userSchema.parse(d.data()), id: d.id }));
     // Managers' repeating jobs, read only when a project has planning to do.
     let schedules: (Schedule & { id: string })[] | null = null;
     /** People whose yesterday needs judging, and which day that was. */
     const toJudge: { userId: string; date: string }[] = [];
+    /** Each project's local day now, for the league week. */
+    const projectDays: string[] = [];
 
     for (const projectDoc of projectsSnap.docs) {
       const project = projectSchema.parse(projectDoc.data());
       const date = localDateIn(project.timezone, now);
+      projectDays.push(date);
       // Once per project per local day, in the first run after midnight.
       if (project.tasksGeneratedFor === date) continue;
       const projectZoneIds = zones.filter((z) => z.projectId === projectDoc.id).map((z) => z.id);
@@ -116,9 +128,27 @@ export async function runHourlyTick(now: Date = new Date()) {
     for (const day of toJudge) {
       if (await judgeStreakDayFor(org.id, day.userId, day.date)) judged++;
     }
+
+    // A new league week once last week is over everywhere: results, then new groups.
+    const week = companyWeek(projectDays);
+    if (week && (!orgData.leagueWeek || orgData.leagueWeek < week)) {
+      if (orgData.leagueWeek) movedInLeague += await closeWeek(org.id, orgData.leagueWeek, people);
+      await startWeek(org.id, week, people);
+      await org.ref.update({ leagueWeek: week });
+    }
+    // Par so far this week for everyone whose day just started, then fresh points.
+    const weeks = new Set<string>();
+    for (const day of toJudge) {
+      const person = people.find((p) => p.id === day.userId);
+      if (!person || !playsInLeague(person)) continue;
+      const today = addDays(day.date, 1);
+      await refreshPar(org.id, person, today);
+      weeks.add(isoWeekId(today));
+    }
+    for (const w of weeks) await rerankLeague(org.id, w);
   }
-  logger.info('Hourly tick', { removedSandboxes, created, judged });
-  return { removedSandboxes, created, judged };
+  logger.info('Hourly tick', { removedSandboxes, created, judged, movedInLeague });
+  return { removedSandboxes, created, judged, movedInLeague };
 }
 
 export const hourlyTick = onSchedule('every 1 hours', () => runHourlyTick().then(() => undefined));

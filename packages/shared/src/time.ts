@@ -42,6 +42,13 @@ export function isoWeekId(date: string): string {
   return `${day.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
 }
 
+/** The Monday an ISO week starts on: "2026-W45" → "2026-11-02". */
+export function isoWeekStart(weekId: string): string {
+  const [y = 0, w = 1] = weekId.split('-W').map(Number);
+  // Week 1 is the one with 4 January in it.
+  return addDays(weekStartOf(`${y}-01-04`), 7 * (w - 1));
+}
+
 /** A "YYYY-MM-DD" day moved by `n` days. */
 export function addDays(date: string, n: number): string {
   const [y = 0, m = 1, d = 1] = date.split('-').map(Number);

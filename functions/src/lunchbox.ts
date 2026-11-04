@@ -20,7 +20,8 @@ import {
   type OpenedLunchbox,
   type UserDoc,
 } from '@site-streak/shared';
-import { awardXp, rerankLeague, xpEarnedOn } from './xp.js';
+import { rerankLeague } from './league.js';
+import { awardXp, xpEarnedOn } from './xp.js';
 
 // Two lunchboxes a day on everyone's path (packages/shared/src/lunchbox.ts decides when one
 // can open). The tier comes from when that half was finished; the reward is rolled here so
@@ -119,8 +120,16 @@ export const openLunchbox = onCall(async (request) => {
   return openLunchboxFor(orgId, request.auth.uid, date, box);
 });
 
-/** Opens a gold lunchbox won at a streak milestone (`days`), if they have one waiting. */
-export async function openStreakBoxFor(orgId: string, uid: string, days: number, now: Date = new Date()): Promise<OpenedLunchbox> {
+/** A gold lunchbox someone has won and not opened yet: a streak milestone or a Diamond final. */
+type WonBox = {
+  label: string;
+  eventKey: string;
+  missing: string;
+  /** What taking it off their list changes, or null if they don't have it. */
+  take: (user: UserDoc) => Partial<UserDoc> | null;
+};
+
+async function openWonBoxFor(orgId: string, uid: string, won: WonBox, now: Date): Promise<OpenedLunchbox> {
   const db = getFirestore();
   const userRef = db.doc(`${paths.users(orgId)}/${uid}`);
   const user = userSchema.parse((await userRef.get()).data());
@@ -132,8 +141,8 @@ export async function openStreakBoxFor(orgId: string, uid: string, days: number,
   const opened = await db.runTransaction(async (tx) => {
     const [userSnap, orgSnap] = await Promise.all([tx.get(userRef), tx.get(db.doc(paths.org(orgId)))]);
     const fresh = userSchema.parse(userSnap.data());
-    const at = fresh.streakBoxes.indexOf(days);
-    if (at < 0) throw new HttpsError('failed-precondition', 'There’s no streak lunchbox to open.');
+    const taken = won.take(fresh);
+    if (!taken) throw new HttpsError('failed-precondition', won.missing);
     const org = orgSchema.parse(orgSnap.data());
     const reward: OpenedLunchbox = {
       box: 1,
@@ -142,24 +151,57 @@ export async function openStreakBoxFor(orgId: string, uid: string, days: number,
     // Taking the box off the list in this transaction is what stops it opening twice.
     awardXp(tx, {
       orgId,
-      eventId: `streakbox_${uid}_${days}_${now.getTime()}`,
+      eventId: `${won.eventKey}_${now.getTime()}`,
       userId: uid,
       tier: fresh.league,
       source: 'lunchbox',
       base: reward.xp,
       multiplier: 1,
-      label: `${days}-day streak lunchbox`,
+      label: won.label,
       date: today,
       dailyCap: org.dailyXpCap,
       earnedToday,
       taskId: null,
       reviewId: null,
     });
-    tx.update(userRef, { streakBoxes: fresh.streakBoxes.filter((_, i) => i !== at), ...bonusUpdate(fresh, reward) });
+    tx.update(userRef, { ...taken, ...bonusUpdate(fresh, reward) });
     return reward;
   });
   await rerankLeague(orgId, isoWeekId(today));
   return opened;
+}
+
+/** Opens a gold lunchbox won at a streak milestone (`days`), if they have one waiting. */
+export function openStreakBoxFor(orgId: string, uid: string, days: number, now: Date = new Date()) {
+  return openWonBoxFor(
+    orgId,
+    uid,
+    {
+      label: `${days}-day streak lunchbox`,
+      eventKey: `streakbox_${uid}_${days}`,
+      missing: 'There’s no streak lunchbox to open.',
+      take: (u) => {
+        const at = u.streakBoxes.indexOf(days);
+        return at < 0 ? null : { streakBoxes: u.streakBoxes.filter((_, i) => i !== at) };
+      },
+    },
+    now,
+  );
+}
+
+/** Opens the gold lunchbox won in the Diamond final of `weekId`, if they have it waiting. */
+export function openFinalBoxFor(orgId: string, uid: string, weekId: string, now: Date = new Date()) {
+  return openWonBoxFor(
+    orgId,
+    uid,
+    {
+      label: 'Diamond final lunchbox',
+      eventKey: `finalbox_${uid}_${weekId}`,
+      missing: 'There’s no final lunchbox to open.',
+      take: (u) => (u.finalBoxes.includes(weekId) ? { finalBoxes: u.finalBoxes.filter((w) => w !== weekId) } : null),
+    },
+    now,
+  );
 }
 
 export const openStreakBox = onCall(async (request) => {
@@ -168,4 +210,12 @@ export const openStreakBox = onCall(async (request) => {
   const { days } = (request.data ?? {}) as { days?: unknown };
   if (typeof days !== 'number' || !Number.isInteger(days)) throw new HttpsError('invalid-argument', 'Which streak lunchbox?');
   return openStreakBoxFor(orgId, request.auth.uid, days);
+});
+
+export const openFinalBox = onCall(async (request) => {
+  const orgId = request.auth?.token.orgId as string | undefined;
+  if (!request.auth || !orgId) throw new HttpsError('unauthenticated', 'Sign in first.');
+  const { weekId } = (request.data ?? {}) as { weekId?: unknown };
+  if (typeof weekId !== 'string' || !/^\d{4}-W\d{2}$/.test(weekId)) throw new HttpsError('invalid-argument', 'Which final lunchbox?');
+  return openFinalBoxFor(orgId, request.auth.uid, weekId);
 });

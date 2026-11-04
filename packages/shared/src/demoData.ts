@@ -1,10 +1,11 @@
-import type { CharacterId } from './characters.js';
+import type { CharacterId, CostumeId } from './characters.js';
 import type { TimestampLike } from './common.js';
 import { leagueMemberSchema, xpEventSchema } from './game.js';
 import { paths } from './paths.js';
 import { orgSchema, projectSchema, userSchema, zoneSchema, type LeagueTier } from './people.js';
 import type { Role } from './roles.js';
 import { DEFAULT_FORM_IDS, STARTER_FORMS } from './formLibrary.js';
+import { firstGroup, leaguePoints, rankGroup } from './league.js';
 import type { OpenedLunchbox } from './lunchbox.js';
 import { dayHalves } from './lunchbox.js';
 import { planTasks, type PlannedTask } from './planner.js';
@@ -33,6 +34,8 @@ export type DemoPerson = {
   // Demo game state so the Today screen has something to show.
   xpTotal: number;
   weeklyXp: number;
+  /** What their tasks so far this week are worth at par, for league points. */
+  par: number;
   streak: number;
   league: LeagueTier;
 };
@@ -44,11 +47,21 @@ const ZONE_B = 'zone-b';
 export const DEMO_TIMEZONE = 'Africa/Kampala';
 
 export const DEMO_PEOPLE: DemoPerson[] = [
-  { key: 'foreman', name: 'Grace Foreman', email: 'foreman@demo.test', role: 'foreman', avatar: 'brix', projectIds: [PROJECT], zoneIds: [ZONE_A], xpTotal: 1240, weeklyXp: 310, streak: 12, league: 'silver' },
-  { key: 'siteManager', name: 'Sam Site', email: 'sitemanager@demo.test', role: 'siteManager', avatar: 'blocx', projectIds: [PROJECT], zoneIds: [ZONE_A, ZONE_B], xpTotal: 2310, weeklyXp: 420, streak: 21, league: 'gold' },
-  { key: 'projectManager', name: 'Pat Project', email: 'pm@demo.test', role: 'projectManager', avatar: 'blocx', projectIds: [PROJECT], zoneIds: [], xpTotal: 980, weeklyXp: 380, streak: 5, league: 'bronze' },
-  { key: 'constructionManager', name: 'Chris Construction', email: 'cm@demo.test', role: 'constructionManager', avatar: 'brix', projectIds: [PROJECT], zoneIds: [], xpTotal: 640, weeklyXp: 150, streak: 3, league: 'bronze' },
-  { key: 'admin', name: 'Alex Admin', email: 'admin@demo.test', role: 'admin', avatar: 'brix', projectIds: [], zoneIds: [], xpTotal: 0, weeklyXp: 0, streak: 0, league: 'bronze' },
+  { key: 'foreman', name: 'Grace Foreman', email: 'foreman@demo.test', role: 'foreman', avatar: 'brix', projectIds: [PROJECT], zoneIds: [ZONE_A], xpTotal: 1240, weeklyXp: 310, par: 300, streak: 12, league: 'silver' },
+  { key: 'siteManager', name: 'Sam Site', email: 'sitemanager@demo.test', role: 'siteManager', avatar: 'blocx', projectIds: [PROJECT], zoneIds: [ZONE_A, ZONE_B], xpTotal: 2310, weeklyXp: 420, par: 380, streak: 21, league: 'silver' },
+  { key: 'projectManager', name: 'Pat Project', email: 'pm@demo.test', role: 'projectManager', avatar: 'blocx', projectIds: [PROJECT], zoneIds: [], xpTotal: 980, weeklyXp: 380, par: 400, streak: 5, league: 'silver' },
+  { key: 'constructionManager', name: 'Chris Construction', email: 'cm@demo.test', role: 'constructionManager', avatar: 'brix', projectIds: [PROJECT], zoneIds: [], xpTotal: 640, weeklyXp: 150, par: 160, streak: 3, league: 'silver' },
+  { key: 'admin', name: 'Alex Admin', email: 'admin@demo.test', role: 'admin', avatar: 'brix', projectIds: [], zoneIds: [], xpTotal: 0, weeklyXp: 0, par: 0, streak: 0, league: 'bronze' },
+];
+
+/** Made-up colleagues who only appear in the demo's league table, so it has a race in it. */
+const DEMO_RIVALS: { id: string; name: string; avatar: CharacterId; costume?: CostumeId; weeklyXp: number; par: number }[] = [
+  { id: 'rival-moses', name: 'Moses Okello', avatar: 'plank', costume: 'shades', weeklyXp: 410, par: 320 },
+  { id: 'rival-aisha', name: 'Aisha Nambi', avatar: 'cona', weeklyXp: 297, par: 300 },
+  { id: 'rival-peter', name: 'Peter Mugisha', avatar: 'bolt', weeklyXp: 264, par: 300 },
+  { id: 'rival-joy', name: 'Joy Atim', avatar: 'mixa', weeklyXp: 216, par: 300 },
+  { id: 'rival-ivan', name: 'Ivan Ssali', avatar: 'blocx', costume: 'moustache', weeklyXp: 140, par: 260 },
+  { id: 'rival-ruth', name: 'Ruth Achieng', avatar: 'plank', costume: 'goggles', weeklyXp: 50, par: 160 },
 ];
 
 export type DemoDoc = { path: string; data: Record<string, unknown> };
@@ -172,6 +185,8 @@ export function buildDemoOrg(opts: {
         streakBoxes: p.key === 'foreman' ? [7] : [],
         streakFreezes: p.key === 'foreman' ? 1 : 0,
         league: p.league,
+        // Grace came second in Bronze last week and moved up.
+        lastLeague: p.key === 'foreman' ? { weekId: isoWeekId(addDays(today, -7)), tier: 'bronze', rank: 2, points: 112, move: 'up' } : null,
         reviewAccuracy: null,
         lunchboxes: pastLunchboxes(uidFor(p)),
         createdAt: now,
@@ -183,12 +198,15 @@ export function buildDemoOrg(opts: {
     add(`${paths.taskTemplates(orgId)}/${id}`, taskTemplateSchema.parse({ ...template, createdAt: now }));
   }
 
-  // Today's league table, ranked by weekly XP.
-  const ranked = [...DEMO_PEOPLE].sort((a, b) => b.weeklyXp - a.weeklyXp);
-  ranked.forEach((p, i) => {
+  // This week's league: everyone in Silver 1 with some made-up rivals, ranked by points.
+  const players = [
+    ...DEMO_PEOPLE.filter((p) => p.role !== 'admin').map((p) => ({ userId: uidFor(p), name: p.name, avatar: p.avatar, costume: undefined, weeklyXp: p.weeklyXp, par: p.par })),
+    ...DEMO_RIVALS.map((r) => ({ ...r, userId: r.id })),
+  ].map((m) => ({ ...m, points: leaguePoints(m.weeklyXp, m.par) }));
+  rankGroup(players).forEach((m, i) => {
     add(
-      `${paths.leagueMembers(orgId, isoWeekId(today))}/${uidFor(p)}`,
-      leagueMemberSchema.parse({ userId: uidFor(p), tier: p.league, weeklyXp: p.weeklyXp, rank: i + 1 }),
+      `${paths.leagueMembers(orgId, isoWeekId(today))}/${m.userId}`,
+      leagueMemberSchema.parse({ userId: m.userId, name: m.name, avatar: m.avatar, costume: m.costume ?? null, tier: 'silver', group: firstGroup('silver'), weeklyXp: m.weeklyXp, par: m.par, points: m.points, rank: i + 1 }),
     );
   });
 

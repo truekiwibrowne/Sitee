@@ -1,8 +1,23 @@
-import type { LeagueTier } from '@site-streak/shared';
+import { TIER_LABEL, type LeagueTier } from '@site-streak/shared';
 
 const chip = 'flex min-h-11 items-center gap-1.5 rounded-full border-2 border-card-line bg-white px-3 py-1.5 text-base font-black';
 
-const tierName: Record<LeagueTier, string> = { bronze: 'Bronze', silver: 'Silver', gold: 'Gold', platinum: 'Platinum' };
+const TIER_COLOUR: Record<LeagueTier, { fill: string; stroke: string }> = {
+  bronze: { fill: '#E3A268', stroke: '#9A5B26' },
+  silver: { fill: '#D7DEE8', stroke: '#6B7A90' },
+  gold: { fill: '#FFC93C', stroke: '#D69E00' },
+  diamond: { fill: '#8EE3F5', stroke: '#2B8FB3' },
+};
+
+/** The league badge, in the tier's colour. */
+export function TierShield({ tier, size = 20 }: { tier: LeagueTier; size?: number }) {
+  const { fill, stroke } = TIER_COLOUR[tier];
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke={stroke} strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z" />
+    </svg>
+  );
+}
 
 export function FlameIcon({ size = 20 }: { size?: number }) {
   return (
@@ -20,9 +35,17 @@ export function GemIcon({ size = 20 }: { size?: number }) {
   );
 }
 
-/** Streak, XP and league at the top of Today. Streak and XP open their own screens. */
-export function StatusChips(props: { streak: number; xp: number; tier: LeagueTier; rank: number | null; onStreak: () => void; onXp: () => void }) {
-  const { streak, xp, tier, rank, onStreak, onXp } = props;
+/** Streak, XP and league at the top of Today. Each opens its own screen. */
+export function StatusChips(props: {
+  streak: number;
+  xp: number;
+  tier: LeagueTier;
+  rank: number | null;
+  onStreak: () => void;
+  onXp: () => void;
+  onLeague: () => void;
+}) {
+  const { streak, xp, tier, rank, onStreak, onXp, onLeague } = props;
   return (
     <div className="flex justify-between gap-2">
       <button type="button" onClick={onStreak} className={`${chip} text-coral-shadow`} aria-label={`${streak}-day streak. Open streak`}>
@@ -33,13 +56,11 @@ export function StatusChips(props: { streak: number; xp: number; tier: LeagueTie
         <GemIcon />
         {xp.toLocaleString('en-US')}
       </button>
-      <span className={`${chip} text-ink`} aria-label={`${tierName[tier]} league${rank ? `, rank ${rank}` : ''}`}>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="#D7DEE8" stroke="#24324A" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
-          <path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z" />
-        </svg>
-        {tierName[tier]}
+      <button type="button" onClick={onLeague} className={`${chip} text-ink`} aria-label={`${TIER_LABEL[tier]} league${rank ? `, rank ${rank}` : ''}. Open league`}>
+        <TierShield tier={tier} />
+        {TIER_LABEL[tier]}
         {rank ? ` #${rank}` : ''}
-      </span>
+      </button>
     </div>
   );
 }

@@ -67,18 +67,3 @@ export function awardXp(tx: Transaction, a: Award): number {
   }
   return amount;
 }
-
-/** Re-ranks a week's league table by weekly XP. Small tables, so a full pass is fine. */
-export async function rerankLeague(orgId: string, weekId: string) {
-  const db = getFirestore();
-  const members = await db.collection(paths.leagueMembers(orgId, weekId)).get();
-  const ranked = members.docs
-    .map((d) => ({ ref: d.ref, weeklyXp: (d.get('weeklyXp') as number | undefined) ?? 0, rank: d.get('rank') as unknown }))
-    .sort((x, y) => y.weeklyXp - x.weeklyXp);
-  const batch = db.batch();
-  ranked.forEach((m, i) => {
-    if (m.rank !== i + 1) batch.set(m.ref, { rank: i + 1 }, { merge: true });
-  });
-  await batch.commit();
-}
-

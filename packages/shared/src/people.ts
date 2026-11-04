@@ -23,6 +23,8 @@ export const orgSchema = z.object({
   demo: z.boolean(),
   /** Sandboxes only: the hourly job deletes them after this. */
   expiresAt: timestamp.optional(),
+  /** The league week (e.g. "2026-W45") running now. The hourly job closes it once it's over on every project. */
+  leagueWeek: z.string().optional(),
 });
 export type Org = z.infer<typeof orgSchema>;
 
@@ -55,9 +57,17 @@ export const zoneSchema = z.object({
 });
 export type Zone = z.infer<typeof zoneSchema>;
 
-export const LEAGUE_TIERS = ['bronze', 'silver', 'gold', 'platinum'] as const;
+export const LEAGUE_TIERS = ['bronze', 'silver', 'gold', 'diamond'] as const;
 export const leagueTierSchema = z.enum(LEAGUE_TIERS);
 export type LeagueTier = z.infer<typeof leagueTierSchema>;
+
+/** A Diamond final trophy: which final (by week) and the place, 1st to 3rd. */
+export const trophySchema = z.object({
+  weekId: z.string(),
+  place: z.number().int().min(1).max(3),
+  points: z.number().int().nonnegative(),
+});
+export type Trophy = z.infer<typeof trophySchema>;
 
 // orgs/{orgId}/users/{uid}
 export const userSchema = z.object({
@@ -76,6 +86,21 @@ export const userSchema = z.object({
   streak: z.number().int().nonnegative(),
   streakFreezes: z.number().int().nonnegative(),
   league: leagueTierSchema,
+  /** How last week's league ended for this person. */
+  lastLeague: z
+    .object({
+      weekId: z.string(),
+      tier: leagueTierSchema,
+      rank: z.number().int().positive(),
+      points: z.number().int().nonnegative(),
+      move: z.enum(['up', 'down', 'stay']),
+    })
+    .nullable()
+    .default(null),
+  /** Diamond final trophies won, oldest first. */
+  trophies: z.array(trophySchema).default([]),
+  /** Gold lunchboxes won in Diamond finals (by week), waiting to be opened. */
+  finalBoxes: z.array(z.string()).default([]),
   /** Share of this person's reviews that held up under audit, 0–1. Null until audited. */
   reviewAccuracy: z.number().min(0).max(1).nullable(),
   /** Local day of the last on-time daily report that counted towards the streak. */
@@ -111,6 +136,9 @@ export const SERVER_ONLY_USER_FIELDS = [
   'streak',
   'streakFreezes',
   'league',
+  'lastLeague',
+  'trophies',
+  'finalBoxes',
   'reviewAccuracy',
   'lastReportDate',
   'streakCheckedOn',

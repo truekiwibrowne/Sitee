@@ -9,7 +9,7 @@ setGlobalOptions({ region: 'us-central1', maxInstances: 10 });
 
 export { cancelInvite, claimInvite, createCompany, inviteMember, removeMember, updateMember } from './admin.js';
 export { hourlyTick } from './daily.js';
-export { openLunchbox, openStreakBox } from './lunchbox.js';
+export { openFinalBox, openLunchbox, openStreakBox } from './lunchbox.js';
 export { startDemo } from './demo.js';
 export { onReview, onSubmission } from './work.js';
 export { assignBulk, assignTask, cancelSchedule } from './assign.js';

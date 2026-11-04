@@ -133,7 +133,7 @@ describe('XP and game state are server-only', () => {
     async (field) => {
       const value =
         field === 'role' ? 'admin'
-        : field === 'league' ? 'platinum'
+        : field === 'league' ? 'diamond'
         : field === 'projectIds' || field === 'zoneIds' ? ['other']
         : field.endsWith('On') || field === 'lastReportDate' ? '2026-01-01'
         : 999;

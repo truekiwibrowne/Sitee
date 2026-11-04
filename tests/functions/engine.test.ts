@@ -20,11 +20,13 @@ import {
   recurringTaskId,
   monthEndOf,
   scheduleTaskId,
+  userSchema,
   type DemoPerson,
 } from '@site-streak/shared';
 import { handleReview, handleSubmission } from '../../functions/src/work.js';
 import { runHourlyTick } from '../../functions/src/daily.js';
-import { openLunchboxFor, openStreakBoxFor } from '../../functions/src/lunchbox.js';
+import { openFinalBoxFor, openLunchboxFor, openStreakBoxFor } from '../../functions/src/lunchbox.js';
+import { closeWeek } from '../../functions/src/league.js';
 import { cleanupExpiredDemos } from '../../functions/src/demo.js';
 import { assignBulk, assignTask, cancelSchedule } from '../../functions/src/assign.js';
 import { deleteForm, deleteProject, updateProject } from '../../functions/src/projects.js';
@@ -173,9 +175,9 @@ describe('onReview: XP = base × stars × earliness × speed', () => {
     expect((await get(`${paths.tasks(orgId)}/${reportId}`)).status).toBe('reviewed');
     expect((await get(`${paths.tasks(orgId)}/${reviewId}`)).status).toBe('reviewed');
 
-    // League: weekly XP goes up and ranks are recomputed (413 beats the PM's 380; the site manager has 440).
+    // League: weekly XP goes up and points and places are recomputed (413 ÷ par 300 = 138 beats Moses's 128).
     const row = await get(`${paths.leagueMembers(orgId, isoWeekId(today()))}/${uid('foreman')}`);
-    expect(row).toMatchObject({ weeklyXp: 310 + 103, rank: 2 });
+    expect(row).toMatchObject({ weeklyXp: 310 + 103, points: 138, rank: 1, group: 'silver-1' });
 
     // A retried trigger awards nothing more.
     await handleReview(orgId, reviewId);
@@ -262,6 +264,68 @@ describe('hourly tick', () => {
     await runHourlyTick(tuesdayNight);
     // The construction manager's forms are monthly: nothing on Monday.
     expect(await get(`${paths.users(orgId)}/${uid('constructionManager')}`)).toMatchObject({ streak: 3, streakCheckedOn: monday });
+  });
+
+  it('works out par each day, and at the end of the week moves people up and down a tier', async () => {
+    const { orgId, uid } = await seedOrg();
+    const week = (id: string) => db().collection(paths.leagueMembers(orgId, id));
+    for (const d of (await week('2026-W45').get()).docs) await d.ref.delete(); // The demo's own table.
+    await runHourlyTick(evening);
+    expect((await get(paths.org(orgId))).leagueWeek).toBe('2026-W45');
+    const grace = await get(`${paths.leagueMembers(orgId, '2026-W45')}/${uid('foreman')}`);
+    expect(grace).toMatchObject({ name: 'Grace Foreman', avatar: 'brix', costume: null, tier: 'silver', group: 'silver-1', rank: expect.any(Number) });
+    expect(grace.par).toBeGreaterThan(0); // Monday's tasks.
+    expect((await db().doc(`${paths.leagueMembers(orgId, '2026-W45')}/${uid('admin')}`).get()).exists).toBe(false);
+
+    // How the week went: four in Silver 1, so one moves up and one down (Pat, also under 20).
+    const finish = { foreman: 500, siteManager: 90, constructionManager: 50, projectManager: 10 } as const;
+    for (const [role, weeklyXp] of Object.entries(finish)) {
+      await week('2026-W45').doc(uid(role as DemoPerson['role'])).update({ weeklyXp, par: 100 });
+    }
+    const nextMonday = new Date(zonedTimeToUtc('2026-11-09', '00:30', DEMO_TIMEZONE));
+    await runHourlyTick(nextMonday);
+    expect(await get(`${paths.users(orgId)}/${uid('foreman')}`)).toMatchObject({
+      league: 'gold',
+      lastLeague: { weekId: '2026-W45', tier: 'silver', rank: 1, points: 500, move: 'up' },
+    });
+    expect(await get(`${paths.users(orgId)}/${uid('siteManager')}`)).toMatchObject({ league: 'silver', lastLeague: { rank: 2, move: 'stay' } });
+    expect(await get(`${paths.users(orgId)}/${uid('projectManager')}`)).toMatchObject({ league: 'bronze', lastLeague: { rank: 4, move: 'down' } });
+    // Next week's groups, by new tier.
+    expect(await get(`${paths.leagueMembers(orgId, '2026-W46')}/${uid('foreman')}`)).toMatchObject({ tier: 'gold', group: 'gold-1', rank: 1 });
+    expect(await get(`${paths.leagueMembers(orgId, '2026-W46')}/${uid('projectManager')}`)).toMatchObject({ tier: 'bronze', group: 'bronze-1' });
+    expect((await get(paths.org(orgId))).leagueWeek).toBe('2026-W46');
+
+    // Running again doesn't move anyone twice.
+    await runHourlyTick(new Date(nextMonday.getTime() + 3_600_000));
+    expect((await get(`${paths.users(orgId)}/${uid('foreman')}`)).league).toBe('gold');
+  });
+
+  it('the last week of the month is the Diamond final: the winner gets a trophy and a gold lunchbox, once', async () => {
+    const { orgId, uid } = await seedOrg();
+    const final = '2026-W48'; // 23–29 Nov.
+    const finish = { foreman: 180, siteManager: 120, constructionManager: 90, projectManager: 10 } as const;
+    for (const [role, weeklyXp] of Object.entries(finish)) {
+      const id = uid(role as DemoPerson['role']);
+      await db().doc(`${paths.leagueMembers(orgId, final)}/${id}`).set({ userId: id, tier: 'diamond', group: 'diamond-1', weeklyXp, par: 100, rank: 1 });
+    }
+    const people = async () => (await db().collection(paths.users(orgId)).get()).docs.map((d) => ({ ...userSchema.parse(d.data()), id: d.id }));
+    await closeWeek(orgId, final, await people());
+    // Four playing, so one winner. Nobody moves up from Diamond; the bottom one still goes down.
+    expect(await get(`${paths.users(orgId)}/${uid('foreman')}`)).toMatchObject({
+      league: 'diamond',
+      trophies: [{ weekId: final, place: 1, points: 180 }],
+      finalBoxes: [final],
+    });
+    expect(await get(`${paths.users(orgId)}/${uid('siteManager')}`)).toMatchObject({ trophies: [], finalBoxes: [] });
+    expect((await get(`${paths.users(orgId)}/${uid('projectManager')}`)).league).toBe('gold');
+
+    const box = await openFinalBoxFor(orgId, uid('foreman'), final);
+    expect(box.tier).toBe('gold');
+    expect((await get(`${paths.users(orgId)}/${uid('foreman')}`)).finalBoxes).toEqual([]);
+    await expect(openFinalBoxFor(orgId, uid('foreman'), final)).rejects.toThrow(/no final lunchbox/);
+    // Closing the same week again gives nothing more.
+    await closeWeek(orgId, final, await people());
+    expect(await get(`${paths.users(orgId)}/${uid('foreman')}`)).toMatchObject({ trophies: [{ weekId: final }], finalBoxes: [] });
   });
 
   it('deletes expired demo sandboxes', async () => {

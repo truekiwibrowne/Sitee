@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import {
-  ASSIGNS_TO,
   dayHalves,
   formatTimeOfDay,
   isCleared,
@@ -29,7 +28,6 @@ import { tapHaptic } from '../device/haptics';
 import { forgetSentReport } from '../report/ReportForm';
 import { usePendingPhotoCount } from '../report/uploader';
 import { Character, type BrixMood } from '../ui/Brix';
-import { Button } from '../ui/Button';
 import { Confetti } from '../ui/Confetti';
 import { useCountUp } from '../ui/useCountUp';
 import { Lunchbox } from './Lunchbox';
@@ -87,16 +85,13 @@ type Props = {
   onViewSubmission: (submissionId: string) => void;
   /** Opens a report someone sent you to review. */
   onReview: (reviewTask: Item) => void;
-  /** Opens "Assign a task" (managers). */
-  onAssign: () => void;
-  /** A one-off note from the screen that just closed, e.g. "Assigned to Grace". */
-  flash: string | null;
   /** Open the streak and XP screens (the chips at the top). */
   onStreak: () => void;
   onXp: () => void;
+  onLeague: () => void;
 };
 
-export function TodayScreen({ orgId, uid, visible, onOpenTask, onViewSubmission, onReview, onAssign, flash, onStreak, onXp }: Props) {
+export function TodayScreen({ orgId, uid, visible, onOpenTask, onViewSubmission, onReview, onStreak, onXp, onLeague }: Props) {
   const now = useNow();
   const { data: user } = useDocData(`${paths.users(orgId)}/${uid}`, userSchema);
   // Due times and "today" follow the project's timezone.
@@ -295,9 +290,6 @@ export function TodayScreen({ orgId, uid, visible, onOpenTask, onViewSubmission,
     message = celebration.message;
   } else if (note) {
     message = note;
-  } else if (flash) {
-    mood = 'cheer';
-    message = flash;
   }
 
   function nodeState(t: Item): NodeState {
@@ -365,7 +357,7 @@ export function TodayScreen({ orgId, uid, visible, onOpenTask, onViewSubmission,
     <div className="flex flex-col gap-3.5 px-5 pb-8">
       {/* Stays in view while the path scrolls. */}
       <div className="sticky top-0 z-10 -mx-5 flex flex-col gap-3 bg-cream px-5 pt-4 pb-3">
-        <StatusChips streak={user.streak} xp={xp} tier={league?.tier ?? user.league} rank={league?.rank ?? null} onStreak={onStreak} onXp={onXp} />
+        <StatusChips streak={user.streak} xp={xp} tier={league?.tier ?? user.league} rank={league?.rank ?? null} onStreak={onStreak} onXp={onXp} onLeague={onLeague} />
         <div className="relative flex items-center gap-2.5">
           <Character id={user.avatar} mood={mood} costume={user.costume} size={76} />
           <p className="flex-1 rounded-card border-2 border-card-line bg-white px-3.5 py-2.5 text-[15px] leading-snug" aria-live="polite">
@@ -383,11 +375,6 @@ export function TodayScreen({ orgId, uid, visible, onOpenTask, onViewSubmission,
         <p className="self-center rounded-full bg-white px-3 py-1 text-sm font-bold text-muted" role="status">
           {pendingPhotos} {pendingPhotos === 1 ? 'photo' : 'photos'} waiting to upload
         </p>
-      )}
-      {ASSIGNS_TO[user.role].length > 0 && (
-        <Button variant="ghost" caps={false} onClick={onAssign}>
-          + Assign a task
-        </Button>
       )}
 
       <div className="flex flex-col gap-4 pt-1">{stops}</div>

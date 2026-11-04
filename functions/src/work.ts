@@ -23,7 +23,8 @@ import {
   type Task,
 } from '@site-streak/shared';
 import { creditStreakDay } from './streak.js';
-import { awardXp, rerankLeague, xpEarnedOn } from './xp.js';
+import { rerankLeague } from './league.js';
+import { awardXp, xpEarnedOn } from './xp.js';
 
 // The task engine's reaction to a report (onSubmission) and to a review (onReview).
 // Each handler is idempotent: a retried trigger finds the task already moved on and stops.
