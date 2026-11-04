@@ -17,12 +17,13 @@ import {
 } from "@site-streak/shared";
 import { db } from "../lib/firebase";
 import { deleteProject, messageOf, updateProject } from "./api";
+import { ProcoreConnection } from "./Connections";
 import { useDocData, useQueryData } from "../data/useFirestore";
 import { Button } from "../ui/Button";
 import { Check, ErrorNote, inputClass, TextField } from "../ui/Field";
 
-// Admin: the company's name, the open-leagues switch, the XP shop's prices, and its projects
-// and their zones.
+// Admin: the company's name, connections to other programs (Procore), the open-leagues
+// switch, the XP shop's prices, and its projects and their zones.
 
 const deviceTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const timeZones = Intl.supportedValuesOf("timeZone");
@@ -442,6 +443,10 @@ export function CompanyScreen({ orgId }: { orgId: string }) {
 
       <Section title="Name">
         <CompanyName orgId={orgId} />
+      </Section>
+
+      <Section title="Connections">
+        <ProcoreConnection orgId={orgId} projects={projects} />
       </Section>
 
       <Section title="Open leagues">

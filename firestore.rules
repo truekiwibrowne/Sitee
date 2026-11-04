@@ -112,6 +112,19 @@ service cloud.firestore {
         }
       }
 
+      // Connections to other programs (docs/INTEGRATIONS.md). Linked by Cloud Functions; the
+      // admin can only match projects (Site Streak project id → Procore project id).
+      match /connections/{connectionId} {
+        allow read: if inOrg(orgId) && isAdmin();
+        allow update: if inOrg(orgId) && isAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['projects'])
+          && request.resource.data.projects is map;
+      }
+      // Reports being sent on to other programs: the admin sees how it went; only Cloud Functions write.
+      match /outbox/{jobId} {
+        allow read: if inOrg(orgId) && isAdmin();
+      }
+
       // Managers' repeating jobs (bulk assigning): written by Cloud Functions; readable by
       // whoever assigned it, whoever does it, and admins.
       match /schedules/{scheduleId} {

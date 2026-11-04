@@ -49,6 +49,7 @@ export const blankLesson = (role: Role): TemplateBody => ({
   allowEarly: true,
   unlockRules: [],
   fields: [],
+  procore: null,
   active: true,
   lesson: { videoUrl: '', questions: [newQuestion('q1')], passMark: 0.8, xpPerCorrect: 10, failMovesTo: 'nextDay' },
 });

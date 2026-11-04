@@ -23,6 +23,7 @@ import {
 import { cleanupExpiredDemos } from './demo.js';
 import { closeWeek, playsInLeague, refreshPar, rerankLeague, startWeek } from './league.js';
 import { runOpenLeague } from './openLeague.js';
+import { wakeDueSends } from './procore.js';
 import { judgeStreakDayFor } from './streak.js';
 
 // One hourly job does all the scheduled work, so the project uses a single Cloud Scheduler
@@ -36,7 +37,8 @@ import { judgeStreakDayFor } from './streak.js';
 //  3. once the league week is over on every project, moves people up and down a tier and
 //     starts next week's groups.
 // Then, once a week is over everywhere (Monday 12:00 UTC), it does the same for the open
-// leagues between companies (functions/src/openLeague.ts). It also deletes expired demo sandboxes.
+// leagues between companies (functions/src/openLeague.ts), and retries reports waiting to go to
+// Procore (functions/src/procore.ts). It also deletes expired demo sandboxes.
 
 export type Planned = PlannedTask & { ref: DocumentReference };
 
@@ -151,7 +153,9 @@ export async function runHourlyTick(now: Date = new Date()) {
   }
   // Open leagues (between companies) turn over once a week is over everywhere.
   const open = await runOpenLeague(now);
-  logger.info('Hourly tick', { removedSandboxes, created, judged, movedInLeague, open });
+  // Reports waiting to be sent on to Procore whose retry time has come.
+  const retriedSends = await wakeDueSends(now);
+  logger.info('Hourly tick', { removedSandboxes, created, judged, movedInLeague, open, retriedSends });
   return { removedSandboxes, created, judged, movedInLeague, movedInOpenLeague: open.moved };
 }
 

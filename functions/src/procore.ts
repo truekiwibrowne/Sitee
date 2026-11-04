@@ -1,0 +1,401 @@
+import { randomBytes } from 'node:crypto';
+import { logger } from 'firebase-functions';
+import { defineSecret } from 'firebase-functions/params';
+import { onDocumentWritten } from 'firebase-functions/v2/firestore';
+import { HttpsError, onCall, onRequest, type CallableRequest } from 'firebase-functions/v2/https';
+import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore';
+import { getStorage } from 'firebase-admin/storage';
+import {
+  dailyLogEntries,
+  outboxSchema,
+  paths,
+  procoreConnectionSchema,
+  projectSchema,
+  SEND_RETRY_MINUTES,
+  submissionSchema,
+  taskSchema,
+  taskTemplateSchema,
+  userSchema,
+  zoneSchema,
+  type ProcoreConnection,
+} from '@site-streak/shared';
+import { requireAdmin } from './admin.js';
+
+// Sending reports on to Procore (docs/INTEGRATIONS.md). Site Streak is one Procore "data
+// connection" app; each company's Procore admin installs it, which gives it a service account
+// in their Procore with the permissions it asks for. We sign in as the app (client credentials)
+// and send to whichever company a report belongs to.
+//
+// Because one app reaches every company that installed it, linking needs proof: the Site
+// Streak admin signs in with Procore once (authorization code), which tells us the Procore
+// companies they belong to. Their Procore login isn't kept.
+//
+// Reports go through an outbox (orgs/{orgId}/outbox): one job per report, sent by onOutboxWrite,
+// retried by the hourly job (which only bumps `wake`, so it doesn't need the secret).
+
+/** Set with `firebase functions:secrets:set PROCORE_CLIENT_SECRET` (locally: functions/.secret.local). */
+export const procoreClientSecret = defineSecret('PROCORE_CLIENT_SECRET');
+
+/** Not secret: functions/.env (PROCORE_CLIENT_ID, PROCORE_REDIRECT_URI; the bases only to point at Procore's sandbox). */
+function procoreConfig() {
+  const clientId = process.env.PROCORE_CLIENT_ID;
+  const clientSecret = process.env.PROCORE_CLIENT_SECRET;
+  if (!clientId || !clientSecret) return null;
+  return {
+    clientId,
+    clientSecret,
+    login: process.env.PROCORE_LOGIN_BASE ?? 'https://login.procore.com',
+    api: process.env.PROCORE_API_BASE ?? 'https://api.procore.com',
+    redirectUri: process.env.PROCORE_REDIRECT_URI ?? '',
+  };
+}
+type ProcoreConfig = NonNullable<ReturnType<typeof procoreConfig>>;
+
+/** `retry`: worth trying again later (Procore busy or down), rather than something to fix. */
+export class ProcoreError extends Error {
+  constructor(
+    message: string,
+    readonly retry: boolean,
+  ) {
+    super(message);
+  }
+}
+
+let appToken: { key: string; token: string; expiresAt: number } | null = null;
+
+/** The app's own access token (client credentials), reused until shortly before it expires. */
+async function procoreAppToken(cfg: ProcoreConfig): Promise<string> {
+  const key = `${cfg.login}|${cfg.clientId}`;
+  if (appToken?.key === key && appToken.expiresAt > Date.now() + 60_000) return appToken.token;
+  const res = await fetch(`${cfg.login}/oauth/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'client_credentials', client_id: cfg.clientId, client_secret: cfg.clientSecret }),
+  });
+  if (!res.ok) throw new ProcoreError(`Procore sign-in failed (${res.status}).`, res.status >= 500);
+  const body = (await res.json()) as { access_token: string; expires_in?: number };
+  appToken = { key, token: body.access_token, expiresAt: Date.now() + (body.expires_in ?? 3600) * 1000 };
+  return body.access_token;
+}
+
+async function procoreFetch<T>(cfg: ProcoreConfig, token: string, path: string, init: { method?: string; companyId?: number; json?: unknown; form?: FormData } = {}): Promise<T> {
+  const headers: Record<string, string> = { Authorization: `Bearer ${token}`, Accept: 'application/json' };
+  if (init.companyId) headers['Procore-Company-Id'] = String(init.companyId);
+  if (init.json !== undefined) headers['Content-Type'] = 'application/json';
+  const res = await fetch(`${cfg.api}${path}`, {
+    method: init.method ?? 'GET',
+    headers,
+    body: init.form ?? (init.json !== undefined ? JSON.stringify(init.json) : undefined),
+  });
+  if (res.ok) return (await res.json()) as T;
+  if (res.status === 401) appToken = null;
+  const detail = await res.text().catch(() => '');
+  const why =
+    res.status === 403 ? 'Site Streak’s Procore app doesn’t have permission. Check its permissions in Procore (Company Admin → App Management).'
+    : res.status === 404 ? 'Not found in Procore. Check the project match in Company → Connections.'
+    : res.status === 422 ? `Procore didn’t accept it: ${detail.slice(0, 200)}`
+    : `Procore answered ${res.status}.`;
+  throw new ProcoreError(why, res.status === 401 || res.status === 429 || res.status >= 500);
+}
+
+// ---- Linking a company -----------------------------------------------------------------
+
+const linkRef = (orgId: string) => getFirestore().doc(`${paths.org(orgId)}/private/procoreLink`);
+const connectionRef = (orgId: string) => getFirestore().doc(`${paths.connections(orgId)}/procore`);
+/** The companies to pick from, readable by the admin (the link itself stays server-only). */
+const choicesRef = (orgId: string) => getFirestore().doc(`${paths.connections(orgId)}/procoreChoices`);
+
+/** Admin: where to send them to sign in with Procore. */
+export async function startProcoreLinkFor(admin: { uid: string; orgId: string }) {
+  const cfg = procoreConfig();
+  if (!cfg || !cfg.redirectUri) throw new HttpsError('failed-precondition', 'Procore isn’t set up on this server yet.');
+  const nonce = randomBytes(16).toString('hex');
+  await linkRef(admin.orgId).set({ nonce, uid: admin.uid, expiresAt: Timestamp.fromMillis(Date.now() + 15 * 60_000), companies: [] });
+  const url = new URL(`${cfg.login}/oauth/authorize`);
+  url.search = new URLSearchParams({ response_type: 'code', client_id: cfg.clientId, redirect_uri: cfg.redirectUri, state: `${admin.orgId}.${nonce}` }).toString();
+  return { url: url.toString() };
+}
+
+type ProcoreCompany = { id: number; name: string };
+
+/** Links the company once the app can reach it (its Procore admin has installed Site Streak). */
+async function linkCompany(cfg: ProcoreConfig, orgId: string, uid: string, company: ProcoreCompany) {
+  try {
+    await procoreFetch(cfg, await procoreAppToken(cfg), `/rest/v1.0/projects?company_id=${company.id}`, { companyId: company.id });
+  } catch (err) {
+    if (err instanceof ProcoreError && !err.retry) {
+      throw new ProcoreError(`Site Streak isn’t installed in ${company.name}’s Procore yet. Ask your Procore admin to install it (Company Admin → App Management → Install Custom App), then connect again.`, false);
+    }
+    throw err;
+  }
+  const existing = await connectionRef(orgId).get();
+  const same = existing.exists && existing.get('companyId') === company.id;
+  await connectionRef(orgId).set({
+    companyId: company.id,
+    companyName: company.name,
+    linkedAt: FieldValue.serverTimestamp(),
+    linkedById: uid,
+    projects: same ? (existing.get('projects') ?? {}) : {},
+  });
+  await linkRef(orgId).delete();
+  await choicesRef(orgId).delete();
+}
+
+/** Procore sends the admin back here after they sign in. Returns a small page to show them. */
+export async function procoreCallbackFor(query: { code?: string; state?: string; error?: string }): Promise<{ status: number; message: string }> {
+  const cfg = procoreConfig();
+  if (!cfg) return { status: 500, message: 'Procore isn’t set up on this server yet.' };
+  if (query.error || !query.code || !query.state) return { status: 400, message: 'Procore didn’t connect. Go back to Site Streak and try again.' };
+  const [orgId, nonce] = query.state.split('.');
+  const link = orgId ? await linkRef(orgId).get() : null;
+  if (!orgId || !link?.exists || link.get('nonce') !== nonce || (link.get('expiresAt') as Timestamp).toMillis() < Date.now()) {
+    return { status: 400, message: 'That link has expired. Go back to Site Streak and press Connect again.' };
+  }
+  try {
+    const res = await fetch(`${cfg.login}/oauth/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ grant_type: 'authorization_code', code: query.code, client_id: cfg.clientId, client_secret: cfg.clientSecret, redirect_uri: cfg.redirectUri }),
+    });
+    if (!res.ok) return { status: 400, message: 'Procore didn’t accept the sign-in. Go back to Site Streak and try again.' };
+    const { access_token } = (await res.json()) as { access_token: string };
+    // The companies this person belongs to in Procore: the proof. Their token isn't kept.
+    const companies = (await procoreFetch<ProcoreCompany[]>(cfg, access_token, '/rest/v1.0/companies')).map((c) => ({ id: c.id, name: c.name }));
+    if (companies.length === 0) return { status: 400, message: 'Your Procore login isn’t part of any company.' };
+    if (companies.length > 1) {
+      const expiresAt = Timestamp.fromMillis(Date.now() + 60 * 60_000);
+      await linkRef(orgId).update({ companies, expiresAt });
+      await choicesRef(orgId).set({ companies, expiresAt });
+      return { status: 200, message: 'Signed in. Go back to Site Streak and pick which Procore company is yours.' };
+    }
+    await linkCompany(cfg, orgId, link.get('uid') as string, companies[0]!);
+    return { status: 200, message: `Connected to ${companies[0]!.name} in Procore. You can close this and go back to Site Streak.` };
+  } catch (err) {
+    logger.warn('Procore link failed', { orgId, err: String(err) });
+    return { status: 400, message: err instanceof ProcoreError ? err.message : 'Something went wrong connecting to Procore. Try again.' };
+  }
+}
+
+/** Admin: after signing in with a login that belongs to several Procore companies, pick theirs. */
+export async function chooseProcoreCompanyFor(admin: { uid: string; orgId: string }, companyId: number) {
+  const cfg = procoreConfig();
+  if (!cfg) throw new HttpsError('failed-precondition', 'Procore isn’t set up on this server yet.');
+  const link = await linkRef(admin.orgId).get();
+  const company = ((link.get('companies') as ProcoreCompany[] | undefined) ?? []).find((c) => c.id === companyId);
+  if (!link.exists || !company || (link.get('expiresAt') as Timestamp).toMillis() < Date.now()) {
+    throw new HttpsError('failed-precondition', 'Sign in with Procore again, then pick your company.');
+  }
+  try {
+    await linkCompany(cfg, admin.orgId, admin.uid, company);
+  } catch (err) {
+    throw new HttpsError('failed-precondition', err instanceof Error ? err.message : 'Couldn’t connect.');
+  }
+  return { companyName: company.name };
+}
+
+/** Admin: the linked company's Procore projects, to match with Site Streak's. */
+export async function procoreProjectsFor(admin: { uid: string; orgId: string }) {
+  const cfg = procoreConfig();
+  if (!cfg) throw new HttpsError('failed-precondition', 'Procore isn’t set up on this server yet.');
+  const conn = await connectionRef(admin.orgId).get();
+  if (!conn.exists) throw new HttpsError('failed-precondition', 'Connect Procore first.');
+  const { companyId } = procoreConnectionSchema.parse(conn.data());
+  try {
+    const projects = await procoreFetch<{ id: number; name: string; active?: boolean }[]>(cfg, await procoreAppToken(cfg), `/rest/v1.0/projects?company_id=${companyId}`, { companyId });
+    return { projects: projects.filter((p) => p.active !== false).map((p) => ({ id: p.id, name: p.name })) };
+  } catch (err) {
+    throw new HttpsError('unavailable', err instanceof Error ? err.message : 'Couldn’t reach Procore.');
+  }
+}
+
+// ---- Sending reports -------------------------------------------------------------------
+
+const jobId = (submissionId: string) => `${submissionId}_procore`;
+
+/** After a report is sent or reviewed: queues it for Procore if its form says so and Procore is connected. */
+export async function queueProcoreSend(orgId: string, submissionId: string, moment: 'sent' | 'reviewed') {
+  const db = getFirestore();
+  const sub = submissionSchema.safeParse((await db.doc(`${paths.submissions(orgId)}/${submissionId}`).get()).data());
+  if (!sub.success || !sub.data.templateId) return false;
+  const template = taskTemplateSchema.safeParse((await db.doc(`${paths.taskTemplates(orgId)}/${sub.data.templateId}`).get()).data());
+  if (!template.success || template.data.procore?.when !== moment) return false;
+  if (!(await connectionRef(orgId).get()).exists) return false;
+  const [task, author, zone] = await Promise.all([
+    db.doc(`${paths.tasks(orgId)}/${sub.data.taskId}`).get(),
+    db.doc(`${paths.users(orgId)}/${sub.data.authorId}`).get(),
+    sub.data.zoneId ? db.doc(`${paths.zones(orgId)}/${sub.data.zoneId}`).get() : null,
+  ]);
+  const date = task.get('date') as string | undefined;
+  const day = date ? new Date(`${date}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : undefined;
+  const label = [template.data.name, zone?.get('name') as string | undefined, day, author.get('name') as string | undefined]
+    .filter(Boolean)
+    .join(' · ');
+  try {
+    await db.doc(`${paths.outbox(orgId)}/${jobId(submissionId)}`).create({
+      target: 'procore',
+      submissionId,
+      label,
+      status: 'pending',
+      attempts: 0,
+      nextAttemptAt: null,
+      lastError: null,
+      parts: {},
+      wake: 0,
+      createdAt: FieldValue.serverTimestamp(),
+      sentAt: null,
+    });
+    return true;
+  } catch {
+    return false; // Already queued.
+  }
+}
+
+/** Everything about a report that goes into Procore. */
+async function reportFor(orgId: string, submissionId: string) {
+  const db = getFirestore();
+  const sub = submissionSchema.parse((await db.doc(`${paths.submissions(orgId)}/${submissionId}`).get()).data());
+  const task = taskSchema.parse((await db.doc(`${paths.tasks(orgId)}/${sub.taskId}`).get()).data());
+  const template = taskTemplateSchema.parse((await db.doc(`${paths.taskTemplates(orgId)}/${sub.templateId}`).get()).data());
+  const author = userSchema.parse((await db.doc(`${paths.users(orgId)}/${sub.authorId}`).get()).data());
+  const zone = sub.zoneId ? zoneSchema.safeParse((await db.doc(`${paths.zones(orgId)}/${sub.zoneId}`).get()).data()) : null;
+  const project = projectSchema.parse((await db.doc(`${paths.projects(orgId)}/${task.projectId}`).get()).data());
+  const review = await db.collection(paths.reviews(orgId)).where('submissionId', '==', submissionId).limit(1).get();
+  return { sub, task, template, author, project, zoneName: zone?.success ? zone.data.name : null, stars: (review.docs[0]?.get('stars') as number | undefined) ?? null };
+}
+
+/** Sends one report: a Notes entry with every answer and the photos, then a Manpower entry if matched. */
+async function sendToProcore(cfg: ProcoreConfig, orgId: string, conn: ProcoreConnection, submissionId: string, parts: Record<string, number>, saveParts: (p: Record<string, number>) => Promise<void>) {
+  const r = await reportFor(orgId, submissionId);
+  const procoreProject = conn.projects[r.task.projectId];
+  if (!procoreProject) throw new ProcoreError(`Match ${r.project.name} to a Procore project in Company → Connections, then try again.`, false);
+  const send = r.template.procore ?? { target: 'dailyLog' as const, when: 'sent' as const, fields: {} };
+  const entries = dailyLogEntries({ formName: r.template.name, zoneName: r.zoneName, authorName: r.author.name, stars: r.stars }, r.template.fields, r.sub.answers, send);
+  const token = await procoreAppToken(cfg);
+  const at = `/rest/v1.0/projects/${procoreProject}`;
+  const done = { ...parts };
+
+  if (!done.notes) {
+    const form = new FormData();
+    form.append('notes_log[comment]', entries.notes);
+    form.append('notes_log[date]', r.task.date);
+    const bucket = getStorage().bucket();
+    for (const photo of r.sub.photos) {
+      const [bytes] = await bucket.file(photo.storagePath).download();
+      form.append('attachments[]', new Blob([new Uint8Array(bytes)], { type: 'image/jpeg' }), `${photo.id}.jpg`);
+    }
+    const created = await procoreFetch<{ id: number }>(cfg, token, `${at}/notes_logs`, { method: 'POST', companyId: conn.companyId, form });
+    done.notes = created.id;
+    await saveParts(done);
+  }
+  if (entries.manpower && !done.manpower) {
+    const created = await procoreFetch<{ id: number }>(cfg, token, `${at}/manpower_logs`, {
+      method: 'POST',
+      companyId: conn.companyId,
+      json: { manpower_log: { date: r.task.date, ...entries.manpower, notes: `${r.template.name}${r.zoneName ? ` · ${r.zoneName}` : ''} (from Site Streak)` } },
+    });
+    done.manpower = created.id;
+    await saveParts(done);
+  }
+}
+
+/** Tries a queued job once: sent, or when to try again, or failed with why. */
+export async function deliverProcore(orgId: string, id: string, now: Date = new Date()) {
+  const cfg = procoreConfig();
+  if (!cfg) {
+    // No app keys on this server (e.g. local emulators): leave it queued.
+    logger.warn('Procore not set up; leaving job queued', { orgId, id });
+    return null;
+  }
+  const db = getFirestore();
+  const ref = db.doc(`${paths.outbox(orgId)}/${id}`);
+  const job = outboxSchema.parse((await ref.get()).data());
+  if (job.status !== 'pending') return job.status;
+  try {
+    const conn = await connectionRef(orgId).get();
+    if (!conn.exists) throw new ProcoreError('Procore isn’t connected. Connect it in Company → Connections.', false);
+    await sendToProcore(cfg, orgId, procoreConnectionSchema.parse(conn.data()), job.submissionId, job.parts, (parts) => ref.update({ parts }).then(() => undefined));
+    await ref.update({ status: 'sent', sentAt: FieldValue.serverTimestamp(), lastError: null, nextAttemptAt: null, attempts: job.attempts + 1 });
+    return 'sent';
+  } catch (err) {
+    const attempts = job.attempts + 1;
+    const retry = err instanceof ProcoreError ? err.retry : true;
+    const wait = SEND_RETRY_MINUTES[attempts - 1];
+    const giveUp = !retry || wait === undefined;
+    logger.warn('Procore send failed', { orgId, id, attempts, err: String(err) });
+    await ref.update({
+      status: giveUp ? 'failed' : 'pending',
+      attempts,
+      lastError: err instanceof Error ? err.message : String(err),
+      nextAttemptAt: giveUp ? null : Timestamp.fromMillis(now.getTime() + wait * 60_000),
+    });
+    return giveUp ? 'failed' : 'pending';
+  }
+}
+
+/** Hourly: wakes jobs whose retry time has come. Only bumps `wake`, so the hourly job needs no secret. */
+export async function wakeDueSends(now: Date = new Date()) {
+  const due = await getFirestore()
+    .collectionGroup('outbox')
+    .where('status', '==', 'pending')
+    .where('nextAttemptAt', '<=', Timestamp.fromDate(now))
+    .get();
+  for (const d of due.docs) await d.ref.update({ wake: FieldValue.increment(1), nextAttemptAt: null });
+  return due.size;
+}
+
+/** Admin: try a failed (or waiting) job again now. */
+export async function retrySendFor(admin: { orgId: string }, id: string) {
+  const ref = getFirestore().doc(`${paths.outbox(admin.orgId)}/${id}`);
+  const snap = await ref.get();
+  if (!snap.exists || snap.get('status') === 'sent') throw new HttpsError('failed-precondition', 'Nothing to send again.');
+  await ref.update({ status: 'pending', attempts: 0, nextAttemptAt: null, wake: FieldValue.increment(1) });
+}
+
+// ---- Cloud Functions -------------------------------------------------------------------
+
+const withSecret = { secrets: [procoreClientSecret] };
+const asAdmin = (request: CallableRequest) => requireAdmin(request);
+
+export const startProcoreLink = onCall(withSecret, (request) => startProcoreLinkFor(asAdmin(request)));
+
+export const procoreCallback = onRequest(withSecret, async (req, res) => {
+  const q = req.query as Record<string, string | undefined>;
+  const { status, message } = await procoreCallbackFor({ code: q.code, state: q.state, error: q.error });
+  const safe = message.replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' })[c]!);
+  res
+    .status(status)
+    .type('html')
+    .send(
+      `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Site Streak · Procore</title><body style="font:700 18px system-ui;background:#FFF7E8;color:#24324A;padding:32px;max-width:420px;margin:auto">${safe}</body>`,
+    );
+});
+
+export const chooseProcoreCompany = onCall(withSecret, (request) => {
+  const companyId = (request.data as { companyId?: unknown })?.companyId;
+  if (typeof companyId !== 'number') throw new HttpsError('invalid-argument', 'Which company?');
+  return chooseProcoreCompanyFor(asAdmin(request), companyId);
+});
+
+export const procoreProjects = onCall(withSecret, (request) => procoreProjectsFor(asAdmin(request)));
+
+export const disconnectProcore = onCall(async (request) => {
+  const admin = asAdmin(request);
+  await connectionRef(admin.orgId).delete();
+  await choicesRef(admin.orgId).delete();
+  return { ok: true };
+});
+
+export const retrySend = onCall((request) => {
+  const id = (request.data as { jobId?: unknown })?.jobId;
+  if (typeof id !== 'string' || !id) throw new HttpsError('invalid-argument', 'Which report?');
+  return retrySendFor(asAdmin(request), id);
+});
+
+/** Sends a job when it's queued, and again whenever its `wake` is bumped (retries). */
+export const onOutboxWrite = onDocumentWritten({ document: 'orgs/{orgId}/outbox/{jobId}', ...withSecret }, async (event) => {
+  const before = event.data?.before;
+  const after = event.data?.after;
+  if (!after?.exists || after.get('status') !== 'pending') return;
+  if (before?.exists && before.get('wake') === after.get('wake')) return;
+  await deliverProcore(event.params.orgId, event.params.jobId);
+});

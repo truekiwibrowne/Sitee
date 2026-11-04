@@ -14,6 +14,10 @@ export const paths = {
   submissions: (orgId: string) => `${org(orgId)}/submissions`,
   reviews: (orgId: string) => `${org(orgId)}/reviews`,
   xpEvents: (orgId: string) => `${org(orgId)}/xpEvents`,
+  /** Connections to other programs, e.g. connections/procore (docs/INTEGRATIONS.md). */
+  connections: (orgId: string) => `${org(orgId)}/connections`,
+  /** Reports waiting to be sent on to other programs, or sent. */
+  outbox: (orgId: string) => `${org(orgId)}/outbox`,
   leagueMembers: (orgId: string, weekId: string) => `${org(orgId)}/leagues/${weekId}/members`,
   /** Open leagues, between companies: first name, character and standing only. Outside every org. */
   openLeagueMembers: (weekId: string) => `openLeagues/${weekId}/members`,

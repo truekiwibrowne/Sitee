@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { id, localDate, timestamp, timeOfDay } from './common.js';
 import { roleSchema } from './people.js';
 import { addDays, weekdayOf } from './time.js';
+import { procoreSendSchema } from './connections.js';
 
 // Forms (task templates): what to fill in, who fills it in, for which projects, and when.
 // Company admins build these in the app (Admin → Forms).
@@ -196,6 +197,8 @@ export const templateBodySchema = z.object({
     .max(60)
     .refine((fs) => new Set(fs.map((f) => f.id)).size === fs.length, 'Field ids must be unique'),
   active: z.boolean(),
+  /** Send its reports on to Procore (docs/INTEGRATIONS.md). */
+  procore: procoreSendSchema.nullable().default(null),
   /** Lessons only: the video and quiz. */
   lesson: lessonSchema.nullable().default(null),
 });

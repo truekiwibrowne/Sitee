@@ -6,6 +6,7 @@ export * from './streak.js';
 export * from './xp.js';
 export * from './people.js';
 export * from './templates.js';
+export * from './connections.js';
 export * from './formLibrary.js';
 export * from './formSheet.js';
 export * from './assignSheet.js';

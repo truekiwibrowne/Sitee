@@ -12,3 +12,6 @@ firebase-export-*
 # Env
 .env.local
 .env.*.local
+
+# Cloud Functions secrets for the emulators (e.g. PROCORE_CLIENT_SECRET). Never commit.
+.secret.local

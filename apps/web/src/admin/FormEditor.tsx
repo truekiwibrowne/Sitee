@@ -18,6 +18,7 @@ import {
 import { db } from '../lib/firebase';
 import { deleteForm, messageOf } from './api';
 import { downloadFormExcel } from './formExcel';
+import { ProcoreFormSetting } from './Connections';
 import { Button } from '../ui/Button';
 import { Check, ErrorNote, inputClass, Select, TextField } from '../ui/Field';
 
@@ -49,6 +50,7 @@ export const BLANK_FORM: TemplateBody = {
   unlockRules: [],
   fields: [{ id: 'notes', label: 'Notes', type: 'text', required: true }],
   lesson: null,
+  procore: null,
   active: true,
 };
 
@@ -298,6 +300,12 @@ export function FormEditor({ orgId, formId, isNew, initial, projects, onDone }: 
       name: form.name.trim(),
       fields: form.fields.map((f) => (f.type === 'pickList' ? { ...f, options: f.options.map((o) => o.trim()).filter(Boolean) } : f)),
       countsForStreak: form.countsForStreak && scheduled && form.dueTimes.length > 0,
+      // Only numbers still on the form fill Manpower; with no reviewer it goes when it's sent.
+      procore: form.procore && {
+        ...form.procore,
+        when: form.reviewRule === 'none' ? 'sent' : form.procore.when,
+        fields: Object.fromEntries(Object.entries(form.procore.fields).filter(([id]) => form.fields.some((f) => f.id === id && f.type === 'number'))),
+      },
     });
     const parsed = templateBodySchema.safeParse(tidy);
     const missing = scheduleProblem(tidy) || (tidy.fields.length === 0 && 'Add at least one question.');
@@ -388,6 +396,10 @@ export function FormEditor({ orgId, formId, isNew, initial, projects, onDone }: 
         <Button variant="ghost" caps={false} onClick={addField}>
           + Add a question
         </Button>
+      </Section>
+
+      <Section title="Send to other programs">
+        <ProcoreFormSetting orgId={orgId} form={form} onChange={(procore) => set('procore', procore)} />
       </Section>
 
       <ErrorNote>{error}</ErrorNote>

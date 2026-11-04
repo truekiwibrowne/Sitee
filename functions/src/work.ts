@@ -25,6 +25,7 @@ import {
 import { creditStreakDay } from './streak.js';
 import { rerankLeague } from './league.js';
 import { awardXp, xpEarnedOn } from './xp.js';
+import { queueProcoreSend } from './procore.js';
 
 // The task engine's reaction to a report (onSubmission) and to a review (onReview).
 // Each handler is idempotent: a retried trigger finds the task already moved on and stops.
@@ -196,6 +197,8 @@ export async function handleSubmission(orgId: string, submissionId: string) {
   if (outcome?.scored) await rerankLeague(orgId, isoWeekId(outcome.date));
   // Sent (even waiting for review) counts as done: maybe that was the day's last task.
   if (outcome) await creditStreakDay(orgId, sub.authorId, doneOn);
+  // Forms set to go to Procore as soon as they're sent.
+  if (outcome) await queueProcoreSend(orgId, submissionId, 'sent');
 
   // In demo sandboxes the made-up reviewer reviews straight away, so visitors see XP land.
   if (outcome?.demo && outcome.reviewTaskId && outcome.reviewerId && isDemoColleague(orgId, outcome.reviewerId)) {
@@ -287,6 +290,8 @@ export async function handleReview(orgId: string, reviewId: string) {
     await rerankLeague(orgId, isoWeekId(date));
     await creditStreakDay(orgId, review.reviewerId, reviewedOn);
     logger.info('Review scored', { orgId, reviewId, stars: review.stars, ...awarded });
+    // Forms set to go to Procore once reviewed.
+    await queueProcoreSend(orgId, review.submissionId, 'reviewed');
   }
 }
 

@@ -24,8 +24,16 @@ export const deleteForm = httpsCallable<{ formId: string }, { tasksRemoved: numb
 export function messageOf(err: unknown): string {
   const e = err as { code?: string; message?: string };
   if (e.code === 'functions/unavailable' || e.code === 'functions/internal') return 'No signal, or the server is busy. Try again in a moment.';
-  return e.message || 'Something went wrong. Please try again.';
+  // The SDK adds the HTTP status, e.g. "… [400]"; people don't need it.
+  return e.message?.replace(/ \[\d{3}\]$/, '') || 'Something went wrong. Please try again.';
 }
 
 /** Picks up new role claims straight after a function changed them. */
 export const refreshClaims = () => auth.currentUser?.getIdToken(true);
+
+// Procore (functions/src/procore.ts; docs/INTEGRATIONS.md).
+export const startProcoreLink = httpsCallable<void, { url: string }>(functions, 'startProcoreLink');
+export const chooseProcoreCompany = httpsCallable<{ companyId: number }, { companyName: string }>(functions, 'chooseProcoreCompany');
+export const procoreProjects = httpsCallable<void, { projects: { id: number; name: string }[] }>(functions, 'procoreProjects');
+export const disconnectProcore = httpsCallable<void, { ok: true }>(functions, 'disconnectProcore');
+export const retrySend = httpsCallable<{ jobId: string }, void>(functions, 'retrySend');

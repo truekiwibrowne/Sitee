@@ -17,6 +17,7 @@ const base = {
   allowEarly: true,
   active: true,
   lesson: null,
+  procore: null,
 } satisfies Partial<TemplateBody>;
 
 export const STARTER_FORMS: Record<string, TemplateBody> = {

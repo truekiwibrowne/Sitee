@@ -1,10 +1,12 @@
 // The task engine and company functions against the emulators: the same code the triggers
 // and callables run. Run with `npm run test:emulators` (CI does), which starts the emulators.
 
-import { beforeAll, describe, expect, it } from 'vitest';
+import { createServer, type Server } from 'node:http';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
+import { getStorage } from 'firebase-admin/storage';
 import type { CallableRequest } from 'firebase-functions/v2/https';
 import {
   buildDemoOrg,
@@ -37,6 +39,7 @@ import { cleanupExpiredDemos } from '../../functions/src/demo.js';
 import { assignBulk, assignTask, cancelSchedule } from '../../functions/src/assign.js';
 import { deleteForm, deleteProject, updateProject } from '../../functions/src/projects.js';
 import { answerKeyPath, buyLessonRetryFor, saveLessonFor, takeLessonFor } from '../../functions/src/lessons.js';
+import { chooseProcoreCompanyFor, deliverProcore, procoreCallbackFor, startProcoreLinkFor, wakeDueSends } from '../../functions/src/procore.js';
 import { claimInvite, createCompany, inviteMember, removeMember, updateMember } from '../../functions/src/admin.js';
 
 beforeAll(() => {
@@ -730,6 +733,160 @@ describe('taking a lesson', () => {
     await expect(buyLessonRetryFor(orgId, foreman, taskId, at(day, '10:01'))).rejects.toThrow(/costs 50 XP and you have 20/);
     // Someone else can't take or buy it.
     await expect(takeLessonFor(orgId, 'someone-else', taskId, right, at(day, '10:02'))).rejects.toThrow(/someone else/);
+  });
+});
+
+describe('sending reports to Procore', () => {
+  // A small stand-in for Procore: sign-in, companies, projects and the Daily Log.
+  type Seen = { method: string; path: string; company: string | undefined; body: string };
+  const seen: Seen[] = [];
+  let failNext: string | null = null;
+  let server: Server;
+  const env = ['PROCORE_CLIENT_ID', 'PROCORE_CLIENT_SECRET', 'PROCORE_LOGIN_BASE', 'PROCORE_API_BASE', 'PROCORE_REDIRECT_URI'];
+
+  beforeAll(async () => {
+    server = createServer((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on('data', (c: Buffer) => chunks.push(c));
+      req.on('end', () => {
+        const body = Buffer.concat(chunks).toString('utf8');
+        const path = req.url ?? '';
+        seen.push({ method: req.method ?? '', path, company: req.headers['procore-company-id'] as string | undefined, body });
+        const send = (status: number, json: unknown) => res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(json));
+        if (failNext && path.includes(failNext)) {
+          failNext = null;
+          return send(503, { error: 'busy' });
+        }
+        if (path === '/oauth/token') {
+          const form = new URLSearchParams(body);
+          if (form.get('client_secret') !== 'test-secret') return send(401, {});
+          if (form.get('grant_type') === 'client_credentials') return send(200, { access_token: 'app-token', expires_in: 7200 });
+          const code = form.get('code');
+          return code === 'good' ? send(200, { access_token: 'user-token' }) : code === 'two' ? send(200, { access_token: 'user-token-2' }) : send(400, {});
+        }
+        const auth = req.headers.authorization;
+        if (path === '/rest/v1.0/companies' && auth === 'Bearer user-token') return send(200, [{ id: 111, name: 'Demo Construction Ltd' }]);
+        if (path === '/rest/v1.0/companies' && auth === 'Bearer user-token-2') return send(200, [{ id: 111, name: 'Demo Construction Ltd' }, { id: 222, name: 'Other Builders' }]);
+        if (path === '/rest/v1.0/projects?company_id=222') return send(403, {}); // Hasn't installed Site Streak.
+        if (auth !== 'Bearer app-token') return send(401, {});
+        if (path === '/rest/v1.0/projects?company_id=111') return send(200, [{ id: 900, name: 'Riverside Apartments', active: true }]);
+        if (path === '/rest/v1.0/projects/900/notes_logs' && req.method === 'POST') return send(201, { id: 5001 });
+        if (path === '/rest/v1.0/projects/900/manpower_logs' && req.method === 'POST') return send(201, { id: 6001 });
+        return send(404, {});
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as { port: number };
+    Object.assign(process.env, {
+      PROCORE_CLIENT_ID: 'test-client',
+      PROCORE_CLIENT_SECRET: 'test-secret',
+      PROCORE_LOGIN_BASE: `http://127.0.0.1:${port}`,
+      PROCORE_API_BASE: `http://127.0.0.1:${port}`,
+      PROCORE_REDIRECT_URI: 'https://example.test/procoreCallback',
+    });
+  });
+  afterAll(() => {
+    for (const k of env) delete process.env[k];
+    server.close();
+  });
+
+  async function connected() {
+    const { orgId, uid } = await seedOrg();
+    const admin = { uid: uid('admin'), orgId };
+    const { url } = await startProcoreLinkFor(admin);
+    const state = new URL(url).searchParams.get('state')!;
+    return { orgId, uid, admin, state };
+  }
+
+  /** Grace's daily report for today, with answers and a photo, sent from the phone. */
+  async function sendReport(orgId: string, foreman: string) {
+    const taskId = `${today()}-report`;
+    const photoPath = `orgs/${orgId}/zones/zone-a/submissions/${taskId}/p1.jpg`;
+    await getStorage().bucket().file(photoPath).save(Buffer.from('fake jpeg bytes'), { contentType: 'image/jpeg' });
+    const at = Timestamp.fromMillis(zonedTimeToUtc(today(), '08:00', DEMO_TIMEZONE));
+    await db().doc(`${paths.submissions(orgId)}/${taskId}`).set({
+      taskId, templateId: 'daily-site-report', authorId: foreman, zoneId: 'zone-a',
+      answers: { weather: 'Light rain', labour: 14, photos: ['p1'], delays: 'Crane late', tomorrow: 'Strip formwork' },
+      photos: [{ id: 'p1', fieldId: 'photos', storagePath: photoPath, capturedAt: at, gps: null, sha256: 'a'.repeat(64), bytes: 15 }],
+      gps: null, startedAt: at, capturedAt: at, syncedAt: Timestamp.now(),
+    });
+    await handleSubmission(orgId, taskId);
+    return `${taskId}_procore`;
+  }
+
+  it('the admin links their own Procore company by signing in; the link expires and can’t be reused', async () => {
+    const { orgId, admin, state } = await connected();
+    expect(await procoreCallbackFor({ code: 'bad', state })).toMatchObject({ status: 400 });
+    expect(await procoreCallbackFor({ code: 'good', state: `${orgId}.not-the-nonce` })).toMatchObject({ status: 400, message: expect.stringMatching(/expired/) });
+    expect(await procoreCallbackFor({ code: 'good', state })).toEqual({ status: 200, message: expect.stringMatching(/Connected to Demo Construction Ltd/) });
+    expect(await get(`${paths.connections(orgId)}/procore`)).toMatchObject({ companyId: 111, companyName: 'Demo Construction Ltd', linkedById: admin.uid, projects: {} });
+    // The same sign-in can't be used again.
+    expect(await procoreCallbackFor({ code: 'good', state })).toMatchObject({ status: 400 });
+  });
+
+  it('a login in several companies: the admin picks theirs, and only one that has Site Streak installed links', async () => {
+    const { orgId, admin, state } = await connected();
+    expect(await procoreCallbackFor({ code: 'two', state })).toEqual({ status: 200, message: expect.stringMatching(/pick which Procore company/) });
+    expect((await get(`${paths.connections(orgId)}/procoreChoices`)).companies).toEqual([
+      { id: 111, name: 'Demo Construction Ltd' },
+      { id: 222, name: 'Other Builders' },
+    ]);
+    await expect(chooseProcoreCompanyFor(admin, 333)).rejects.toThrow(/Sign in with Procore again/);
+    await expect(chooseProcoreCompanyFor(admin, 222)).rejects.toThrow(/isn’t installed in Other Builders’s Procore/);
+    expect(await chooseProcoreCompanyFor(admin, 111)).toEqual({ companyName: 'Demo Construction Ltd' });
+    expect((await get(`${paths.connections(orgId)}/procore`)).companyId).toBe(111);
+    expect((await db().doc(`${paths.connections(orgId)}/procoreChoices`).get()).exists).toBe(false);
+  });
+
+  it('a report goes to the project’s Daily Log: every answer and the photo as a Notes entry, the labour as Manpower', async () => {
+    const { orgId, uid, state } = await connected();
+    await procoreCallbackFor({ code: 'good', state });
+    await db().doc(`${paths.taskTemplates(orgId)}/daily-site-report`).update({ procore: { target: 'dailyLog', when: 'sent', fields: { labour: 'workers' } } });
+
+    // Not matched to a Procore project yet: it fails with what to do.
+    const job = await sendReport(orgId, uid('foreman'));
+    expect(await get(`${paths.outbox(orgId)}/${job}`)).toMatchObject({ status: 'pending', submissionId: `${today()}-report`, label: `Daily site report · Block A · ${new Date(`${today()}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })} · Grace Foreman` });
+    expect(await deliverProcore(orgId, job)).toBe('failed');
+    expect((await get(`${paths.outbox(orgId)}/${job}`)).lastError).toMatch(/Match Riverside Apartments to a Procore project/);
+
+    await db().doc(`${paths.connections(orgId)}/procore`).update({ projects: { riverside: 900 } });
+    await db().doc(`${paths.outbox(orgId)}/${job}`).update({ status: 'pending', attempts: 0 });
+    seen.length = 0;
+    failNext = 'manpower_logs'; // Procore is busy for the second part.
+    const now = new Date();
+    expect(await deliverProcore(orgId, job, now)).toBe('pending');
+    const waiting = await get(`${paths.outbox(orgId)}/${job}`);
+    expect(waiting).toMatchObject({ parts: { notes: 5001 }, attempts: 1, lastError: 'Procore answered 503.' });
+    expect(waiting.nextAttemptAt.toMillis()).toBe(now.getTime() + 5 * 60_000);
+    const notes = seen.find((r) => r.path.endsWith('/notes_logs'))!;
+    expect(notes.company).toBe('111');
+    expect(notes.body).toContain('Daily site report · Block A · by Grace Foreman (from Site Streak)');
+    expect(notes.body).toContain('Weather: Light rain');
+    expect(notes.body).toContain('Delays and cause: Crane late');
+    expect(notes.body).not.toContain('Labour on site'); // That went to Manpower.
+    expect(notes.body).toContain(`name="notes_log[date]"\r\n\r\n${today()}`);
+    expect(notes.body).toContain('filename="p1.jpg"');
+    expect(notes.body).toContain('fake jpeg bytes');
+
+    // The hourly job wakes it when its time comes; only the Manpower entry is sent again.
+    expect(await wakeDueSends(now)).toBe(0);
+    expect(await wakeDueSends(new Date(now.getTime() + 6 * 60_000))).toBeGreaterThanOrEqual(1);
+    seen.length = 0;
+    expect(await deliverProcore(orgId, job)).toBe('sent');
+    expect(seen.map((r) => r.path).filter((p) => p.includes('_logs'))).toEqual(['/rest/v1.0/projects/900/manpower_logs']);
+    expect(JSON.parse(seen.find((r) => r.path.endsWith('/manpower_logs'))!.body)).toEqual({
+      manpower_log: { date: today(), num_workers: 14, notes: 'Daily site report · Block A (from Site Streak)' },
+    });
+    expect(await get(`${paths.outbox(orgId)}/${job}`)).toMatchObject({ status: 'sent', parts: { notes: 5001, manpower: 6001 }, lastError: null });
+  });
+
+  it('forms not set to go to Procore, or set for after review, aren’t sent when the report arrives', async () => {
+    const { orgId, uid, state } = await connected();
+    await procoreCallbackFor({ code: 'good', state });
+    const job = await sendReport(orgId, uid('foreman'));
+    expect((await db().doc(`${paths.outbox(orgId)}/${job}`).get()).exists).toBe(false);
+    await db().doc(`${paths.taskTemplates(orgId)}/daily-site-report`).update({ procore: { target: 'dailyLog', when: 'reviewed', fields: {} } });
+    expect((await db().doc(`${paths.outbox(orgId)}/${job}`).get()).exists).toBe(false);
   });
 });
 

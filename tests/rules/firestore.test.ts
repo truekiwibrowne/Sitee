@@ -358,6 +358,26 @@ describe('setup collections', () => {
     await assertFails(admin().doc('system/openLeague').get());
   });
 
+  it('Procore connection: only the admin sees it and can only match projects; the send log is read-only', async () => {
+    const conn = `${paths.connections(ORG)}/procore`;
+    const job = `${paths.outbox(ORG)}/r1_procore`;
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc(conn).set({ companyId: 111, companyName: 'Demo', linkedById: 'a1', projects: {} });
+      await ctx.firestore().doc(job).set({ target: 'procore', status: 'failed', lastError: 'x' });
+    });
+    await assertSucceeds(admin().doc(conn).get());
+    await assertSucceeds(admin().doc(conn).update({ projects: { riverside: 900 } }));
+    await assertFails(admin().doc(conn).update({ companyId: 222 }));
+    await assertFails(admin().doc(`${paths.connections(ORG)}/smartsheet`).set({ projects: {} }));
+    await assertFails(siteManager().doc(conn).get());
+    await assertFails(foreman().doc(conn).update({ projects: { riverside: 1 } }));
+    await assertFails(outsider().doc(conn).get());
+    await assertSucceeds(admin().doc(job).get());
+    await assertFails(admin().doc(job).update({ status: 'sent' }));
+    await assertFails(foreman().doc(job).get());
+    await assertFails(admin().doc(`${paths.org(ORG)}/private/procoreLink`).get());
+  });
+
   it('admins can switch the open leagues on and off; nobody else can', async () => {
     await assertSucceeds(admin().doc(paths.org(ORG)).update({ openLeague: true }));
     await assertSucceeds(admin().doc(paths.org(ORG)).update({ openLeague: false }));
