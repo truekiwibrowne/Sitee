@@ -10,6 +10,7 @@ export * from './connections.js';
 export * from './formLibrary.js';
 export * from './formSheet.js';
 export * from './assignSheet.js';
+export * from './peopleSheet.js';
 export * from './work.js';
 export * from './game.js';
 export * from './league.js';

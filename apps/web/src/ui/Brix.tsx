@@ -18,12 +18,14 @@ const bodyMotion: Record<BrixMood, TargetAndTransition> = {
   sleeping: { y: [0, 2, 0], scaleY: [1, 0.98, 1], rotate: 0, transition: { duration: 3.5, ease: 'easeInOut', repeat: Infinity } },
   // As an avatar: no motion.
   still: { y: 0, rotate: 0, scaleY: 1 },
-  // Loading screen: jump, full backflip, land with a squash.
+  // Loading screen: crouch, jump, backflip head over heels (tipping back, away from you, round
+  // the side-to-side axis, not spinning flat), land with a squash.
   flip: {
-    y: [0, -36, -36, 0, 0],
-    rotate: [0, 0, -360, -360, -360],
-    scaleY: [1, 1, 1, 0.88, 1],
-    transition: { duration: 1.1, times: [0, 0.25, 0.65, 0.85, 1], ease: 'easeInOut', repeat: Infinity, repeatDelay: 0.25 },
+    y: [0, 5, -50, -50, 0, 0],
+    rotate: 0,
+    rotateX: [0, 0, 70, 290, 360, 360],
+    scaleY: [1, 0.84, 1.06, 1, 0.84, 1],
+    transition: { duration: 1.3, times: [0, 0.14, 0.4, 0.62, 0.82, 1], ease: 'easeInOut', repeat: Infinity, repeatDelay: 0.3 },
   },
 };
 
@@ -212,7 +214,12 @@ export function Character({ id = 'brix', mood = 'idle', size = 92, costume = nul
       role="img"
       aria-label={`${describeCharacter(id, costume)}, ${describe[mood]}`}
       animate={still ? undefined : bodyMotion[mood]}
-      style={{ transformOrigin: '50% 90%', flexShrink: 0, overflow: 'visible' }}
+      // A flip turns about the middle of the body, with a fixed depth so it reads as 3D.
+      style={
+        mood === 'flip'
+          ? { transformOrigin: '50% 55%', transformPerspective: 500, flexShrink: 0, overflow: 'visible' }
+          : { transformOrigin: '50% 90%', flexShrink: 0, overflow: 'visible' }
+      }
     >
       <ellipse cx="60" cy="113" rx="32" ry="5" fill={ink} opacity="0.12" />
       {BODIES[id]}

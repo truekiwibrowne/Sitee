@@ -172,25 +172,37 @@ export function AssignScreen({ orgId, uid, onBack, onDone, lessons }: { orgId: s
 
   if (!me) return null;
 
-  // Forms for their role, the "as needed" ones first.
+  // Forms for their role, the "as needed" ones first, then every lesson (any lesson can go to anyone).
   const theirForms = person
-    ? forms.filter((f) => f.active && f.role === person.role).sort((a, b) => Number(b.frequency === 'onDemand') - Number(a.frequency === 'onDemand'))
+    ? [
+        ...forms
+          .filter((f) => f.active && !f.deleted && !f.lesson && f.role === person.role)
+          .sort((a, b) => Number(b.frequency === 'onDemand') - Number(a.frequency === 'onDemand')),
+        ...forms.filter((f) => f.active && !f.deleted && f.lesson).sort((a, b) => a.name.localeCompare(b.name)),
+      ]
     : [];
   const form = theirForms.find((f) => f.id === formId) ?? theirForms[0];
 
-  // Where someone can be given a job: their zones (zone roles) or their projects, that I also cover.
+  // Where someone can be given a job: on each of their projects that I'm also on, the whole
+  // project and every zone in it (their own zones first). Site managers give out jobs in their
+  // own zones only.
   const placesOf = (who: UserDoc) =>
-    ZONE_ROLES.includes(who.role)
-      ? zones
-          .filter((z) => who.zoneIds.includes(z.id) && (isAdmin || me.projectIds.includes(z.projectId)) && (me.role !== 'siteManager' || me.zoneIds.includes(z.id)))
-          .map((z) => ({ value: `zone:${z.id}`, label: placeLabel(projects.find((p) => p.id === z.projectId)?.name ?? '', z.name), projectId: z.projectId, zoneId: z.id as string | null }))
-      : projects
-          .filter((p) => who.projectIds.includes(p.id) && (isAdmin || me.projectIds.includes(p.id)))
-          .map((p) => ({ value: `project:${p.id}`, label: placeLabel(p.name, null), projectId: p.id, zoneId: null as string | null }));
+    projects
+      .filter((p) => who.projectIds.includes(p.id) && (isAdmin || me.projectIds.includes(p.id)))
+      .flatMap((p) => {
+        const projectZones = zones
+          .filter((z) => z.projectId === p.id && (me.role !== 'siteManager' || me.zoneIds.includes(z.id)))
+          .sort((a, b) => Number(who.zoneIds.includes(b.id)) - Number(who.zoneIds.includes(a.id)) || a.name.localeCompare(b.name))
+          .map((z) => ({ value: `zone:${z.id}`, label: placeLabel(p.name, z.name), projectId: p.id, zoneId: z.id as string | null }));
+        const whole = { value: `project:${p.id}`, label: placeLabel(p.name, null), projectId: p.id, zoneId: null as string | null };
+        if (me.role === 'siteManager' && ZONE_ROLES.includes(who.role)) return projectZones;
+        // Zone roles mostly work in a zone, so their zones come first; managers' whole project first.
+        return ZONE_ROLES.includes(who.role) ? [...projectZones, whole] : [whole, ...projectZones];
+      });
   const places = person ? placesOf(person) : [];
   const bulkLists: AssignLists = {
     people: team.map((p) => ({ id: p.id, name: p.name, email: p.email })),
-    forms: forms.filter((f) => f.active && team.some((p) => p.role === f.role)).map((f) => ({ id: f.id, name: f.name })),
+    forms: forms.filter((f) => f.active && !f.deleted && (f.lesson || team.some((p) => p.role === f.role))).map((f) => ({ id: f.id, name: f.name })),
     places: [...new Map(team.flatMap(placesOf).map((p) => [p.value, p])).values()],
   };
   const chosenPlace = places.find((p) => p.value === place) ?? places[0];
@@ -240,16 +252,22 @@ export function AssignScreen({ orgId, uid, onBack, onDone, lessons }: { orgId: s
             }}
           />
           {theirForms.length === 0 ? (
-            <p className="text-sm text-muted">Your admin hasn’t made any forms for this role yet.</p>
+            <p className="text-sm text-muted">Your admin hasn’t made any forms or lessons for this role yet.</p>
           ) : (
-            <Select label="Form" value={form?.id ?? ''} options={theirForms.map((f) => ({ value: f.id, label: f.name }))} onChange={setFormId} />
+            <Select label="Form or lesson" value={form?.id ?? ''} options={theirForms.map((f) => ({ value: f.id, label: f.lesson ? `Lesson: ${f.name}` : f.name }))} onChange={setFormId} />
           )}
           {places.length > 0 && <Select label="Where" value={chosenPlace?.value ?? ''} options={places} onChange={setPlace} />}
           <div className="grid grid-cols-2 gap-2">
             <TextField label="Day" type="date" min={today} value={day} onChange={(e) => setDate(e.target.value)} />
             <TextField label="Due by (optional)" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
           </div>
-          {form && <p className="text-sm text-muted">Worth {form.xp} XP. {form.reviewRule === 'none' ? 'Nobody checks this form; the XP is paid when it’s sent.' : isAdmin ? 'The role above them reviews it.' : 'You’ll review it when it comes in.'}</p>}
+          {form && (
+            <p className="text-sm text-muted">
+              {form.lesson
+                ? `A lesson: a video and ${form.lesson.questions.length} ${form.lesson.questions.length === 1 ? 'question' : 'questions'}, marked automatically. Worth up to ${form.xp} XP.`
+                : `Worth ${form.xp} XP. ${form.reviewRule === 'none' ? 'Nobody checks this form; the XP is paid when it’s sent.' : isAdmin ? 'The role above them reviews it.' : 'You’ll review it when it comes in.'}`}
+            </p>
+          )}
         </section>
       )}
       {notice && (

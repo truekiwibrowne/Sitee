@@ -84,13 +84,13 @@ function problemWith(ctx: Ctx, row: AssignRow): string | null {
   if (!assignee || !form || !project || zone === undefined) return 'That person, form or place isn’t in your company.';
   if (!ASSIGNS_TO[ctx.myRole].includes(assignee.role)) return 'You can only assign tasks to the roles below you.';
   if (form.deleted) return `The form “${form.name}” was deleted.`;
-  if (form.role !== assignee.role) return `“${form.name}” is a form for a different role than ${assignee.name}’s.`;
+  // Lessons can go to anyone; forms only to the role they're for.
+  if (!form.lesson && form.role !== assignee.role) return `“${form.name}” is a form for a different role than ${assignee.name}’s.`;
   if (!assignee.projectIds.includes(row.projectId) || (ctx.myRole !== 'admin' && !ctx.me.projectIds.includes(row.projectId))) {
     return `You and ${assignee.name} both need to be on ${project.name}.`;
   }
   if (zone) {
     if (zone.projectId !== row.projectId) return 'That zone is on a different project.';
-    if (!assignee.zoneIds.includes(row.zoneId!)) return `${assignee.name} doesn’t work in ${zone.name}.`;
     if (ctx.myRole === 'siteManager' && !ctx.me.zoneIds.includes(row.zoneId!)) return `You don’t cover ${zone.name}.`;
   } else if (ctx.myRole === 'siteManager' && ZONE_ROLES.includes(assignee.role)) {
     return 'Pick one of your zones, not the whole project.';

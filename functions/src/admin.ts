@@ -5,7 +5,9 @@ import {
   DEFAULT_TEMPLATES,
   invitePath,
   inviteSchema,
+  isEmail,
   isRole,
+  MAX_PEOPLE_ROWS,
   paths,
   type Role,
   type UserDoc,
@@ -115,6 +117,10 @@ export const inviteMember = onCall(async (request) => {
   const places = await checkPlaces(admin.orgId, data.projectIds, data.zoneIds);
 
   const db = getFirestore();
+  const existing = await db.doc(invitePath(email)).get();
+  if (existing.exists && existing.get('orgId') !== admin.orgId) {
+    throw new HttpsError('already-exists', 'That person already has an invite from another company.');
+  }
   const org = await db.doc(paths.org(admin.orgId)).get();
   const invite = inviteSchema.omit({ createdAt: true }).parse({
     orgId: admin.orgId,
@@ -127,6 +133,68 @@ export const inviteMember = onCall(async (request) => {
   });
   await db.doc(invitePath(email)).set({ ...invite, createdAt: FieldValue.serverTimestamp() });
   return { email };
+});
+
+/**
+ * Admin: invite many people at once (the People sheet, packages/shared/src/peopleSheet.ts).
+ * Everything is checked again here; if any row has a problem, nobody is invited and the
+ * problems come back. Someone already invited by this company gets their invite updated.
+ */
+export const inviteBulk = onCall(async (request) => {
+  const admin = requireAdmin(request);
+  const rows = (request.data as { rows?: unknown } | null)?.rows;
+  if (!Array.isArray(rows) || rows.length === 0 || rows.length > MAX_PEOPLE_ROWS) {
+    throw new HttpsError('invalid-argument', `Upload between 1 and ${MAX_PEOPLE_ROWS} people.`);
+  }
+  const db = getFirestore();
+  const [org, projects, zones, members] = await Promise.all([
+    db.doc(paths.org(admin.orgId)).get(),
+    db.collection(paths.projects(admin.orgId)).get(),
+    db.collection(paths.zones(admin.orgId)).get(),
+    db.collection(paths.users(admin.orgId)).get(),
+  ]);
+  const memberEmails = new Set(members.docs.map((d) => String(d.get('email')).toLowerCase()));
+  const zoneProject = new Map(zones.docs.map((z) => [z.id, z.get('projectId') as string]));
+  const projectIds = new Set(projects.docs.map((p) => p.id));
+
+  const problems: string[] = [];
+  const invites: (Pick<UserDoc, 'name' | 'email' | 'role' | 'projectIds' | 'zoneIds'>)[] = [];
+  const seen = new Set<string>();
+  for (const [i, raw] of rows.entries()) {
+    const r = (raw ?? {}) as Record<string, unknown>;
+    const at = `Row ${typeof r.line === 'number' ? r.line : i + 2}`;
+    const name = typeof r.name === 'string' ? r.name.trim() : '';
+    const email = typeof r.email === 'string' ? r.email.trim().toLowerCase() : '';
+    const ids = (v: unknown) => (Array.isArray(v) && v.every((x) => typeof x === 'string') ? (v as string[]) : null);
+    const p = ids(r.projectIds);
+    const z = ids(r.zoneIds);
+    const before = problems.length;
+    if (!name || name.length > 80) problems.push(`${at}: enter their name (up to 80 characters).`);
+    if (!isEmail(email)) problems.push(`${at}: that email address doesn’t look right.`);
+    else if (memberEmails.has(email)) problems.push(`${at}: ${email} is already in your company.`);
+    else if (seen.has(email)) problems.push(`${at}: ${email} is on the sheet twice.`);
+    seen.add(email);
+    if (!isRole(r.role)) problems.push(`${at}: pick a role.`);
+    if (!p || !z || p.some((id) => !projectIds.has(id)) || z.some((id) => !zoneProject.has(id))) problems.push(`${at}: one of those projects or zones isn’t in your company.`);
+    if (problems.length === before && isRole(r.role) && p && z) {
+      // A zone's project always comes with it.
+      invites.push({ name, email, role: r.role, projectIds: [...new Set([...p, ...z.map((id) => zoneProject.get(id)!)])], zoneIds: z });
+    }
+  }
+  // Someone with an invite from another company can't be taken over.
+  const existing = invites.length ? await db.getAll(...invites.map((v) => db.doc(invitePath(v.email)))) : [];
+  existing.forEach((snap, i) => {
+    if (snap.exists && snap.get('orgId') !== admin.orgId) problems.push(`${invites[i]!.email} already has an invite from another company.`);
+  });
+  if (problems.length) return { problems, invited: 0 };
+
+  const batch = db.batch();
+  for (const v of invites) {
+    const invite = inviteSchema.omit({ createdAt: true }).parse({ orgId: admin.orgId, orgName: org.get('name') as string, ...v, invitedById: admin.uid });
+    batch.set(db.doc(invitePath(v.email)), { ...invite, createdAt: FieldValue.serverTimestamp() });
+  }
+  await batch.commit();
+  return { problems: [], invited: invites.length };
 });
 
 /** Admin: withdraw an invite that hasn't been claimed. */

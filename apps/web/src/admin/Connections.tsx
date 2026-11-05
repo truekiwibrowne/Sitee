@@ -6,7 +6,7 @@ import { useDocData, useQueryData } from '../data/useFirestore';
 import { useNow } from '../data/useNow';
 import { Button } from '../ui/Button';
 import { Check, ErrorNote, Select } from '../ui/Field';
-import { chooseProcoreCompany, disconnectProcore, messageOf, procoreProjects, retrySend, startProcoreLink } from './api';
+import { chooseProcoreCompany, disconnectProcore, importFromProcore, messageOf, procoreProjects, refreshFromProcore, retrySend, startProcoreLink } from './api';
 
 // Admin: connecting Procore, matching projects, and how sending reports there is going
 // (docs/INTEGRATIONS.md). Which forms go is set on each form.
@@ -144,7 +144,7 @@ export function ProcoreConnection({ orgId, projects }: { orgId: string; projects
       {conn && (
         <>
           <p className="text-sm">
-            Connected to <b>{conn.companyName}</b> in Procore. Choose which forms go there in each form’s settings (Forms tab).
+            Connected to <b>{conn.companyName}</b> in Procore. Choose which forms go there in each form’s settings (Tasks tab).
           </p>
           <ProjectMatching orgId={orgId} projects={projects} matched={conn.projects} />
           <h4 className="pt-1 font-black">Sent lately</h4>
@@ -210,5 +210,107 @@ export function ProcoreFormSetting({ orgId, form, onChange }: { orgId: string; f
         </>
       )}
     </>
+  );
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** On the Company tab, when Procore is connected: bring Procore projects in, and pick up changes. */
+export function ProcoreProjectsImport({ orgId }: { orgId: string }) {
+  const { data: conn } = useDocData(`${paths.connections(orgId)}/procore`, procoreConnectionSchema);
+  const [picking, setPicking] = useState<{ id: number; name: string }[] | null>(null);
+  const [chosen, setChosen] = useState<number[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  if (!conn) return null;
+  const linked = new Set(Object.values(conn.projects));
+
+  async function run(action: () => Promise<string>) {
+    setBusy(true);
+    setError(null);
+    setNote(null);
+    try {
+      setNote(await action());
+    } catch (err) {
+      setError(messageOf(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const open = () =>
+    run(async () => {
+      const { data } = await procoreProjects();
+      const left = data.projects.filter((p) => !linked.has(p.id));
+      setPicking(left);
+      setChosen([]);
+      return left.length ? '' : 'Every Procore project is already here.';
+    });
+
+  const bringIn = () =>
+    run(async () => {
+      const { data } = await importFromProcore({ procoreProjectIds: chosen });
+      setPicking(null);
+      return [
+        `Brought in ${plural(data.imported, 'project', 'projects')} from Procore, with their locations as zones.`,
+        data.checkTimeZone.length ? `Check the time zone of ${data.checkTimeZone.join(', ')} (Edit): Procore’s couldn’t be read.` : '',
+      ].join(' ');
+    });
+
+  const refresh = () =>
+    run(async () => {
+      const { data } = await refreshFromProcore();
+      const changes = [
+        data.projectsRenamed ? plural(data.projectsRenamed, 'project renamed', 'projects renamed') : '',
+        data.zonesRenamed ? plural(data.zonesRenamed, 'zone renamed', 'zones renamed') : '',
+        data.zonesAdded ? plural(data.zonesAdded, 'new zone', 'new zones') : '',
+      ].filter(Boolean);
+      return [
+        `Checked ${plural(data.projects, 'project', 'projects')} with Procore: ${changes.length ? changes.join(', ') : 'nothing has changed'}.`,
+        data.missing.length ? `Not found in Procore any more: ${data.missing.join(', ')}.` : '',
+      ].join(' ');
+    });
+
+  return (
+    <div className="flex flex-col gap-2 rounded-card border-2 border-card-line bg-white p-4">
+      <p className="text-sm text-muted">
+        Connected to Procore ({conn.companyName}). Bring projects in from there, with their locations as zones; they’re matched for sending reports.
+      </p>
+      <div className="flex gap-2">
+        <Button variant="ghost" caps={false} className="flex-1" disabled={busy} onClick={() => void open()}>
+          Import from Procore
+        </Button>
+        {linked.size > 0 && (
+          <Button variant="ghost" caps={false} className="flex-1" disabled={busy} onClick={() => void refresh()}>
+            Refresh from Procore
+          </Button>
+        )}
+      </div>
+      {picking && picking.length > 0 && (
+        <div className="flex flex-col gap-1 rounded-btn bg-cream p-3">
+          {picking.map((p) => (
+            <Check key={p.id} checked={chosen.includes(p.id)} onChange={(on) => setChosen((c) => (on ? [...c, p.id] : c.filter((x) => x !== p.id)))}>
+              <span className="font-normal">{p.name}</span>
+            </Check>
+          ))}
+          <div className="flex gap-2 pt-1">
+            <Button variant="ink" className="flex-1" disabled={busy || chosen.length === 0} onClick={() => void bringIn()}>
+              {busy ? 'Bringing in…' : `Bring in ${chosen.length || ''}`.trim()}
+            </Button>
+            <Button variant="ghost" disabled={busy} onClick={() => setPicking(null)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+      {busy && !picking && <p className="text-sm text-muted">Talking to Procore…</p>}
+      {note && (
+        <p role="status" className="text-sm font-bold text-teal-shadow">
+          {note}
+        </p>
+      )}
+      <ErrorNote>{error}</ErrorNote>
+    </div>
   );
 }

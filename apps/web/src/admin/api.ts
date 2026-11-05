@@ -1,5 +1,5 @@
 import { httpsCallable } from 'firebase/functions';
-import type { Role } from '@site-streak/shared';
+import type { InviteRow, Role } from '@site-streak/shared';
 import { auth, functions } from '../lib/firebase';
 
 // The company and people functions (functions/src/admin.ts). Their error messages are
@@ -37,3 +37,11 @@ export const chooseProcoreCompany = httpsCallable<{ companyId: number }, { compa
 export const procoreProjects = httpsCallable<void, { projects: { id: number; name: string }[] }>(functions, 'procoreProjects');
 export const disconnectProcore = httpsCallable<void, { ok: true }>(functions, 'disconnectProcore');
 export const retrySend = httpsCallable<{ jobId: string }, void>(functions, 'retrySend');
+
+/** Invite many people at once from the People sheet (functions/src/admin.ts). */
+export const inviteBulk = httpsCallable<{ rows: InviteRow[] }, { problems: string[]; invited: number }>(functions, 'inviteBulk');
+export const importFromProcore = httpsCallable<{ procoreProjectIds: number[] }, { imported: number; checkTimeZone: string[] }>(functions, 'importFromProcore');
+export const refreshFromProcore = httpsCallable<void, { projects: number; projectsRenamed: number; zonesAdded: number; zonesRenamed: number; missing: string[] }>(
+  functions,
+  'refreshFromProcore',
+);

@@ -24,6 +24,7 @@ import {
   scheduleTaskId,
   userSchema,
   isoWeekStart,
+  invitePath,
   openMemberSchema,
   OPEN_MEMBER_FIELDS,
   type DemoPerson,
@@ -39,8 +40,16 @@ import { cleanupExpiredDemos } from '../../functions/src/demo.js';
 import { assignBulk, assignTask, cancelSchedule } from '../../functions/src/assign.js';
 import { deleteForm, deleteProject, updateProject } from '../../functions/src/projects.js';
 import { answerKeyPath, buyLessonRetryFor, saveLessonFor, takeLessonFor } from '../../functions/src/lessons.js';
-import { chooseProcoreCompanyFor, deliverProcore, procoreCallbackFor, startProcoreLinkFor, wakeDueSends } from '../../functions/src/procore.js';
-import { claimInvite, createCompany, inviteMember, removeMember, updateMember } from '../../functions/src/admin.js';
+import {
+  chooseProcoreCompanyFor,
+  deliverProcore,
+  importProcoreProjectsFor,
+  procoreCallbackFor,
+  refreshFromProcoreFor,
+  startProcoreLinkFor,
+  wakeDueSends,
+} from '../../functions/src/procore.js';
+import { claimInvite, createCompany, inviteBulk, inviteMember, removeMember, updateMember } from '../../functions/src/admin.js';
 
 beforeAll(() => {
   if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error('Run these inside the emulators: npm run test:emulators');
@@ -488,6 +497,31 @@ describe('assigning tasks', () => {
     expect((await get(`${paths.tasks(orgId)}/${taskId}`)).assigneeId).toBe(uid('constructionManager'));
   });
 
+  it('any zone on the project, not just their own; lessons to any role, forms only to theirs', async () => {
+    const { orgId, uid } = await seedOrg();
+    // Grace works in Block A; a project manager can still give her a job in Block B, or the whole project.
+    const inB = await assignTask.run(as(uid('projectManager'), 'projectManager', orgId, { ...job(uid), zoneId: 'zone-b' }));
+    expect((await get(`${paths.tasks(orgId)}/${inB.taskId}`)).zoneId).toBe('zone-b');
+    await assignTask.run(as(uid('projectManager'), 'projectManager', orgId, { ...job(uid), zoneId: null }));
+    // A lesson made for site managers can go to a foreman; a site manager's form can't.
+    const lesson = {
+      ...STARTER_FORMS['daily-site-report'],
+      name: 'Working at height',
+      category: 'lesson',
+      role: 'siteManager',
+      frequency: 'onDemand',
+      dueTimes: [],
+      fields: [],
+      reviewRule: 'none',
+      lesson: { videoUrl: 'https://youtu.be/dQw4w9WgXcQ', questions: [{ id: 'q1', question: 'Clip on?', options: ['Yes', 'No'] }], passMark: 1, xpPerCorrect: 10, failMovesTo: 'nextDay' },
+      createdAt: Timestamp.now(),
+    };
+    await db().doc(`${paths.taskTemplates(orgId)}/lesson-height`).set(lesson);
+    const taught = await assignTask.run(as(uid('siteManager'), 'siteManager', orgId, { ...job(uid), formId: 'lesson-height' }));
+    expect(await get(`${paths.tasks(orgId)}/${taught.taskId}`)).toMatchObject({ templateId: 'lesson-height', assigneeId: uid('foreman') });
+    await expect(assignTask.run(as(uid('projectManager'), 'projectManager', orgId, { ...job(uid), formId: 'site-walk' }))).rejects.toThrow(/different role/);
+  });
+
   it('refuses: foremen assigning, zones you don’t cover, and past days', async () => {
     const { orgId, uid } = await seedOrg();
     await expect(assignTask.run(as(uid('foreman'), 'foreman', orgId, job(uid)))).rejects.toThrow(/below you/);
@@ -741,6 +775,15 @@ describe('sending reports to Procore', () => {
   type Seen = { method: string; path: string; company: string | undefined; body: string };
   const seen: Seen[] = [];
   let failNext: string | null = null;
+  // What the stand-in Procore has, for importing projects (tests change it to see a refresh).
+  const procore = {
+    harbour: { id: 901, name: 'Harbour Tower', address: '1 Quay Street', city: 'Mombasa', zip: null, country_code: 'KE', tz_name: null as string | null, time_zone: 'Eastern Africa Time' },
+    harbourLocations: [
+      { id: 11, name: 'Tower', node_name: 'Tower', parent_id: null },
+      { id: 12, name: 'Tower > Level 1', node_name: 'Level 1', parent_id: 11 },
+      { id: 13, name: 'Podium', node_name: 'Podium', parent_id: null },
+    ],
+  };
   let server: Server;
   const env = ['PROCORE_CLIENT_ID', 'PROCORE_CLIENT_SECRET', 'PROCORE_LOGIN_BASE', 'PROCORE_API_BASE', 'PROCORE_REDIRECT_URI'];
 
@@ -769,7 +812,9 @@ describe('sending reports to Procore', () => {
         if (path === '/rest/v1.0/companies' && auth === 'Bearer user-token-2') return send(200, [{ id: 111, name: 'Demo Construction Ltd' }, { id: 222, name: 'Other Builders' }]);
         if (path === '/rest/v1.0/projects?company_id=222') return send(403, {}); // Hasn't installed Site Streak.
         if (auth !== 'Bearer app-token') return send(401, {});
-        if (path === '/rest/v1.0/projects?company_id=111') return send(200, [{ id: 900, name: 'Riverside Apartments', active: true }]);
+        if (path === '/rest/v1.0/projects?company_id=111') return send(200, [{ id: 900, name: 'Riverside Apartments', active: true }, { id: 901, name: 'Harbour Tower', active: true }]);
+        if (path === '/rest/v1.0/projects/901?company_id=111') return send(200, procore.harbour);
+        if (path === '/rest/v1.0/projects/901/locations?page=1&per_page=100') return send(200, procore.harbourLocations);
         if (path === '/rest/v1.0/projects/900/notes_logs' && req.method === 'POST') return send(201, { id: 5001 });
         if (path === '/rest/v1.0/projects/900/manpower_logs' && req.method === 'POST') return send(201, { id: 6001 });
         return send(404, {});
@@ -822,6 +867,35 @@ describe('sending reports to Procore', () => {
     expect(await get(`${paths.connections(orgId)}/procore`)).toMatchObject({ companyId: 111, companyName: 'Demo Construction Ltd', linkedById: admin.uid, projects: {} });
     // The same sign-in can't be used again.
     expect(await procoreCallbackFor({ code: 'good', state })).toMatchObject({ status: 400 });
+  });
+
+  it('imports Procore projects with their top-level locations as zones, and a refresh follows changes', async () => {
+    const { orgId, admin, state } = await connected();
+    await procoreCallbackFor({ code: 'good', state });
+    // Procore's time zone isn't one we can read: it takes the company's other project's, and says so.
+    expect(await importProcoreProjectsFor(admin, [901, 901])).toEqual({ imported: 1, checkTimeZone: ['Harbour Tower'] });
+    const conn = await get(`${paths.connections(orgId)}/procore`);
+    const [harbourId] = Object.entries(conn.projects as Record<string, number>).find(([, id]) => id === 901)!;
+    expect(await get(`${paths.projects(orgId)}/${harbourId}`)).toMatchObject({ name: 'Harbour Tower', address: '1 Quay Street, Mombasa, KE', timezone: DEMO_TIMEZONE, baselineId: null });
+    const zonesOf = async () =>
+      (await db().collection(paths.zones(orgId)).where('projectId', '==', harbourId).get()).docs.map((d) => [d.get('name'), d.get('procoreLocationId')]).sort();
+    expect(await zonesOf()).toEqual([['Podium', 13], ['Tower', 11]]); // Level 1 is inside Tower.
+    // Importing it again does nothing.
+    expect((await importProcoreProjectsFor(admin, [901])).imported).toBe(0);
+
+    // In Procore: renamed, a location renamed and one added. A zone made in Site Streak with the same name is linked, not doubled.
+    await db().collection(paths.zones(orgId)).add({ name: 'car park', projectId: harbourId, geofence: null, createdAt: Timestamp.now() });
+    procore.harbour = { ...procore.harbour, name: 'Harbour Tower (Phase 1)', tz_name: 'Africa/Nairobi' };
+    procore.harbourLocations = [
+      { id: 11, name: 'Main Tower', node_name: 'Main Tower', parent_id: null },
+      { id: 13, name: 'Podium', node_name: 'Podium', parent_id: null },
+      { id: 14, name: 'Car Park', node_name: 'Car Park', parent_id: null },
+      { id: 15, name: 'Gatehouse', node_name: 'Gatehouse', parent_id: null },
+    ];
+    expect(await refreshFromProcoreFor(admin)).toEqual({ projects: 1, projectsRenamed: 1, zonesAdded: 1, zonesRenamed: 1, missing: [] });
+    expect(await zonesOf()).toEqual([['Gatehouse', 15], ['Main Tower', 11], ['Podium', 13], ['car park', 14]]);
+    // The time zone isn't changed by a refresh.
+    expect(await get(`${paths.projects(orgId)}/${harbourId}`)).toMatchObject({ name: 'Harbour Tower (Phase 1)', timezone: DEMO_TIMEZONE });
   });
 
   it('a login in several companies: the admin picks theirs, and only one that has Site Streak installed links', async () => {
@@ -1063,6 +1137,31 @@ describe('companies and invites', () => {
     const user = await getAuth().createUser({ email, emailVerified: verified });
     return { uid: user.uid, email };
   }
+
+  it('the admin invites many people from a sheet: all or nobody, and never someone else’s invite', async () => {
+    const { orgId, uid } = await seedOrg();
+    const admin = (data: unknown) => as(uid('admin'), { orgId, role: 'admin' }, data);
+    const stamp = Date.now();
+    const nia = { line: 2, name: 'Nia Okoth', email: `nia-${stamp}@demo.test`, role: 'foreman', projectIds: [], zoneIds: ['zone-b'] };
+    const tom = { line: 3, name: 'Tom Kato', email: `tom-${stamp}@demo.test`, role: 'projectManager', projectIds: ['riverside'], zoneIds: [] };
+
+    // One bad row: nobody is invited.
+    const bad = await inviteBulk.run(admin({ rows: [nia, tom, { ...tom, line: 4, email: 'foreman@demo.test' }, { ...tom, line: 5, email: `x-${stamp}@demo.test`, zoneIds: ['nowhere'] }] }));
+    expect(bad.problems).toEqual(['Row 4: foreman@demo.test is already in your company.', 'Row 5: one of those projects or zones isn’t in your company.']);
+    expect((await db().doc(invitePath(nia.email)).get()).exists).toBe(false);
+
+    // Someone already invited by another company can't be taken over, by sheet or one at a time.
+    await db().doc(invitePath(`taken-${stamp}@demo.test`)).set({ orgId: 'someone-else', email: `taken-${stamp}@demo.test` });
+    expect((await inviteBulk.run(admin({ rows: [{ ...tom, email: `taken-${stamp}@demo.test` }] }))).problems).toEqual([`taken-${stamp}@demo.test already has an invite from another company.`]);
+    await expect(inviteMember.run(admin({ email: `taken-${stamp}@demo.test`, name: 'T', role: 'foreman', projectIds: [], zoneIds: [] }))).rejects.toThrow(/another company/);
+
+    const ok = await inviteBulk.run(admin({ rows: [nia, tom] }));
+    expect(ok).toEqual({ problems: [], invited: 2 });
+    // A zone brings its project.
+    expect(await get(invitePath(nia.email))).toMatchObject({ orgId, name: 'Nia Okoth', role: 'foreman', projectIds: ['riverside'], zoneIds: ['zone-b'], invitedById: uid('admin') });
+    expect(await get(invitePath(tom.email))).toMatchObject({ role: 'projectManager', projectIds: ['riverside'] });
+    await expect(inviteBulk.run(as(uid('siteManager'), { orgId, role: 'siteManager' }, { rows: [nia] }))).rejects.toThrow(/admin/);
+  });
 
   it('anyone signed in can create a company and becomes its admin, with the default forms', async () => {
     const me = await account();

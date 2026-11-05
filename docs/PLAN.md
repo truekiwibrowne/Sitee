@@ -173,6 +173,23 @@ Asked for 3 Nov (to build next, in this order):
    - *Everything else:* a general outgoing webhook per company (a URL Sitee posts each submission to), which tools like Zapier or Make can pass on to hundreds of programs, and later perhaps a read-only Sitee API with company keys.
    - *To check before building:* each program's developer terms and any fees, which Procore tools each company actually uses, whether data should also flow back (e.g. Procore inspections assigned as Sitee tasks), and keeping within free quotas (sending is a few Cloud Function calls per report).
 
+### Backlog: supporting tools and pricing (asked for 5 Nov 2026; not started, design each before building)
+
+1. **Support tickets in the app.** Anyone can raise a problem without leaving what they're doing: a small, see-through floating help button (or a "Report a problem" item on Me) opens a short form: what happened, optional screenshot, and the app adds the details we need (app version, device and OS, screen, role, company, time, recent errors). Tickets go to the back-of-house tool; the person sees "We've got it" and later replies. Keep the button out of the way of the path and the bottom bar.
+2. **Back-of-house admin tool (for you, the developer).** A separate, locked-down web tool for the Site Streak team only:
+   - all companies and their data (read-only by default; changes logged);
+   - support tickets, with importance and relevance (e.g. how many people hit it, whether it blocks reports) and replies;
+   - usage and metrics: active people and companies, reports sent, retention;
+   - app versions and devices: which app versions are running, number of devices, iPhone vs Android vs web, rough location from the internet provider (city-level at best, not exact).
+   Needs its own sign-in with your account only, and care with privacy: companies' data is theirs; record what's collected in the privacy policy.
+3. **Website to sell Site Streak.** Marketing pages (what it is, for whom, pricing, try the demo, contact or sign up), and the way in for company admins to their dashboard (4).
+4. **Company dashboard (web, signed in as the company admin, through the website).** Live company metrics, playful like the app but serious:
+   - leaderboards, earned value per project, task completion, H&S metrics;
+   - the admin builds a limited set of fun charts from their own data (their own forms and questions differ from the defaults): pick a form and a question, then a chart type;
+   - a single wide-screen page to put on a TV in head office, updating live, with animations.
+   - **Rename "League" to "Leaderboard"** across the app (asked for alongside this).
+5. **Making money (to decide).** Your levers so far: limits on people, projects, forms, lessons, Excel uploads, and connections (Procore and others). Typical shape to consider: a free tier (e.g. 1 project, a handful of people), a paid tier per active person per month, and a top tier with connections and the dashboard. Selling through the website (not in the app) keeps it simpler with the App Store and Google Play; check their current rules for business apps before launch. Limits are enforced by Cloud Functions, not the app.
+
 ### Later (recorded, not yet built)
 
 - **Template builder:** built (Nov 2026) as the admin Forms tab with ISO-aligned starters. Still to do: importing a company's existing forms (PDF/Word), and assigning "as needed" forms by hand.

@@ -2,7 +2,7 @@
 
 Companies that already run Procore, Smartsheet or similar should not have to enter a report twice. When someone completes a form in Site Streak, the company's admin can have it sent on automatically. Site Streak stays the place where the work is done and rewarded; the other program keeps its records complete.
 
-Status: you chose **Procore first** (4 Nov). The Procore Daily Log is built, server and screens, and tested against a stand-in for Procore (functions/src/procore.ts). The screens are Company → Connections (connect, match projects, send log with Try again) and, on each form, Send to other programs. Nothing has been tried against real Procore yet: that needs a Procore developer account and its sandbox.
+Status: you chose **Procore first** (4 Nov). The Procore Daily Log is built, server and screens, and tested against a stand-in for Procore (functions/src/procore.ts). The screens are Company → Connections (connect, match projects, send log with Try again) and, on each form, Send to other programs. Projects can also be imported from Procore (Company → Projects and zones → Import from Procore): name, address and time zone (Procore's `tz_name`, else its `time_zone` if readable, else the company's other projects' with a note to check), with top-level Procore locations as zones, already matched. Refresh from Procore picks up renamed projects and locations and new top-level locations; it never deletes zones or changes time zones. Nothing has been tried against real Procore yet: that needs a Procore developer account and its sandbox.
 
 **Built so far (server):**
 - Linking: `startProcoreLink`, then `procoreCallback` (Procore's sign-in sends the admin back here), then `chooseProcoreCompany` if their login belongs to several companies. The link is checked against the companies the admin's Procore login belongs to, and only works once the company has installed Site Streak in Procore.
@@ -15,7 +15,7 @@ Status: you chose **Procore first** (4 Nov). The Procore Daily Log is built, ser
   - the hourly job wakes due retries;
   - the admin can `retrySend`.
 - Rules: only the admin reads the connection and the send log, and can change only the project matching.
-- Setup when going live: the Procore app's client ID and redirect URI go in `functions/.env` (`PROCORE_CLIENT_ID`, `PROCORE_REDIRECT_URI`); the client secret goes in Secret Manager (`firebase functions:secrets:set PROCORE_CLIENT_SECRET`), which must be done before deploying functions. For the sandbox, also set `PROCORE_LOGIN_BASE` and `PROCORE_API_BASE` to the sandbox addresses *(check them in the Developer Portal)*. The Procore app must ask for Daily Log write permission, and list the redirect URI. Items marked *(check)* need confirming against the vendor's current docs or terms before we build.
+- Setup when going live: the Procore app's client ID and redirect URI go in `functions/.env` (`PROCORE_CLIENT_ID`, `PROCORE_REDIRECT_URI`); the client secret goes in Secret Manager (`firebase functions:secrets:set PROCORE_CLIENT_SECRET`), which must be done before deploying functions with the client ID in `functions/.env` (until the client ID is there, the functions don't ask for the secret and say Procore isn't set up). For the sandbox, also set `PROCORE_LOGIN_BASE` and `PROCORE_API_BASE` to the sandbox addresses *(check them in the Developer Portal)*. The Procore app must ask for Daily Log write permission, and list the redirect URI. Items marked *(check)* need confirming against the vendor's current docs or terms before we build.
 
 ## What the admin sees
 

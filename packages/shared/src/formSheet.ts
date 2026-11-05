@@ -178,7 +178,7 @@ export function formFromSheets(settings: Record<string, string>, questions: stri
   };
 
   if (!body.name) problems.push('Form sheet: give the form a name.');
-  if (body.category === 'lesson') problems.push('Form sheet: lessons are built in the app (Forms → New form → A lesson), not in Excel.');
+  if (body.category === 'lesson') problems.push('Form sheet: lessons are built in the app (Tasks → New lesson), not in Excel.');
   if (frequency === 'weekly' && weekdays.length === 0) problems.push('Form sheet: a weekly form needs days of the week.');
   if (frequency === 'monthly' && monthDays.length === 0) problems.push('Form sheet: a monthly form needs days of the month.');
   if (frequency === 'yearly' && body.yearDates.length === 0) problems.push('Form sheet: a yearly form needs dates.');

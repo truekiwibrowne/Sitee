@@ -21,7 +21,8 @@ import { BLANK_FORM, FormEditor } from './FormEditor';
 import { blankLesson, LessonEditor } from '../lessons/LessonEditor';
 import { downloadFormExcel, readFormExcel } from './formExcel';
 
-// Admin: the company's forms (toolbox talks, inspections, audits…) and the starter library.
+// Admin: the Tasks tab. Everything people do on their path: forms (toolbox talks, inspections,
+// audits…, with the starter library) and lessons (a video and a quiz).
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
@@ -82,26 +83,25 @@ export function FormsScreen({ orgId }: { orgId: string }) {
 
   const projectNames = (t: TaskTemplate) =>
     t.projectIds.length === 0 ? 'All projects' : t.projectIds.map((id) => projects.find((p) => p.id === id)?.name).filter(Boolean).join(', ');
-  const shown = forms.filter((f) => !f.deleted);
+  const shown = forms.filter((f) => !f.deleted && !f.lesson);
+  const lessons = forms.filter((f) => !f.deleted && f.lesson);
   const used = new Set(shown.map((f) => f.id));
   // The body schema drops id and createdAt, leaving what the editor changes.
   const bodyOf = (f: TaskTemplate): TemplateBody => templateBodySchema.parse(f);
 
   return (
     <div className="flex flex-col gap-5 px-5 pt-[max(20px,env(safe-area-inset-top))] pb-8">
-      <h1 className="text-3xl font-black">Forms</h1>
-      <p className="text-muted">
-        Toolbox talks, inspections, audits and lessons. Each form runs on the projects you pick, for one role, on the days and times you set.
-      </p>
+      <h1 className="text-3xl font-black">Tasks</h1>
+      <p className="text-muted">Everything people do on their path. Each runs on the projects you pick, for one role, on the days and times you set, or when you assign it.</p>
+
+      <h2 className="text-xl font-black">Forms</h2>
+      <p className="-mt-3 text-sm text-muted">Reports, toolbox talks, inspections and audits.</p>
 
       {editing === 'pick' ? (
         <section className="flex flex-col gap-2 rounded-card border-2 border-yellow bg-white p-4">
           <h2 className="text-lg font-black">Start from…</h2>
           <Button variant="ghost" caps={false} onClick={() => setEditing({ id: null, isNew: true, body: BLANK_FORM })}>
             A blank form
-          </Button>
-          <Button variant="ghost" caps={false} onClick={() => setLesson({ id: null, body: blankLesson('foreman') })}>
-            A lesson (video + quiz)
           </Button>
           <Button variant="ghost" caps={false} disabled={reading} onClick={() => fileInput.current?.click()}>
             {reading ? 'Reading…' : 'From an Excel file'}
@@ -158,7 +158,7 @@ export function FormsScreen({ orgId }: { orgId: string }) {
           <li key={f.id}>
             <button
               type="button"
-              onClick={() => (f.lesson ? setLesson({ id: f.id, body: bodyOf(f) }) : setEditing({ id: f.id, isNew: false, body: bodyOf(f) }))}
+              onClick={() => setEditing({ id: f.id, isNew: false, body: bodyOf(f) })}
               className={`press flex w-full flex-col items-start gap-0.5 rounded-card border-2 bg-white px-4 py-3 text-left shadow-chunky-locked ${f.active ? 'border-card-line' : 'border-dashed border-locked-shadow opacity-70'}`}
             >
               <span className="font-black">
@@ -166,11 +166,36 @@ export function FormsScreen({ orgId }: { orgId: string }) {
                 {!f.active && <span className="ml-2 text-sm font-bold text-muted">off</span>}
               </span>
               <span className="text-sm text-muted">
-                {CATEGORY_LABEL[f.category]} · {ROLE_LABEL[f.role]} · {f.lesson ? `up to ${f.xp}` : f.xp} XP
+                {CATEGORY_LABEL[f.category]} · {ROLE_LABEL[f.role]} · {f.xp} XP
               </span>
               <span className="text-sm text-muted">{scheduleSummary(f)}</span>
               <span className="text-sm text-muted">{projectNames(f)}</span>
               {f.standardRef && <span className="text-xs font-bold text-teal-shadow">{f.standardRef}</span>}
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <h2 className="pt-2 text-xl font-black">Lessons</h2>
+      <p className="-mt-3 text-sm text-muted">A YouTube or Vimeo video and a quiz, marked automatically. Assign them by hand, or set them to repeat (e.g. a yearly refresher).</p>
+      <Button onClick={() => setLesson({ id: null, body: blankLesson('foreman') })}>New lesson</Button>
+      <ul className="flex flex-col gap-2">
+        {lessons.map((f) => (
+          <li key={f.id}>
+            <button
+              type="button"
+              onClick={() => setLesson({ id: f.id, body: bodyOf(f) })}
+              className={`press flex w-full flex-col items-start gap-0.5 rounded-card border-2 bg-white px-4 py-3 text-left shadow-chunky-locked ${f.active ? 'border-card-line' : 'border-dashed border-locked-shadow opacity-70'}`}
+            >
+              <span className="font-black">
+                {f.name}
+                {!f.active && <span className="ml-2 text-sm font-bold text-muted">off</span>}
+              </span>
+              <span className="text-sm text-muted">
+                {ROLE_LABEL[f.role]} · {f.lesson!.questions.length} {f.lesson!.questions.length === 1 ? 'question' : 'questions'} · up to {f.xp} XP
+              </span>
+              <span className="text-sm text-muted">{scheduleSummary(f)}</span>
+              <span className="text-sm text-muted">{projectNames(f)}</span>
             </button>
           </li>
         ))}

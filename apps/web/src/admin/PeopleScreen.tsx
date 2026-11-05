@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { collection, query, where } from 'firebase/firestore';
 import {
   inviteSchema,
@@ -8,6 +8,8 @@ import {
   userSchema,
   zoneSchema,
   paths,
+  type InviteRow,
+  type PeopleLists,
   type Project,
   type Role,
   type Zone,
@@ -17,9 +19,10 @@ import { useQueryData } from '../data/useFirestore';
 import { Avatar } from '../ui/Avatar';
 import { Button } from '../ui/Button';
 import { Check, ErrorNote, inputClass, TextField } from '../ui/Field';
-import { cancelInvite, inviteMember, messageOf, removeMember, updateMember } from './api';
+import { cancelInvite, inviteBulk, inviteMember, messageOf, removeMember, updateMember } from './api';
+import { downloadPeopleTemplate, readPeopleExcel } from './peopleExcel';
 
-// Admin: invite people and set their role, projects and zones.
+// Admin: invite people (one at a time, or many from Excel) and set their role, projects and zones.
 
 type Places = { projectIds: string[]; zoneIds: string[] };
 type Named<T> = T & { id: string };
@@ -167,6 +170,98 @@ function EditMember({ uid, isMe, initial, projects, zones, onDone }: { uid: stri
   );
 }
 
+/** Download the People sheet, upload it filled in, check who'll be invited, invite them all. */
+function BulkInvite({ lists }: { lists: PeopleLists }) {
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [rows, setRows] = useState<InviteRow[] | null>(null);
+  const [problems, setProblems] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
+
+  async function read(file: File | undefined) {
+    if (!file) return;
+    setBusy(true);
+    setDone(null);
+    const result = await readPeopleExcel(file, lists);
+    if (fileInput.current) fileInput.current.value = '';
+    setBusy(false);
+    setProblems(result.problems);
+    setRows(result.problems.length ? null : result.rows);
+  }
+
+  async function inviteAll() {
+    if (!rows) return;
+    setBusy(true);
+    try {
+      const { data } = await inviteBulk({ rows });
+      if (data.problems.length) setProblems(data.problems);
+      else setDone(`Invited ${data.invited} ${data.invited === 1 ? 'person' : 'people'}. They join when they sign in with the email you gave.`);
+      setRows(null);
+    } catch (err) {
+      setProblems([messageOf(err)]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="flex flex-col gap-3 rounded-card border-2 border-card-line bg-white p-4">
+      <h2 className="text-lg font-black">Lots of people? Use Excel</h2>
+      <p className="text-sm text-muted">One person per row: name, email, role, and their projects and zones. Everyone gets an invite at once.</p>
+      <Button variant="ghost" caps={false} disabled={busy} onClick={() => void downloadPeopleTemplate(lists)}>
+        Download the Excel template
+      </Button>
+      <Button variant="ghost" caps={false} disabled={busy} onClick={() => fileInput.current?.click()}>
+        {busy && !rows ? 'Reading…' : 'Upload the filled-in file'}
+      </Button>
+      <input
+        ref={fileInput}
+        type="file"
+        accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        className="hidden"
+        onChange={(e) => void read(e.target.files?.[0])}
+      />
+      {rows && (
+        <div className="flex flex-col gap-2 rounded-btn bg-cream p-3">
+          <p className="font-bold">
+            Ready to invite {rows.length} {rows.length === 1 ? 'person' : 'people'}:
+          </p>
+          <ul className="flex flex-col gap-0.5 text-sm">
+            {rows.map((r) => (
+              <li key={r.email}>
+                <b>{r.name}</b> · {ROLE_LABEL[r.role]} · {r.email}
+              </li>
+            ))}
+          </ul>
+          <div className="flex gap-2">
+            <Button variant="ink" className="flex-1" disabled={busy} onClick={() => void inviteAll()}>
+              {busy ? 'Inviting…' : 'Invite them all'}
+            </Button>
+            <Button variant="ghost" disabled={busy} onClick={() => setRows(null)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+      {done && (
+        <p role="status" className="font-bold text-teal-shadow">
+          {done}
+        </p>
+      )}
+      {problems.length > 0 && (
+        <ErrorNote>
+          <span className="block font-black">Nobody was invited. Fix these in the file, then upload it again:</span>
+          <span className="mt-1 flex flex-col gap-1">
+            {problems.map((p) => (
+              <span key={p}>• {p}</span>
+            ))}
+          </span>
+        </ErrorNote>
+      )}
+    </section>
+  );
+}
+
 export function PeopleScreen({ orgId, uid }: { orgId: string; uid: string }) {
   const { data: people } = useQueryData(collection(db, paths.users(orgId)), `${orgId}/users`, userSchema);
   const { data: projects } = useQueryData(collection(db, paths.projects(orgId)), `${orgId}/projects`, projectSchema);
@@ -237,6 +332,8 @@ export function PeopleScreen({ orgId, uid }: { orgId: string; uid: string }) {
           </div>
         ))}
       </section>
+
+      <BulkInvite lists={{ projects, zones, memberEmails: people.map((p) => p.email) }} />
     </div>
   );
 }

@@ -21,7 +21,7 @@ export async function downloadFormExcel(form: TemplateBody, projects: Project[])
     '   Pick from a list: put the choices in column C, separated by ;  e.g.  Yes; No; N/A',
     '   Number: optional unit (e.g. mm) and lowest allowed value.',
     '   Photos: the fewest photos needed.',
-    '3. Save, then in Site Streak go to Forms → New form → From an Excel file.',
+    '3. Save, then in Site Streak go to Tasks → New form → From an Excel file.',
     '   The form opens in the form builder so you can check it before saving. It’s always saved as a new form.',
   ]);
 

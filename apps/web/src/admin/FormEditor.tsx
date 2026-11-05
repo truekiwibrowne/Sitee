@@ -340,7 +340,7 @@ export function FormEditor({ orgId, formId, isNew, initial, projects, onDone }: 
   return (
     <div className="flex flex-col gap-4 px-5 pt-[max(16px,env(safe-area-inset-top))] pb-8">
       <button type="button" onClick={onDone} className="min-h-11 self-start font-bold text-muted underline">
-        ← Forms
+        ← Tasks
       </button>
       <div className="flex items-end justify-between gap-2">
         <h1 className="text-3xl font-black">{isNew ? 'New form' : 'Edit form'}</h1>

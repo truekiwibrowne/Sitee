@@ -59,6 +59,8 @@ export const zoneSchema = z.object({
   geofence: gps.pick({ lat: true, lng: true }).extend({ radiusM: z.number().positive() }).nullable(),
   /** Set by the hourly job once it has created this zone's tasks for that local day. */
   tasksGeneratedFor: z.iso.date().optional(),
+  /** Imported from Procore: the location it came from, so a refresh can follow renames. */
+  procoreLocationId: z.number().int().positive().optional(),
   createdAt: timestamp,
 });
 export type Zone = z.infer<typeof zoneSchema>;

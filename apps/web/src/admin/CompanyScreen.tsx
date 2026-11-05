@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
   addDoc,
   collection,
@@ -17,13 +17,13 @@ import {
 } from "@site-streak/shared";
 import { db } from "../lib/firebase";
 import { deleteProject, messageOf, updateProject } from "./api";
-import { ProcoreConnection } from "./Connections";
+import { ProcoreConnection, ProcoreProjectsImport } from "./Connections";
 import { useDocData, useQueryData } from "../data/useFirestore";
 import { Button } from "../ui/Button";
 import { Check, ErrorNote, inputClass, TextField } from "../ui/Field";
 
-// Admin: the company's name, connections to other programs (Procore), the open-leagues
-// switch, the XP shop's prices, and its projects and their zones.
+// Admin: the company's name and its projects and zones. Settings (open leagues, XP shop
+// prices, connections to other programs such as Procore) are on their own screen from here.
 
 const deviceTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const timeZones = Intl.supportedValuesOf("timeZone");
@@ -436,6 +436,35 @@ export function CompanyScreen({ orgId }: { orgId: string }) {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [settings, setSettings] = useState(false);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [settings]);
+
+  if (settings) {
+    return (
+      <div className="flex flex-col gap-6 px-5 pt-[max(16px,env(safe-area-inset-top))] pb-8">
+        <button
+          type="button"
+          onClick={() => setSettings(false)}
+          className="min-h-11 self-start font-bold text-muted underline"
+        >
+          ← Company
+        </button>
+        <h1 className="text-3xl font-black">Settings</h1>
+        <Section title="Open leagues">
+          <OpenLeagueSwitch orgId={orgId} />
+        </Section>
+        <Section title="XP shop prices">
+          <ShopPrices orgId={orgId} />
+        </Section>
+        <Section title="Connections">
+          <ProcoreConnection orgId={orgId} projects={projects} />
+        </Section>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-6 px-5 pt-[max(20px,env(safe-area-inset-top))] pb-8">
@@ -445,19 +474,8 @@ export function CompanyScreen({ orgId }: { orgId: string }) {
         <CompanyName orgId={orgId} />
       </Section>
 
-      <Section title="Connections">
-        <ProcoreConnection orgId={orgId} projects={projects} />
-      </Section>
-
-      <Section title="Open leagues">
-        <OpenLeagueSwitch orgId={orgId} />
-      </Section>
-
-      <Section title="XP shop prices">
-        <ShopPrices orgId={orgId} />
-      </Section>
-
       <Section title="Projects and zones">
+        <ProcoreProjectsImport orgId={orgId} />
         {projects.length === 0 && !adding && (
           <p className="text-muted">
             Add your first project. Then add its zones (blocks, levels, areas)
@@ -529,6 +547,22 @@ export function CompanyScreen({ orgId }: { orgId: string }) {
           </Button>
         )}
       </Section>
+
+      <button
+        type="button"
+        onClick={() => setSettings(true)}
+        className="press flex min-h-14 items-center justify-between gap-3 rounded-card border-2 border-card-line bg-white px-4 py-3 text-left shadow-chunky-locked"
+      >
+        <span>
+          <span className="block font-black">Settings</span>
+          <span className="block text-sm text-muted">
+            Open leagues, XP shop prices, connections (Procore)
+          </span>
+        </span>
+        <span aria-hidden="true" className="text-xl font-black text-muted">
+          ›
+        </span>
+      </button>
     </div>
   );
 }

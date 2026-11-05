@@ -99,3 +99,18 @@
     }
   }
 }
+
+/* iOS Safari gives date and time inputs a fixed minimum width (so they spill out of narrow
+   columns) and centres or collapses their value; make them behave like other inputs. */
+input[type='date'],
+input[type='time'] {
+  min-width: 0;
+  display: block;
+  -webkit-appearance: none;
+  appearance: none;
+}
+input[type='date']::-webkit-date-and-time-value,
+input[type='time']::-webkit-date-and-time-value {
+  text-align: left;
+  min-height: 1.5em;
+}

@@ -6,7 +6,7 @@ export const inputClass =
 /** A labelled text input. */
 export function TextField({ label, ...props }: { label: string } & InputHTMLAttributes<HTMLInputElement>) {
   return (
-    <label className="flex flex-col gap-1.5 text-sm">
+    <label className="flex min-w-0 flex-col gap-1.5 text-sm">
       {label}
       <input className={inputClass} {...props} />
     </label>

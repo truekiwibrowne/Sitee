@@ -33,8 +33,13 @@ import { requireAdmin } from './admin.js';
 // Reports go through an outbox (orgs/{orgId}/outbox): one job per report, sent by onOutboxWrite,
 // retried by the hourly job (which only bumps `wake`, so it doesn't need the secret).
 
-/** Set with `firebase functions:secrets:set PROCORE_CLIENT_SECRET` (locally: functions/.secret.local). */
-export const procoreClientSecret = defineSecret('PROCORE_CLIENT_SECRET');
+/**
+ * Set with `firebase functions:secrets:set PROCORE_CLIENT_SECRET` (locally: functions/.secret.local).
+ * Only declared once PROCORE_CLIENT_ID is in functions/.env: the deploy checks every declared
+ * secret exists, so until Procore is set up the functions deploy without it and just say
+ * "Procore isn't set up yet".
+ */
+const procoreClientSecret = process.env.PROCORE_CLIENT_ID ? defineSecret('PROCORE_CLIENT_SECRET') : null;
 
 /** Not secret: functions/.env (PROCORE_CLIENT_ID, PROCORE_REDIRECT_URI; the bases only to point at Procore's sandbox). */
 function procoreConfig() {
@@ -208,6 +213,152 @@ export async function procoreProjectsFor(admin: { uid: string; orgId: string }) 
   }
 }
 
+// ---- Importing projects ----------------------------------------------------------------
+
+type ProcoreProject = {
+  id: number;
+  name: string;
+  address?: string | null;
+  city?: string | null;
+  state_code?: string | null;
+  zip?: string | null;
+  country_code?: string | null;
+  time_zone?: string | null;
+  tz_name?: string | null;
+};
+type ProcoreLocation = { id: number; name: string; node_name?: string | null; parent_id: number | null };
+
+/** A time zone Site Streak can use (IANA, e.g. "Africa/Kampala"), from Procore's, or null. */
+function usableTimeZone(...candidates: (string | null | undefined)[]): string | null {
+  for (const tz of candidates) {
+    if (!tz) continue;
+    try {
+      return new Intl.DateTimeFormat('en-US', { timeZone: tz }).resolvedOptions().timeZone;
+    } catch {
+      // Not an IANA name, e.g. "Eastern Time (US & Canada)".
+    }
+  }
+  return null;
+}
+
+/** A Procore project and its top-level locations (those become zones). */
+async function procoreProjectWithLocations(cfg: ProcoreConfig, token: string, companyId: number, projectId: number) {
+  const project = await procoreFetch<ProcoreProject>(cfg, token, `/rest/v1.0/projects/${projectId}?company_id=${companyId}`, { companyId });
+  const locations: ProcoreLocation[] = [];
+  for (let page = 1; page <= 20; page++) {
+    const batch = await procoreFetch<ProcoreLocation[]>(cfg, token, `/rest/v1.0/projects/${projectId}/locations?page=${page}&per_page=100`, { companyId });
+    locations.push(...batch);
+    if (batch.length < 100) break;
+  }
+  const address = [project.address, project.city, project.state_code, project.zip, project.country_code].filter(Boolean).join(', ');
+  const zones = locations
+    .filter((l) => l.parent_id === null)
+    .map((l) => ({ procoreLocationId: l.id, name: (l.node_name || l.name).trim() }))
+    .filter((z) => z.name);
+  return { project, address, zones };
+}
+
+async function linkedConnection(orgId: string) {
+  const conn = await connectionRef(orgId).get();
+  if (!conn.exists) throw new HttpsError('failed-precondition', 'Connect Procore first.');
+  return procoreConnectionSchema.parse(conn.data());
+}
+
+/**
+ * Admin: brings Procore projects in as Site Streak projects (name, address, time zone), with
+ * their top-level locations as zones, matched for sending reports. Already-imported ones are skipped.
+ */
+export async function importProcoreProjectsFor(admin: { uid: string; orgId: string }, procoreProjectIds: number[]) {
+  const cfg = procoreConfig();
+  if (!cfg) throw new HttpsError('failed-precondition', 'Procore isn’t set up on this server yet.');
+  const conn = await linkedConnection(admin.orgId);
+  const db = getFirestore();
+  const linked = new Set(Object.values(conn.projects));
+  const existing = await db.collection(paths.projects(admin.orgId)).limit(1).get();
+  // When Procore's time zone isn't one we can read, use the company's other projects' (or UTC), and say so.
+  const fallbackTz = (existing.docs[0]?.get('timezone') as string | undefined) ?? 'UTC';
+  const token = await procoreAppToken(cfg);
+  let imported = 0;
+  const checkTimeZone: string[] = [];
+  for (const procoreId of [...new Set(procoreProjectIds)]) {
+    if (linked.has(procoreId)) continue;
+    let p: Awaited<ReturnType<typeof procoreProjectWithLocations>>;
+    try {
+      p = await procoreProjectWithLocations(cfg, token, conn.companyId, procoreId);
+    } catch (err) {
+      throw new HttpsError('unavailable', err instanceof Error ? err.message : 'Couldn’t reach Procore.');
+    }
+    const timezone = usableTimeZone(p.project.tz_name, p.project.time_zone) ?? fallbackTz;
+    if (!usableTimeZone(p.project.tz_name, p.project.time_zone)) checkTimeZone.push(p.project.name);
+    const projectRef = db.collection(paths.projects(admin.orgId)).doc();
+    const batch = db.batch();
+    batch.set(projectRef, { name: p.project.name.trim(), address: p.address, timezone, baselineId: null, createdAt: FieldValue.serverTimestamp() });
+    for (const z of p.zones) {
+      batch.set(db.collection(paths.zones(admin.orgId)).doc(), { name: z.name, projectId: projectRef.id, geofence: null, procoreLocationId: z.procoreLocationId, createdAt: FieldValue.serverTimestamp() });
+    }
+    batch.update(connectionRef(admin.orgId), { [`projects.${projectRef.id}`]: procoreId });
+    await batch.commit();
+    linked.add(procoreId);
+    imported++;
+  }
+  return { imported, checkTimeZone };
+}
+
+/**
+ * Admin: picks up changes from Procore for matched projects: new names and addresses, renamed
+ * locations, new top-level locations. Zones are never deleted (tasks may use them), and the
+ * time zone isn't changed here (that moves due times: change it in the project's settings).
+ */
+export async function refreshFromProcoreFor(admin: { uid: string; orgId: string }) {
+  const cfg = procoreConfig();
+  if (!cfg) throw new HttpsError('failed-precondition', 'Procore isn’t set up on this server yet.');
+  const conn = await linkedConnection(admin.orgId);
+  const db = getFirestore();
+  const token = await procoreAppToken(cfg);
+  const summary = { projects: 0, projectsRenamed: 0, zonesAdded: 0, zonesRenamed: 0, missing: [] as string[] };
+  for (const [projectId, procoreId] of Object.entries(conn.projects)) {
+    const projectRef = db.doc(`${paths.projects(admin.orgId)}/${projectId}`);
+    const project = await projectRef.get();
+    if (!project.exists) continue;
+    let p: Awaited<ReturnType<typeof procoreProjectWithLocations>>;
+    try {
+      p = await procoreProjectWithLocations(cfg, token, conn.companyId, procoreId);
+    } catch (err) {
+      if (err instanceof ProcoreError && !err.retry) {
+        summary.missing.push(project.get('name') as string);
+        continue;
+      }
+      throw new HttpsError('unavailable', err instanceof Error ? err.message : 'Couldn’t reach Procore.');
+    }
+    summary.projects++;
+    const batch = db.batch();
+    const name = p.project.name.trim();
+    if (name !== project.get('name') || p.address !== project.get('address')) {
+      batch.update(projectRef, { name, address: p.address });
+      if (name !== project.get('name')) summary.projectsRenamed++;
+    }
+    const zones = await db.collection(paths.zones(admin.orgId)).where('projectId', '==', projectId).get();
+    for (const z of p.zones) {
+      const byLocation = zones.docs.find((d) => d.get('procoreLocationId') === z.procoreLocationId);
+      // A zone made in Site Streak with the same name gets linked rather than doubled.
+      const byName = zones.docs.find((d) => d.get('procoreLocationId') === undefined && String(d.get('name')).toLowerCase() === z.name.toLowerCase());
+      if (byLocation) {
+        if (byLocation.get('name') !== z.name) {
+          batch.update(byLocation.ref, { name: z.name });
+          summary.zonesRenamed++;
+        }
+      } else if (byName) {
+        batch.update(byName.ref, { procoreLocationId: z.procoreLocationId });
+      } else {
+        batch.set(db.collection(paths.zones(admin.orgId)).doc(), { name: z.name, projectId, geofence: null, procoreLocationId: z.procoreLocationId, createdAt: FieldValue.serverTimestamp() });
+        summary.zonesAdded++;
+      }
+    }
+    await batch.commit();
+  }
+  return summary;
+}
+
 // ---- Sending reports -------------------------------------------------------------------
 
 const jobId = (submissionId: string) => `${submissionId}_procore`;
@@ -353,7 +504,7 @@ export async function retrySendFor(admin: { orgId: string }, id: string) {
 
 // ---- Cloud Functions -------------------------------------------------------------------
 
-const withSecret = { secrets: [procoreClientSecret] };
+const withSecret = procoreClientSecret ? { secrets: [procoreClientSecret] } : {};
 const asAdmin = (request: CallableRequest) => requireAdmin(request);
 
 export const startProcoreLink = onCall(withSecret, (request) => startProcoreLinkFor(asAdmin(request)));
@@ -377,6 +528,16 @@ export const chooseProcoreCompany = onCall(withSecret, (request) => {
 });
 
 export const procoreProjects = onCall(withSecret, (request) => procoreProjectsFor(asAdmin(request)));
+
+export const importFromProcore = onCall(withSecret, (request) => {
+  const ids = (request.data as { procoreProjectIds?: unknown })?.procoreProjectIds;
+  if (!Array.isArray(ids) || ids.length === 0 || ids.length > 50 || !ids.every((x) => Number.isInteger(x))) {
+    throw new HttpsError('invalid-argument', 'Pick the Procore projects to bring in.');
+  }
+  return importProcoreProjectsFor(asAdmin(request), ids as number[]);
+});
+
+export const refreshFromProcore = onCall(withSecret, (request) => refreshFromProcoreFor(asAdmin(request)));
 
 export const disconnectProcore = onCall(async (request) => {
   const admin = asAdmin(request);
