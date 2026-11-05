@@ -15,6 +15,7 @@ import { Answer, Card, when } from '../history/History';
 import { Avatar } from '../ui/Avatar';
 import { Button } from '../ui/Button';
 import { inputClass } from '../ui/Field';
+import { StarIcon } from '../ui/Icons';
 
 // Reviewing someone's report, as in docs/mockups/cross-site-review.dc.html: check it,
 // rate it 1–3 stars, leave feedback. The stars multiply their XP; you earn review XP.
@@ -140,13 +141,13 @@ export function ReviewScreen({ orgId, uid, reviewTask, onBack, onDone }: { orgId
                     aria-checked={stars === n}
                     aria-label={`${n} star${n > 1 ? 's' : ''}`}
                     onClick={() => setStars(n)}
-                    className="press flex size-16 items-center justify-center rounded-btn border-2 border-card-line bg-white text-4xl shadow-chunky-locked"
+                    className="press flex size-16 items-center justify-center rounded-btn border-2 border-card-line bg-white shadow-chunky-locked"
                   >
-                    <span className={stars && n <= stars ? 'text-yellow [text-shadow:0_2px_0_var(--color-yellow-shadow)]' : 'text-locked'}>★</span>
+                    <StarIcon size={40} filled={Boolean(stars && n <= stars)} />
                   </button>
                 ))}
               </div>
-              <p className="text-sm text-muted">{stars ? STAR_HELP[stars] : 'Stars multiply their XP: 1★ ×0.5, 2★ ×1, 3★ ×1.5'}</p>
+              <p className="text-sm text-muted">{stars ? STAR_HELP[stars] : 'Stars multiply their XP: 1 star ×0.5, 2 stars ×1, 3 stars ×1.5'}</p>
             </div>
 
             <label className="flex flex-col gap-1.5 font-black">

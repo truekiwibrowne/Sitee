@@ -197,6 +197,8 @@ export const templateBodySchema = z.object({
     .max(60)
     .refine((fs) => new Set(fs.map((f) => f.id)).size === fs.length, 'Field ids must be unique'),
   active: z.boolean(),
+  /** Lessons only: more roles it's for besides `role`, e.g. a yearly refresher for foremen and site managers. */
+  alsoRoles: z.array(roleSchema).default([]),
   /** Send its reports on to Procore (docs/INTEGRATIONS.md). */
   procore: procoreSendSchema.nullable().default(null),
   /** Lessons only: the video and quiz. */

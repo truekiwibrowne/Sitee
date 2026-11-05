@@ -18,11 +18,13 @@ import {
 import { db } from "../lib/firebase";
 import { deleteProject, messageOf, updateProject } from "./api";
 import { ProcoreConnection, ProcoreProjectsImport } from "./Connections";
+import { ReportProblem } from "../support/ReportProblem";
 import { useDocData, useQueryData } from "../data/useFirestore";
 import { Button } from "../ui/Button";
 import { Check, ErrorNote, inputClass, TextField } from "../ui/Field";
+import { ChartIcon, ChevronIcon } from "../ui/Icons";
 
-// Admin: the company's name and its projects and zones. Settings (open leagues, XP shop
+// Admin: the company's name and its projects and zones. Settings (open leaderboards, XP shop
 // prices, connections to other programs such as Procore) are on their own screen from here.
 
 const deviceTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -37,37 +39,34 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+/** The company name, fixed once the company is made. A change is asked for with a support ticket. */
 function CompanyName({ orgId }: { orgId: string }) {
   const { data: org } = useDocData(paths.org(orgId), orgSchema);
-  const [name, setName] = useState<string | null>(null);
-  const value = name ?? org?.name ?? "";
-  const changed = name !== null && name.trim() !== org?.name;
+  const [asking, setAsking] = useState(false);
   return (
-    <div className="flex gap-2">
-      <input
-        aria-label="Company name"
-        className={inputClass}
-        value={value}
-        onChange={(e) => setName(e.target.value)}
-      />
-      {changed && (
-        <Button
-          variant="ink"
-          onClick={() => {
-            void updateDoc(doc(db, paths.org(orgId)), {
-              name: value.trim(),
-            }).catch(console.error);
-            setName(null);
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border-2 border-card-line bg-white px-4 py-3">
+      <span className="text-lg font-black">{org?.name}</span>
+      <button
+        type="button"
+        onClick={() => setAsking(true)}
+        className="min-h-11 text-sm font-bold text-muted underline"
+      >
+        Need to change it?
+      </button>
+      {asking && (
+        <ReportProblem
+          onClose={() => setAsking(false)}
+          start={{
+            severity: "idea",
+            message: `Please change our company name from “${org?.name ?? ""}” to: `,
           }}
-        >
-          Save
-        </Button>
+        />
       )}
     </div>
   );
 }
 
-/** The switch that puts everyone in the company into the open leagues too. */
+/** The switch that puts everyone in the company into the open leaderboards too. */
 function OpenLeagueSwitch({ orgId }: { orgId: string }) {
   const { data: org } = useDocData(paths.org(orgId), orgSchema);
   const [error, setError] = useState<string | null>(null);
@@ -75,10 +74,10 @@ function OpenLeagueSwitch({ orgId }: { orgId: string }) {
   return (
     <>
       <p className="text-sm text-muted">
-        Everyone also plays a weekly league against people from other
+        Everyone also plays a weekly leaderboard against people from other
         companies, all roles together, on its own Bronze → Diamond ladder.
         Other companies only see a first name, the character (with its
-        costume) and league standing: never surnames, your company’s name or
+        costume) and leaderboard standing: never surnames, your company’s name or
         anything else.
       </p>
       <Check
@@ -93,7 +92,7 @@ function OpenLeagueSwitch({ orgId }: { orgId: string }) {
           );
         }}
       >
-        Play in the open leagues
+        Play in the open leaderboards
       </Check>
       {org.openLeague && (
         <p className="text-sm text-muted">
@@ -127,7 +126,7 @@ function ShopPrices({ orgId }: { orgId: string }) {
     <>
       <p className="text-sm text-muted">
         People spend XP on these. Spending comes off their total and this
-        week’s league.
+        week’s leaderboard.
       </p>
       <div className="grid grid-cols-2 gap-2">
         <TextField
@@ -139,7 +138,7 @@ function ShopPrices({ orgId }: { orgId: string }) {
           onChange={(e) => setDraft({ ...value, lessonRetry: e.target.value })}
         />
         <TextField
-          label="Streak freeze (XP)"
+          label="Rain day (XP)"
           type="number"
           min={0}
           max={5000}
@@ -453,7 +452,7 @@ export function CompanyScreen({ orgId }: { orgId: string }) {
           ← Company
         </button>
         <h1 className="text-3xl font-black">Settings</h1>
-        <Section title="Open leagues">
+        <Section title="Open leaderboards">
           <OpenLeagueSwitch orgId={orgId} />
         </Section>
         <Section title="XP shop prices">
@@ -469,6 +468,22 @@ export function CompanyScreen({ orgId }: { orgId: string }) {
   return (
     <div className="flex flex-col gap-6 px-5 pt-[max(20px,env(safe-area-inset-top))] pb-8">
       <h1 className="text-3xl font-black">Company</h1>
+
+      <a
+        href="/dashboard"
+        target="_blank"
+        rel="noopener"
+        className="press flex items-center gap-3 rounded-card border-2 border-card-line bg-white p-4 shadow-chunky-locked"
+      >
+        <span className="grid size-11 shrink-0 place-items-center rounded-btn bg-yellow shadow-chunky-yellow">
+          <ChartIcon size={28} />
+        </span>
+        <span className="flex-1">
+          <span className="block font-black">Company dashboard</span>
+          <span className="block text-sm text-muted">Leaderboard, today’s progress and H&S across every project, live. Best on a computer.</span>
+        </span>
+        <ChevronIcon className="text-muted" />
+      </a>
 
       <Section title="Name">
         <CompanyName orgId={orgId} />
@@ -490,6 +505,7 @@ export function CompanyScreen({ orgId }: { orgId: string }) {
             {note}
           </p>
         )}
+        <div className="grid items-start gap-3 lg:grid-cols-2">
         {projects.map((p) =>
           editing === p.id ? (
             <EditProject
@@ -539,6 +555,7 @@ export function CompanyScreen({ orgId }: { orgId: string }) {
             </div>
           ),
         )}
+        </div>
         {adding ? (
           <AddProject orgId={orgId} onDone={() => setAdding(false)} />
         ) : (
@@ -556,7 +573,7 @@ export function CompanyScreen({ orgId }: { orgId: string }) {
         <span>
           <span className="block font-black">Settings</span>
           <span className="block text-sm text-muted">
-            Open leagues, XP shop prices, connections (Procore)
+            Open leaderboards, XP shop prices, connections (Procore)
           </span>
         </span>
         <span aria-hidden="true" className="text-xl font-black text-muted">

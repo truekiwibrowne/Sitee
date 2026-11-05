@@ -56,7 +56,7 @@ export function StatusChips(props: {
         <GemIcon />
         {xp.toLocaleString('en-US')}
       </button>
-      <button type="button" onClick={onLeague} className={`${chip} text-ink`} aria-label={`${TIER_LABEL[tier]} league${rank ? `, rank ${rank}` : ''}. Open league`}>
+      <button type="button" onClick={onLeague} className={`${chip} text-ink`} aria-label={`${TIER_LABEL[tier]} leaderboard${rank ? `, rank ${rank}` : ''}. Open leaderboard`}>
         <TierShield tier={tier} />
         {TIER_LABEL[tier]}
         {rank ? ` #${rank}` : ''}

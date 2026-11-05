@@ -51,6 +51,7 @@ export const BLANK_FORM: TemplateBody = {
   fields: [{ id: 'notes', label: 'Notes', type: 'text', required: true }],
   lesson: null,
   procore: null,
+  alsoRoles: [],
   active: true,
 };
 

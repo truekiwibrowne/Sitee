@@ -18,6 +18,16 @@ export const paths = {
   connections: (orgId: string) => `${org(orgId)}/connections`,
   /** Reports waiting to be sent on to other programs, or sent. */
   outbox: (orgId: string) => `${org(orgId)}/outbox`,
+  /** The company dashboard's summary (dashboard/live), written only by Cloud Functions. */
+  dashboard: (orgId: string) => `${org(orgId)}/dashboard`,
+  /** The admin's own charts for the dashboard, with counts kept by Cloud Functions. */
+  dashCharts: (orgId: string) => `${org(orgId)}/dashCharts`,
+  /** Office TVs paired to the company, and their settings. */
+  displays: (orgId: string) => `${org(orgId)}/displays`,
+  /** TVs waiting to be paired, by code. Outside every company. */
+  tvPairings: 'tvPairings',
+  /** Support tickets from the app, outside every company (packages/shared/src/support.ts). */
+  supportTickets: 'supportTickets',
   leagueMembers: (orgId: string, weekId: string) => `${org(orgId)}/leagues/${weekId}/members`,
   /** Open leagues, between companies: first name, character and standing only. Outside every org. */
   openLeagueMembers: (weekId: string) => `openLeagues/${weekId}/members`,

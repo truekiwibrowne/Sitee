@@ -7,6 +7,7 @@ import { useNow } from '../data/useNow';
 import { Button } from '../ui/Button';
 import { Check, ErrorNote, Select } from '../ui/Field';
 import { chooseProcoreCompany, disconnectProcore, importFromProcore, messageOf, procoreProjects, refreshFromProcore, retrySend, startProcoreLink } from './api';
+import { CheckIcon } from '../ui/Icons';
 
 // Admin: connecting Procore, matching projects, and how sending reports there is going
 // (docs/INTEGRATIONS.md). Which forms go is set on each form.
@@ -24,7 +25,7 @@ function SendLog({ orgId }: { orgId: string }) {
         {jobs.map((j) => (
           <li key={j.id} className="flex flex-col gap-1 rounded-btn border-2 border-card-line bg-cream px-3 py-2 text-sm">
             <span className="font-black">{j.label || j.submissionId}</span>
-            {j.status === 'sent' && <span className="font-bold text-teal-shadow">Sent to Procore ✓{j.sentAt ? ` ${when(j.sentAt.toMillis())}` : ''}</span>}
+            {j.status === 'sent' && <span className="font-bold text-teal-shadow">Sent to Procore <CheckIcon label="done" />{j.sentAt ? ` ${when(j.sentAt.toMillis())}` : ''}</span>}
             {j.status === 'pending' && (
               <span className="font-bold text-muted">
                 {j.attempts === 0 ? 'Sending…' : `Waiting to try again${j.nextAttemptAt ? ` at ${when(j.nextAttemptAt.toMillis())}` : ''}: ${j.lastError}`}

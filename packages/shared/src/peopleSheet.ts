@@ -1,4 +1,4 @@
-import { ROLES, ROLE_LABEL, type Role } from './roles.js';
+import { ROLES, ROLE_LABEL, ROLE_PLURAL, type Role } from './roles.js';
 
 // Inviting many people at once as a spreadsheet: the admin downloads a People sheet
 // (apps/web/src/admin/peopleExcel.ts does the .xlsx), fills in one person per row and
@@ -77,7 +77,7 @@ export function peopleRowsFromSheet(sheetRows: string[][], lists: PeopleLists): 
     }
     if (role && role !== 'admin' && projectIds.size === 0) problems.push(`${at}: which project(s) are they on?`);
     if ((role === 'foreman' || role === 'siteManager') && projectIds.size > 0 && zoneIds.size === 0) {
-      problems.push(`${at}: ${ROLE_LABEL[role].toLowerCase()}s work in zones. Which zone(s)?`);
+      problems.push(`${at}: ${ROLE_PLURAL[role].toLowerCase()} work in zones. Which zone(s)?`);
     }
 
     if (problems.length === before && role) rows.push({ line, name, email, role, projectIds: [...projectIds], zoneIds: [...zoneIds] });

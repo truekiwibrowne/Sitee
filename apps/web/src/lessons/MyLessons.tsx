@@ -25,7 +25,7 @@ export function MyLessons({ orgId, uid, onEdit }: { orgId: string; uid: string; 
             {!f.active && <span className="ml-2 text-sm font-bold text-muted">off</span>}
           </span>
           <span className="text-sm text-muted">
-            {ROLE_LABEL[f.role]} · {f.lesson!.questions.length} {f.lesson!.questions.length === 1 ? 'question' : 'questions'} · up to {f.xp} XP
+            {[f.role, ...f.alsoRoles].map((r) => ROLE_LABEL[r]).join(', ')} · {f.lesson!.questions.length} {f.lesson!.questions.length === 1 ? 'question' : 'questions'} · up to {f.xp} XP
           </span>
         </button>
       ))}

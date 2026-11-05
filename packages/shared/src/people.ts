@@ -27,6 +27,8 @@ export const orgSchema = z.object({
   leagueWeek: z.string().optional(),
   /** The admin's switch: everyone in the company also plays in the open leagues, against other companies. */
   openLeague: z.boolean().default(false),
+  /** Set once an admin opens the company dashboard: from then on Cloud Functions keep its summary up to date. */
+  dashboardOn: z.boolean().default(false),
   /** What things cost in XP: one quiz retry, one streak freeze. */
   prices: z
     .object({ lessonRetry: z.number().int().min(0).max(1000), streakFreeze: z.number().int().min(0).max(5000) })

@@ -30,7 +30,7 @@ export const TIER_COLOUR: Record<LunchboxTier, string> = { gold: '#FFC93C', silv
 export const TIER_NAME: Record<LunchboxTier, string> = { gold: 'Gold', silver: 'Silver', bronze: 'Bronze' };
 
 export function bonusLabel(bonus: LunchboxBonus): string {
-  if (bonus.kind === 'freeze') return 'a streak freeze';
+  if (bonus.kind === 'freeze') return 'a rain day';
   if (bonus.kind === 'character') return `${CHARACTER_INFO[bonus.id].name}, a new character`;
   return `${COSTUME_INFO[bonus.id].name.toLowerCase()} for your character`;
 }

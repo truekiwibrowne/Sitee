@@ -19,6 +19,7 @@ import { Button } from '../ui/Button';
 import { ErrorNote } from '../ui/Field';
 import { BLANK_FORM, FormEditor } from './FormEditor';
 import { blankLesson, LessonEditor } from '../lessons/LessonEditor';
+import { LessonAssign } from '../lessons/LessonAssign';
 import { downloadFormExcel, readFormExcel } from './formExcel';
 
 // Admin: the Tasks tab. Everything people do on their path: forms (toolbox talks, inspections,
@@ -47,6 +48,7 @@ export function FormsScreen({ orgId }: { orgId: string }) {
   const { data: projects } = useQueryData(collection(db, paths.projects(orgId)), `${orgId}/projects`, projectSchema);
   const [editing, setEditing] = useState<Editing>(null);
   const [lesson, setLesson] = useState<EditingLesson>(null);
+  const [assigning, setAssigning] = useState<string | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
   const [reading, setReading] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -153,7 +155,7 @@ export function FormsScreen({ orgId }: { orgId: string }) {
         <Button onClick={() => setEditing('pick')}>New form</Button>
       )}
 
-      <ul className="flex flex-col gap-2">
+      <ul className="grid gap-2 lg:grid-cols-2">
         {shown.map((f) => (
           <li key={f.id}>
             <button
@@ -179,7 +181,7 @@ export function FormsScreen({ orgId }: { orgId: string }) {
       <h2 className="pt-2 text-xl font-black">Lessons</h2>
       <p className="-mt-3 text-sm text-muted">A YouTube or Vimeo video and a quiz, marked automatically. Assign them by hand, or set them to repeat (e.g. a yearly refresher).</p>
       <Button onClick={() => setLesson({ id: null, body: blankLesson('foreman') })}>New lesson</Button>
-      <ul className="flex flex-col gap-2">
+      <ul className="grid gap-2 lg:grid-cols-2">
         {lessons.map((f) => (
           <li key={f.id}>
             <button
@@ -192,11 +194,20 @@ export function FormsScreen({ orgId }: { orgId: string }) {
                 {!f.active && <span className="ml-2 text-sm font-bold text-muted">off</span>}
               </span>
               <span className="text-sm text-muted">
-                {ROLE_LABEL[f.role]} · {f.lesson!.questions.length} {f.lesson!.questions.length === 1 ? 'question' : 'questions'} · up to {f.xp} XP
+                {[f.role, ...f.alsoRoles].map((r) => ROLE_LABEL[r]).join(', ')} · {f.lesson!.questions.length} {f.lesson!.questions.length === 1 ? 'question' : 'questions'} · up to {f.xp} XP
               </span>
               <span className="text-sm text-muted">{scheduleSummary(f)}</span>
               <span className="text-sm text-muted">{projectNames(f)}</span>
             </button>
+            {assigning === f.id ? (
+              <div className="mt-2">
+                <LessonAssign orgId={orgId} lesson={{ id: f.id, name: f.name }} onDone={() => setAssigning(null)} />
+              </div>
+            ) : (
+              <button type="button" onClick={() => setAssigning(f.id)} className="min-h-11 px-1 text-sm font-black underline">
+                Assign to people…
+              </button>
+            )}
           </li>
         ))}
       </ul>

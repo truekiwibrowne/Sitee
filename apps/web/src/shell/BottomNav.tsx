@@ -5,7 +5,7 @@ export type ForemanTab = 'today' | 'assign' | 'league' | 'me';
 const WORKER_TABS: NavTab<ForemanTab>[] = [
   { id: 'today', label: 'Today', icon: 'M4 11l8-7 8 7v9H4z' },
   { id: 'assign', label: 'Assign', icon: 'M9 5h6M9 3h6v4H9zM6 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-1M8 13l3 3 5-6' },
-  { id: 'league', label: 'League', icon: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z' },
+  { id: 'league', label: 'Leaderboard', icon: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z' },
   { id: 'me', label: 'Me', icon: 'M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4 21a8 8 0 0 1 16 0' },
 ];
 

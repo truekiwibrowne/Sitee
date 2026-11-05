@@ -21,14 +21,14 @@ export async function buyStreakFreezeFor(orgId: string, uid: string, now: Date =
     const [userSnap, orgSnap, memberSnap] = await Promise.all([tx.get(userRef), tx.get(db.doc(paths.org(orgId))), tx.get(memberRef)]);
     const fresh = userSchema.parse(userSnap.data());
     const price = orgSchema.parse(orgSnap.data()).prices.streakFreeze;
-    if (fresh.streakFreezes >= MAX_STREAK_FREEZES) throw new HttpsError('failed-precondition', `You already have ${MAX_STREAK_FREEZES} streak freezes, the most you can hold.`);
-    if (fresh.xpTotal < price) throw new HttpsError('failed-precondition', `A streak freeze costs ${price} XP and you have ${fresh.xpTotal}.`);
+    if (fresh.streakFreezes >= MAX_STREAK_FREEZES) throw new HttpsError('failed-precondition', `You already have ${MAX_STREAK_FREEZES} rain days, the most you can hold.`);
+    if (fresh.xpTotal < price) throw new HttpsError('failed-precondition', `A rain day costs ${price} XP and you have ${fresh.xpTotal}.`);
     spendXp(tx, {
       orgId,
       eventId: `freeze_${uid}_${now.getTime()}`,
       userId: uid,
       price,
-      label: 'Streak freeze',
+      label: 'Rain day',
       date: today,
       weeklyXp: (memberSnap.get('weeklyXp') as number | undefined) ?? 0,
       taskId: null,

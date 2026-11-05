@@ -110,3 +110,15 @@ describe('photo reads', () => {
     await assertFails(demoVisitor().ref(existing).getMetadata());
   });
 });
+
+describe('support screenshots', () => {
+  it('go only in your own folder, as an image up to 1 MB, once; nobody reads them from the app', async () => {
+    await assertSucceeds(upload(foreman(), 'support/f1/t1.jpg', 200 * KB));
+    await assertFails(upload(foreman(), 'support/f1/t1.jpg', 200 * KB)); // Not replaced.
+    await assertFails(upload(foreman(), 'support/f2/t2.jpg', 200 * KB));
+    await assertFails(upload(foreman(), 'support/f1/t3.jpg', 1100 * KB));
+    await assertFails(upload(foreman(), 'support/f1/t4.jpg', 10 * KB, { contentType: 'text/plain' }));
+    await assertFails(foreman().ref('support/f1/t1.jpg').getDownloadURL());
+    await assertFails(env.unauthenticatedContext().storage().ref('support/anon/t5.jpg').put(bytes(KB), jpeg).then((s) => s));
+  });
+});

@@ -378,6 +378,101 @@ describe('setup collections', () => {
     await assertFails(admin().doc(`${paths.org(ORG)}/private/procoreLink`).get());
   });
 
+  it('support tickets: anyone signs in and sends their own, reads only theirs, and can’t change one', async () => {
+    const { serverTimestamp: now } = firebase.firestore.FieldValue;
+    const ticket = (over: Record<string, unknown> = {}) => ({
+      uid: 'f1', orgId: ORG, role: 'foreman', name: 'Grace', email: 'grace@demo.test',
+      message: 'The report won’t send', severity: 'blocking', screenshotPath: null,
+      context: { appVersion: 'abc · 2026-11-05', platform: 'ios', userAgent: 'x', screen: 'Today', viewport: '390x844', online: true, language: 'en', timezone: 'Africa/Kampala', recentErrors: [] },
+      status: 'new', createdAt: now(), ...over,
+    });
+    const tickets = (db: ReturnType<typeof foreman>) => db.collection('supportTickets');
+    await assertSucceeds(tickets(foreman()).doc('t1').set(ticket()));
+    await assertSucceeds(tickets(foreman()).doc('t2').set(ticket({ screenshotPath: 'support/f1/t2.jpg' })));
+    await assertSucceeds(tickets(foreman()).doc('t1').get());
+    await assertFails(tickets(otherForeman()).doc('t1').get());
+    await assertFails(tickets(foreman()).doc('t1').update({ status: 'fixed' }));
+    await assertFails(tickets(foreman()).doc('t1').delete());
+    // As someone else, another company or role, already "fixed", someone else's screenshot, extra fields, too long.
+    await assertFails(tickets(foreman()).doc('t3').set(ticket({ uid: 'f2' })));
+    await assertFails(tickets(foreman()).doc('t3').set(ticket({ orgId: OTHER_ORG })));
+    await assertFails(tickets(foreman()).doc('t3').set(ticket({ role: 'admin' })));
+    await assertFails(tickets(foreman()).doc('t3').set(ticket({ status: 'fixed' })));
+    await assertFails(tickets(foreman()).doc('t3').set(ticket({ screenshotPath: 'support/f2/t3.jpg' })));
+    await assertFails(tickets(foreman()).doc('t3').set(ticket({ priority: 'urgent' })));
+    await assertFails(tickets(foreman()).doc('t3').set(ticket({ message: 'x'.repeat(2001) })));
+    await assertFails(env.unauthenticatedContext().firestore().collection('supportTickets').doc('t4').set(ticket({ uid: 'anon' })));
+  });
+
+  it('dashboard: admins and the company’s paired TVs read the summary; nobody writes it', async () => {
+    const live = `${paths.dashboard(ORG)}/live`;
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc(live).set({ week: '2026-W45', projects: [] });
+      await ctx.firestore().doc(`${paths.dashboard(ORG)}/state`).set({ nextAt: 0 });
+    });
+    const tv = () => as('tv1', { displayOrgId: ORG });
+    await assertSucceeds(admin().doc(live).get());
+    // A TV needs its record: without it (unpaired), its old sign-in reads nothing.
+    await assertFails(tv().doc(live).get());
+    await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc(`${paths.displays(ORG)}/tv1`).set({ name: 'Reception', view: 'grid', seconds: 15, from: '06:00', to: '18:00', lastSeenAt: null }));
+    await assertSucceeds(tv().doc(live).get());
+    // A TV is not a member: nothing else in the company, and not another company's dashboard.
+    await assertFails(tv().doc(paths.org(ORG)).get());
+    await assertFails(tv().doc(`${paths.users(ORG)}/f1`).get());
+    await assertFails(as('tv2', { displayOrgId: OTHER_ORG }).doc(live).get());
+    await assertFails(foreman().doc(live).get());
+    await assertFails(outsider().doc(live).get());
+    await assertFails(admin().doc(`${paths.dashboard(ORG)}/state`).get());
+    await assertFails(admin().doc(live).set({ week: 'x' }));
+    await assertFails(tv().doc(live).update({ week: 'x' }));
+  });
+
+  it('TVs: admins change their settings; a TV reads only its own and says when it was on; codes are private', async () => {
+    const reception = `${paths.displays(ORG)}/tv1`;
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc(reception).set({ name: 'Reception', view: 'grid', seconds: 15, from: '06:00', to: '18:00', lastSeenAt: null });
+      await ctx.firestore().doc(`${paths.displays(ORG)}/tv2`).set({ name: 'Office', view: 'all', seconds: 15, from: '06:00', to: '18:00', lastSeenAt: null });
+      await ctx.firestore().doc(`${paths.tvPairings}/123456`).set({ uid: 'tv9', expiresAt: Timestamp.now(), pairedOrgId: null });
+    });
+    const tv = () => as('tv1', { displayOrgId: ORG });
+    await assertSucceeds(admin().doc(reception).update({ name: 'Front desk', view: 'slides', seconds: 30, from: '07:00', to: '17:30' }));
+    await assertFails(admin().doc(reception).update({ view: 'wall' }));
+    await assertFails(admin().doc(reception).update({ seconds: 5 }));
+    await assertFails(admin().doc(reception).update({ from: '7am' }));
+    await assertFails(admin().doc(reception).update({ pairedById: 'a1' }));
+    await assertFails(siteManager().doc(reception).get());
+    await assertFails(siteManager().doc(reception).update({ name: 'Mine' }));
+    await assertFails(admin().doc(`${paths.displays(ORG)}/tv3`).set({ name: 'Sneaky' }));
+    await assertSucceeds(tv().doc(reception).get());
+    await assertSucceeds(tv().doc(reception).update({ lastSeenAt: serverTimestamp() }));
+    await assertFails(tv().doc(reception).update({ view: 'all' }));
+    await assertFails(tv().doc(`${paths.displays(ORG)}/tv2`).get());
+    await assertSucceeds(as('tv9', {}).doc(`${paths.tvPairings}/123456`).get());
+    await assertFails(as('tv8', {}).doc(`${paths.tvPairings}/123456`).get());
+    await assertFails(as('tv9', {}).doc(`${paths.tvPairings}/123456`).update({ pairedOrgId: ORG }));
+  });
+
+  it('dashboard charts: admins make and change the settings, never the counts; paired TVs read them', async () => {
+    const charts = (db: ReturnType<typeof admin>) => db.collection(paths.dashCharts(ORG));
+    const chart = (over: Record<string, unknown> = {}) => ({
+      title: 'Near misses', formId: 'hs-check', fieldId: 'nearMisses', fieldLabel: 'Near misses', fieldType: 'number',
+      kind: 'weekly', answer: null, sum: 'total', projectId: null, colour: 'coral', createdById: 'a1', createdAt: serverTimestamp(), ...over,
+    });
+    await assertSucceeds(charts(admin()).doc('c1').set(chart()));
+    await assertSucceeds(charts(admin()).doc('c1').update({ title: 'Near misses reported', kind: 'line' }));
+    await assertFails(charts(admin()).doc('c1').update({ stats: { weeks: {} } }));
+    await assertFails(charts(admin()).doc('c2').set({ ...chart(), stats: { weeks: {} } }));
+    await assertFails(charts(admin()).doc('c2').set(chart({ kind: 'split' }))); // A split needs a pick list.
+    await assertFails(charts(admin()).doc('c2').set(chart({ colour: 'purple' })));
+    await assertFails(charts(admin()).doc('c2').set(chart({ createdById: 'someone-else' })));
+    await assertFails(charts(siteManager()).doc('c2').set(chart({ createdById: 'sm1' })));
+    await assertFails(charts(siteManager()).doc('c1').get());
+    await assertFails(as('tv1', { displayOrgId: ORG }).doc(`${paths.dashCharts(ORG)}/c1`).get());
+    await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc(`${paths.displays(ORG)}/tv1`).set({ name: 'Reception' }));
+    await assertSucceeds(as('tv1', { displayOrgId: ORG }).doc(`${paths.dashCharts(ORG)}/c1`).get());
+    await assertSucceeds(charts(admin()).doc('c1').delete());
+  });
+
   it('admins can switch the open leagues on and off; nobody else can', async () => {
     await assertSucceeds(admin().doc(paths.org(ORG)).update({ openLeague: true }));
     await assertSucceeds(admin().doc(paths.org(ORG)).update({ openLeague: false }));
@@ -398,8 +493,8 @@ describe('setup collections', () => {
     await assertFails(org(foreman()).update({ prices: { lessonRetry: 0, streakFreeze: 0 } }));
   });
 
-  it('admins can rename the company, and change nothing else on it', async () => {
-    await assertSucceeds(admin().doc(paths.org(ORG)).update({ name: 'New name' }));
+  it('nobody can rename the company once it’s made (a support ticket asks for it), nor change its XP cap', async () => {
+    await assertFails(admin().doc(paths.org(ORG)).update({ name: 'New name' }));
     await assertFails(admin().doc(paths.org(ORG)).update({ dailyXpCap: 99999 }));
     await assertFails(siteManager().doc(paths.org(ORG)).update({ name: 'Mine' }));
   });

@@ -20,6 +20,17 @@ service firebase.storage {
       return firestore.get(/databases/(default)/documents/orgs/$(orgId)/tasks/$(taskId)).data;
     }
 
+    // A screenshot with a support ticket: your own folder, an image, once, up to 1 MB. Nobody
+    // reads it from the app (the back-of-house tool uses the Admin SDK).
+    match /support/{userId}/{fileName} {
+      allow create: if request.auth != null
+        && request.auth.uid == userId
+        && resource == null
+        && fileName.matches('[A-Za-z0-9_-]+[.]jpg')
+        && request.resource.contentType.matches('image/.*')
+        && request.resource.size <= 1024 * 1024;
+    }
+
     match /orgs/{orgId}/zones/{zoneId}/submissions/{submissionId}/{photoId} {
       allow read: if inOrg(orgId);
 

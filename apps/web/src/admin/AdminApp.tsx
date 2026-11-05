@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react';
+import { orgSchema, paths } from '@site-streak/shared';
+import { useDocData } from '../data/useFirestore';
 import { BottomNav, type NavTab } from '../shell/BottomNav';
 import { MeScreen } from '../shell/SimpleScreens';
 import { AssignScreen } from '../foreman/AssignScreen';
+import { ChartIcon } from '../ui/Icons';
 import { CompanyScreen } from './CompanyScreen';
 import { FormsScreen } from './FormsScreen';
 import { PeopleScreen } from './PeopleScreen';
+import { SupportButton } from '../support/SupportButton';
 
 type AdminTab = 'company' | 'forms' | 'assign' | 'people' | 'me';
 
@@ -16,7 +20,49 @@ const ADMIN_TABS: NavTab<AdminTab>[] = [
   { id: 'me', label: 'Me', icon: 'M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4 21a8 8 0 0 1 16 0' },
 ];
 
-/** The company admin's app: projects and zones, tasks (forms and lessons), assigning tasks to anyone, and people. */
+/** The menu down the left on a computer, in place of the tab bar. */
+function SideNav({ orgId, active, onChange }: { orgId: string; active: AdminTab; onChange: (tab: AdminTab) => void }) {
+  const { data: org } = useDocData(paths.org(orgId), orgSchema);
+  return (
+    <nav className="sticky top-0 hidden h-dvh flex-col gap-1 border-r-2 border-card-line bg-white px-4 py-6 lg:flex" aria-label="Admin">
+      <div className="mb-6 flex items-center gap-3 px-2">
+        <span className="grid size-11 shrink-0 place-items-center rounded-btn bg-yellow text-xl font-black shadow-chunky-yellow">{org?.name.charAt(0).toUpperCase()}</span>
+        <span className="min-w-0">
+          <span className="block truncate font-black">{org?.name}</span>
+          <span className="block text-sm font-bold text-muted">Admin</span>
+        </span>
+      </div>
+      {ADMIN_TABS.map((t) => {
+        const on = t.id === active;
+        return (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => onChange(t.id)}
+            aria-current={on ? 'page' : undefined}
+            className={`flex min-h-12 items-center gap-3 rounded-btn px-3 text-left ${on ? 'bg-ink font-black text-white' : 'font-bold text-muted hover:bg-cream'}`}
+          >
+            <svg width="22" height="22" viewBox="0 0 24 24" fill={on ? '#FFC93C' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d={t.icon} />
+            </svg>
+            {t.label}
+          </button>
+        );
+      })}
+      <span className="flex-1" />
+      <a href="/dashboard" target="_blank" rel="noopener" className="flex min-h-12 items-center gap-3 rounded-btn border-2 border-card-line px-3 font-black hover:bg-cream">
+        <ChartIcon size={22} />
+        Company dashboard
+      </a>
+    </nav>
+  );
+}
+
+/**
+ * The company admin's app: projects and zones, tasks (forms and lessons), assigning tasks to
+ * anyone, and people. Admins mostly work on a computer, so on a wide screen it has a menu
+ * down the left and wider pages; on a phone, the same screens with the tab bar.
+ */
 export function AdminApp({ orgId, uid }: { orgId: string; uid: string }) {
   const [tab, setTab] = useState<AdminTab>('company');
   useEffect(() => {
@@ -24,15 +70,21 @@ export function AdminApp({ orgId, uid }: { orgId: string; uid: string }) {
   }, [tab]);
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-[430px] flex-col">
-      <main className="flex flex-1 flex-col pt-[env(safe-area-inset-top)]">
-        {tab === 'company' && <CompanyScreen orgId={orgId} />}
-        {tab === 'forms' && <FormsScreen orgId={orgId} />}
-        {tab === 'assign' && <AssignScreen orgId={orgId} uid={uid} />}
-        {tab === 'people' && <PeopleScreen orgId={orgId} uid={uid} />}
-        {tab === 'me' && <MeScreen />}
-      </main>
-      <BottomNav tabs={ADMIN_TABS} active={tab} onChange={setTab} />
+    <div className="min-h-dvh lg:grid lg:grid-cols-[260px_1fr]">
+      <SideNav orgId={orgId} active={tab} onChange={setTab} />
+      <div className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col lg:max-w-[1120px] lg:px-6 lg:py-4">
+        <main className="flex flex-1 flex-col pt-[env(safe-area-inset-top)]">
+          {tab === 'company' && <CompanyScreen orgId={orgId} />}
+          {tab === 'forms' && <FormsScreen orgId={orgId} />}
+          {tab === 'assign' && <AssignScreen orgId={orgId} uid={uid} />}
+          {tab === 'people' && <PeopleScreen orgId={orgId} uid={uid} />}
+          {tab === 'me' && <MeScreen />}
+        </main>
+        <SupportButton sideNav />
+        <div className="sticky bottom-0 z-10 lg:hidden">
+          <BottomNav tabs={ADMIN_TABS} active={tab} onChange={setTab} />
+        </div>
+      </div>
     </div>
   );
 }

@@ -4,6 +4,10 @@ import { registerSW } from 'virtual:pwa-register';
 import { App } from './App';
 import { AuthProvider } from './auth/AuthProvider';
 import './index.css';
+import { installErrorLog } from './support/errorLog';
+
+// Remember the last few errors, to send with a support ticket.
+installErrorLog();
 
 // Installed apps check for a new version on launch, whenever they come back to the
 // front, and hourly. With autoUpdate the new version takes over and the page reloads.

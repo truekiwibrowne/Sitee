@@ -16,9 +16,13 @@ export const recurringTaskId = (date: string, templateId: string, dueTime: strin
 export const ZONE_ROLES: readonly Role[] = ['foreman', 'siteManager'];
 
 type Person = { id: string; role: Role; projectIds: string[]; zoneIds: string[] };
-type Form = Pick<TaskTemplate, 'name' | 'role' | 'xp' | 'dueTimes' | 'allowEarly' | 'frequency' | 'weekdays' | 'monthDays' | 'yearDates' | 'onceDate'> & {
-  id: string;
-};
+type Form = Pick<TaskTemplate, 'name' | 'role' | 'xp' | 'dueTimes' | 'allowEarly' | 'frequency' | 'weekdays' | 'monthDays' | 'yearDates' | 'onceDate'> &
+  Partial<Pick<TaskTemplate, 'alsoRoles' | 'lesson'>> & {
+    id: string;
+  };
+
+/** Whether a form makes tasks for this person: their role (lessons can be for several roles). */
+const formIsFor = (f: Form, p: Person) => p.role === f.role || (f.alsoRoles ?? []).includes(p.role);
 
 /** The places (zones, or the whole project) a person does a form in. */
 export function placesFor(p: Person, projectZoneIds: string[]): (string | null)[] {
@@ -47,8 +51,10 @@ export function planTasks(opts: {
     const slots = f.dueTimes.length ? f.dueTimes : [null];
     for (let date = opts.from; date <= opts.to; date = addDays(date, 1)) {
       if (!formRunsOn(f, date)) continue;
-      for (const p of onProject.filter((p) => p.role === f.role)) {
-        for (const zoneId of placesFor(p, opts.projectZoneIds)) {
+      for (const p of onProject.filter((p) => formIsFor(f, p))) {
+        // A lesson is once per person (on their first project, not per zone); forms are per place.
+        const places = f.lesson ? (p.projectIds[0] === projectId ? [null] : []) : placesFor(p, opts.projectZoneIds);
+        for (const zoneId of places) {
           slots.forEach((dueTime, s) => {
             planned.push({
               id: recurringTaskId(date, f.id, dueTime, zoneId, p.id),

@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard concepts</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap">
+<style>
+  /* Concepts for the company dashboard and TV page (docs/DASHBOARD.md). Reference only, not production code. */
+  :root {
+    --cream: #FFF7E8; --line: #F1E6CF; --ink: #24324A; --ink-shadow: #0F1726; --muted: #5A6478;
+    --yellow: #FFC93C; --yellow-shadow: #D69E00; --teal: #2BB3A3; --teal-shadow: #17766C;
+    --coral: #FF7A59; --coral-shadow: #C2410C; --locked: #E6E1D6; --sky: #8EC9F2; --sky-shadow: #4F93C4;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #EDE4D1; color: var(--ink); font-family: 'Nunito', system-ui, sans-serif; font-weight: 700; }
+  header.bar { position: sticky; top: 0; z-index: 5; background: var(--ink); color: var(--cream); padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  header.bar h1 { margin: 0 12px 0 0; font-size: 18px; font-weight: 900; }
+  .tab { min-height: 40px; border: 2px solid #3A4A66; background: transparent; color: var(--cream); font: inherit; font-weight: 800; font-size: 14px; border-radius: 12px; padding: 0 12px; cursor: pointer; }
+  .tab[aria-pressed="true"] { background: var(--yellow); border-color: var(--yellow); color: var(--ink); box-shadow: 0 3px 0 var(--yellow-shadow); }
+  .spacer { flex: 1; }
+  main { padding: 16px; max-width: 1600px; margin: 0 auto; }
+  .note { max-width: 1100px; margin: 0 auto 12px; font-size: 15px; color: var(--muted); }
+  .note b { color: var(--ink); }
+  .frame { position: relative; width: 100%; border-radius: 14px; overflow: hidden; box-shadow: 0 0 0 10px #1A1A1A, 0 20px 40px rgba(0,0,0,.25); margin: 10px auto 40px; background: #000; }
+  .frame.pc { box-shadow: 0 0 0 2px #C9C2B3, 0 16px 30px rgba(0,0,0,.15); border-radius: 10px; }
+  .stage { position: absolute; top: 0; left: 0; transform-origin: 0 0; overflow: hidden; }
+
+  /* ---- TV themes ---- */
+  .tv { width: 1920px; height: 1080px; --bg: var(--cream); --card: #FFFFFF; --cl: var(--line); --tx: var(--ink); --mu: var(--muted); --track: #F3EBDA;
+        background: var(--bg); color: var(--tx); padding: 36px 44px 28px; display: flex; flex-direction: column; gap: 24px; }
+  .tv.dark { --bg: #1A2436; --card: #24324A; --cl: #34466A; --tx: #FFF7E8; --mu: #A9B3C6; --track: #1A2436; }
+  .tvhead { display: flex; align-items: center; gap: 20px; height: 70px; }
+  .logo { width: 64px; height: 64px; border-radius: 18px; background: var(--yellow); box-shadow: 0 5px 0 var(--yellow-shadow); display: grid; place-items: center; font-size: 30px; font-weight: 900; color: var(--ink); }
+  .tvhead h2 { margin: 0; font-size: 40px; font-weight: 900; line-height: 1; }
+  .tvhead .sub { font-size: 22px; color: var(--mu); }
+  .live { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 900; color: var(--teal); }
+  .live i { width: 14px; height: 14px; border-radius: 50%; background: var(--teal); animation: pulse 2s infinite; }
+  .clock { font-size: 44px; font-weight: 900; font-variant-numeric: tabular-nums; }
+  @keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: .3 } }
+
+  .tile { --s: 1; background: var(--card); border: 3px solid var(--cl); border-radius: 28px; padding: calc(var(--s) * 26px) calc(var(--s) * 30px); display: flex; flex-direction: column; gap: calc(var(--s) * 14px); min-height: 0; overflow: hidden; position: relative; }
+  .tile h3 { margin: 0; font-size: calc(var(--s) * 26px); font-weight: 900; display: flex; align-items: center; gap: 12px; }
+  .tile h3 small { font-size: calc(var(--s) * 18px); color: var(--mu); font-weight: 800; margin-left: auto; }
+  .kicker { font-size: calc(var(--s) * 16px); letter-spacing: .08em; text-transform: uppercase; color: var(--mu); font-weight: 900; }
+
+  .lb { display: flex; flex-direction: column; gap: calc(var(--s) * 8px); }
+  .lbrow { display: grid; grid-template-columns: calc(var(--s)*44px) calc(var(--s)*54px) 1fr auto calc(var(--s)*30px); align-items: center; gap: calc(var(--s)*14px); padding: calc(var(--s)*6px) calc(var(--s)*12px); border-radius: 16px; font-size: calc(var(--s)*26px); font-weight: 900; }
+  .lbrow.top { background: color-mix(in srgb, var(--yellow) 22%, transparent); }
+  .rank { width: calc(var(--s)*40px); height: calc(var(--s)*40px); border-radius: 50%; display: grid; place-items: center; font-size: calc(var(--s)*20px); background: var(--track); }
+  .r1 { background: var(--yellow); color: var(--ink); box-shadow: 0 3px 0 var(--yellow-shadow); }
+  .r2 { background: #D9DEE6; color: var(--ink); box-shadow: 0 3px 0 #9AA4B2; }
+  .r3 { background: #E8B07A; color: var(--ink); box-shadow: 0 3px 0 #B0753F; }
+  .xp { font-variant-numeric: tabular-nums; }
+  .up { color: var(--teal); font-size: .8em; } .down { color: var(--coral); font-size: .8em; } .same { color: var(--mu); font-size: .8em; }
+
+  .bars { display: flex; flex-direction: column; gap: calc(var(--s)*18px); }
+  .pbar .lbl { display: flex; justify-content: space-between; font-size: calc(var(--s)*22px); font-weight: 900; margin-bottom: 6px; }
+  .pbar .lbl span:last-child { color: var(--mu); }
+  .track { height: calc(var(--s)*26px); background: var(--track); border-radius: 999px; overflow: hidden; border: 2px solid var(--cl); }
+  .fill { height: 100%; border-radius: 999px; background: var(--teal); box-shadow: inset 0 -5px 0 var(--teal-shadow); animation: grow 1.4s ease-out both; transform-origin: left; }
+  @keyframes grow { from { transform: scaleX(0) } to { transform: scaleX(1) } }
+
+  .big { font-size: calc(var(--s) * 96px); font-weight: 900; line-height: .95; font-variant-numeric: tabular-nums; }
+  .bigsub { font-size: calc(var(--s) * 22px); color: var(--mu); font-weight: 800; }
+  .row { display: flex; gap: calc(var(--s)*20px); align-items: center; }
+  .flame { font-size: calc(var(--s)*24px); }
+  .streak { display: grid; grid-template-columns: calc(var(--s)*46px) 1fr auto; gap: 12px; align-items: center; font-size: calc(var(--s)*24px); font-weight: 900; }
+  .pill { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; padding: 4px 14px; border-radius: 999px; background: var(--coral); color: #fff; box-shadow: 0 3px 0 var(--coral-shadow); font-variant-numeric: tabular-nums; }
+  .dots { display: flex; gap: 8px; }
+  .dots i { width: calc(var(--s)*22px); height: calc(var(--s)*22px); border-radius: 50%; background: var(--teal); }
+  .dots i.miss { background: var(--coral); } .dots i.todo { background: var(--track); border: 2px solid var(--cl); }
+  .feed { height: 64px; border-radius: 20px; background: var(--ink); color: var(--cream); display: flex; align-items: center; gap: 16px; padding: 0 24px; font-size: 24px; font-weight: 800; overflow: hidden; white-space: nowrap; }
+  .tv.dark .feed { background: #0F1726; }
+  .feed .tag { background: var(--yellow); color: var(--ink); padding: 4px 14px; border-radius: 12px; font-weight: 900; flex: none; }
+  .feed .scroll { display: inline-flex; gap: 60px; animation: ticker 40s linear infinite; }
+  @keyframes ticker { from { transform: translateX(0) } to { transform: translateX(-50%) } }
+  .progress-dots { position: absolute; bottom: calc(var(--s)*18px); right: calc(var(--s)*26px); display: flex; gap: 8px; }
+  .progress-dots i { width: 14px; height: 14px; border-radius: 50%; background: var(--cl); }
+  .progress-dots i.on { background: var(--yellow); width: 34px; border-radius: 8px; }
+  .fade { animation: fadein .6s ease-out both; }
+  @keyframes fadein { from { opacity: 0; transform: translateY(14px) } to { opacity: 1; transform: none } }
+  .cbar { animation: rise 1.2s ease-out both; transform-origin: bottom; transform-box: fill-box; }
+  @keyframes rise { from { transform: scaleY(0) } to { transform: scaleY(1) } }
+  .spot-line { display: flex; gap: 12px; align-items: center; font-size: calc(var(--s)*21px); padding: calc(var(--s)*5px) 0; border-bottom: 2px dashed var(--cl); }
+  .chip { padding: 2px 12px; border-radius: 10px; font-size: .8em; font-weight: 900; background: var(--teal); color: #fff; }
+  .chip.q { background: var(--sky); color: var(--ink); } .chip.hs { background: var(--coral); }
+
+  /* ---- Admin (desktop) ---- */
+  .pcpage { width: 1440px; height: 900px; background: var(--cream); display: grid; grid-template-columns: 240px 1fr; color: var(--ink); }
+  .side { background: #FFFFFF; border-right: 2px solid var(--line); padding: 24px 16px; display: flex; flex-direction: column; gap: 6px; }
+  .side .brand { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 900; margin-bottom: 18px; }
+  .side .brand .logo { width: 40px; height: 40px; font-size: 18px; border-radius: 12px; box-shadow: 0 3px 0 var(--yellow-shadow); }
+  .nav { min-height: 44px; display: flex; align-items: center; padding: 0 14px; border-radius: 12px; font-weight: 800; color: var(--muted); }
+  .nav.on { background: var(--ink); color: #fff; }
+  .content { padding: 26px 32px; display: flex; flex-direction: column; gap: 18px; overflow: hidden; }
+  .content h2 { margin: 0; font-size: 30px; font-weight: 900; }
+  .card { background: #fff; border: 2px solid var(--line); border-radius: 18px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+  .card h4 { margin: 0; font-size: 18px; font-weight: 900; }
+  .btn { min-height: 44px; border: 0; border-radius: 14px; padding: 0 18px; font: inherit; font-weight: 900; font-size: 15px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+  .btn.y { background: var(--yellow); color: var(--ink); box-shadow: 0 4px 0 var(--yellow-shadow); }
+  .btn.k { background: var(--ink); color: #fff; box-shadow: 0 4px 0 var(--ink-shadow); }
+  .btn.g { background: #fff; color: var(--ink); border: 2px solid var(--line); box-shadow: 0 4px 0 var(--locked); }
+  .tvrow { display: grid; grid-template-columns: 50px 1fr auto auto; gap: 14px; align-items: center; padding: 10px 12px; border: 2px solid var(--line); border-radius: 14px; background: var(--cream); }
+  .tvicon { width: 50px; height: 34px; border-radius: 6px; background: var(--ink); border: 3px solid #0F1726; position: relative; }
+  .tvicon::after { content: ''; position: absolute; bottom: -9px; left: 16px; width: 12px; height: 5px; background: #0F1726; border-radius: 2px; }
+  .ok { color: var(--teal-shadow); font-weight: 900; } .off { color: var(--muted); font-weight: 900; }
+  .code { display: flex; gap: 8px; }
+  .code span { width: 48px; height: 58px; border: 2px solid var(--line); border-radius: 12px; background: var(--cream); display: grid; place-items: center; font-size: 28px; font-weight: 900; }
+  .layouts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .lay { border: 3px solid var(--line); border-radius: 16px; padding: 10px; background: var(--cream); display: flex; flex-direction: column; gap: 8px; font-weight: 900; font-size: 15px; }
+  .lay.on { border-color: var(--teal); background: #E3F5F2; }
+  .lay .mini { aspect-ratio: 16/9; background: var(--ink); border-radius: 8px; padding: 6px; display: grid; gap: 4px; }
+  .lay .mini b { background: #3A4A66; border-radius: 4px; display: block; }
+  .lay .mini b.y { background: var(--yellow); }
+  .lay small { color: var(--muted); font-weight: 700; font-size: 13px; }
+  .tlist { display: flex; flex-direction: column; gap: 6px; }
+  .titem { display: grid; grid-template-columns: 22px 26px 1fr auto; gap: 10px; align-items: center; min-height: 44px; padding: 0 12px; border: 2px solid var(--line); border-radius: 12px; background: var(--cream); font-weight: 800; }
+  .titem .grip { color: var(--muted); letter-spacing: -2px; }
+  .box { width: 24px; height: 24px; border-radius: 7px; border: 2px solid var(--ink); display: grid; place-items: center; font-size: 15px; }
+  .box.on { background: var(--ink); color: #fff; }
+  .field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 800; color: var(--muted); }
+  .input { min-height: 44px; border: 2px solid var(--line); border-radius: 12px; background: #fff; display: flex; align-items: center; padding: 0 12px; font-size: 16px; color: var(--ink); font-weight: 800; justify-content: space-between; }
+  .seg { display: flex; gap: 6px; flex-wrap: wrap; }
+  .seg span { min-height: 44px; display: inline-flex; align-items: center; padding: 0 14px; border-radius: 12px; border: 2px solid var(--line); background: #fff; font-weight: 900; }
+  .seg span.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+  /* ---- Ways ---- */
+  .ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; max-width: 1100px; margin: 0 auto 40px; }
+  .way { background: #fff; border: 2px solid var(--line); border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+  .way h4 { margin: 0; font-size: 20px; font-weight: 900; }
+  .way p, .way li { margin: 0; font-size: 15px; color: var(--muted); font-weight: 700; }
+  .way ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+  .way .tag { align-self: flex-start; font-size: 13px; font-weight: 900; padding: 3px 10px; border-radius: 999px; background: #E3F5F2; color: var(--teal-shadow); }
+  .way .tag.warn { background: #FFE9E1; color: var(--coral-shadow); }
+  .way svg { width: 100%; height: auto; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<header class="bar">
+  <h1>Dashboard concepts</h1>
+  <button class="tab" data-view="grid">A · Grid + rotating</button>
+  <button class="tab" data-view="slides">B · Slides</button>
+  <button class="tab" data-view="all">C · All tiles</button>
+  <button class="tab" data-view="pair">TV: pairing</button>
+  <button class="tab" data-view="sleep">TV: after hours</button>
+  <button class="tab" data-view="admin">Admin: TVs</button>
+  <button class="tab" data-view="charts">Admin: chart builder</button>
+  <button class="tab" data-view="ways">Getting it on the TV</button>
+  <span class="spacer"></span>
+  <button class="tab" id="theme" aria-pressed="false">TV dark theme</button>
+</header>
+<main>
+  <p class="note" id="note"></p>
+  <div id="out"></div>
+</main>
+
+<script>
+// ---------- Sample data (made up) ----------
+const CHAR = {
+  brix:  { body: '#E2674A', hat: true },  blocx: { body: '#B9B4A8' }, plank: { body: '#D9A066' },
+  bolt:  { body: '#8A99AD' }, mixa: { body: '#2BB3A3' }, cona: { body: '#FF7A59', cone: true },
+};
+const leaders = [
+  ['Grace','brix',1240,1],['Sam','mixa',980,0],['Pat','bolt',910,2],['Nia','cona',875,-1],['Tomas','plank',820,-1],
+  ['Aroha','blocx',790,3],['Ben','brix',744,0],['Lucy','mixa',700,-2],['Mere','cona',655,1],['Raj','plank',610,0],
+];
+const projects = [['Riverside Apartments',23,25],['Harbour Point',16,25],['Northgate School',19,22]];
+const streaks = [['Grace','brix',64],['Pat','bolt',41],['Aroha','blocx',33],['Sam','mixa',28],['Nia','cona',19]];
+const hs = [['Riverside Apartments',100,['','','','','todo']],['Harbour Point',86,['','miss','','','todo']],['Northgate School',94,['','','','','todo']]];
+const nearMiss = [2,4,3,5,2,6,4,7,5,8,6,9];
+const feed = [
+  'Grace finished the Block A daily report · +45 XP', 'Harbour Point passed the Level 3 slab hold point',
+  'Pat kept a 41-day streak', 'Aroha passed “Working at height” · 5 of 5', 'Sam opened a gold lunchbox',
+  'Northgate School: all toolbox talks done today', 'Nia moved up to Gold',
+];
+
+function avatar(id, size) {
+  const c = CHAR[id];
+  const hat = c.hat ? `<path d="M10 22 Q32 2 54 22 Z" fill="#FFC93C"/><rect x="6" y="20" width="52" height="6" rx="3" fill="#D69E00"/>` : '';
+  const shape = c.cone
+    ? `<path d="M32 6 L54 58 H10 Z" fill="${c.body}"/><rect x="18" y="34" width="28" height="6" fill="#fff"/>`
+    : `<rect x="8" y="${c.hat ? 22 : 10}" width="48" height="${c.hat ? 38 : 48}" rx="12" fill="${c.body}"/>`;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">${shape}${hat}
+    <circle cx="25" cy="44" r="4.5" fill="#fff"/><circle cx="39" cy="44" r="4.5" fill="#fff"/>
+    <circle cx="26" cy="45" r="2.3" fill="#24324A"/><circle cx="40" cy="45" r="2.3" fill="#24324A"/></svg>`;
+}
+function brix(size, mood) {
+  const eyes = mood === 'sleep'
+    ? `<path d="M38 70 q8 6 16 0 M66 70 q8 6 16 0" stroke="#24324A" stroke-width="5" fill="none" stroke-linecap="round"/>`
+    : `<circle cx="46" cy="70" r="9" fill="#fff"/><circle cx="74" cy="70" r="9" fill="#fff"/><circle cx="48" cy="72" r="4.5" fill="#24324A"/><circle cx="76" cy="72" r="4.5" fill="#24324A"/>
+       <path d="M48 88 q12 10 24 0" stroke="#24324A" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 120 120" aria-hidden="true">
+    <rect x="16" y="38" width="88" height="74" rx="18" fill="#E2674A"/><path d="M16 62 H104 M16 86 H104 M60 38 V62 M38 62 V86 M82 62 V86 M60 86 V112" stroke="#C2410C" stroke-width="3" opacity=".45"/>
+    <path d="M18 40 Q60 0 102 40 Z" fill="#FFC93C"/><rect x="8" y="36" width="104" height="10" rx="5" fill="#D69E00"/>${eyes}</svg>`;
+}
+
+// ---------- Tiles ----------
+const T = {
+  leaderboard: (n = 10) => `<div class="kicker">This week</div><h3>Leaderboard <small>resets Monday</small></h3>
+    <div class="lb">${leaders.slice(0, n).map(([name, c, xp, d], i) => `
+      <div class="lbrow ${i < 3 ? 'top' : ''}"><span class="rank ${i < 3 ? 'r' + (i + 1) : ''}">${i + 1}</span>${avatar(c, 50)}
+      <span>${name}</span><span class="xp" data-count="${xp}">${xp} XP</span>
+      <span class="${d > 0 ? 'up' : d < 0 ? 'down' : 'same'}">${d > 0 ? '▲' : d < 0 ? '▼' : '–'}</span></div>`).join('')}</div>`,
+  today: () => {
+    const done = projects.reduce((a, p) => a + p[1], 0), due = projects.reduce((a, p) => a + p[2], 0);
+    return `<div class="kicker">Today</div><h3>Tasks done <small>${done} of ${due}</small></h3>
+      <div class="row" style="gap:28px">${ring(Math.round(done / due * 100))}<div class="bars" style="flex:1;min-width:0">${projects.map(([n, d, t]) =>
+        `<div class="pbar"><div class="lbl"><span>${n}</span><span>${d}/${t}</span></div><div class="track"><div class="fill" style="width:${d / t * 100}%"></div></div></div>`).join('')}</div></div>`;
+  },
+  streaks: () => `<div class="kicker">Keep it going</div><h3>Longest streaks</h3>
+    ${streaks.map(([n, c, d]) => `<div class="streak">${avatar(c, 46)}<span>${n}</span><span class="pill">🔥 ${d} days</span></div>`).join('')}`,
+  hs: () => `<div class="kicker">Health &amp; safety</div><h3>H&amp;S on time <small>this week</small></h3>
+    ${hs.map(([n, pct, days]) => `<div style="display:flex;flex-direction:column;gap:6px"><div class="row" style="justify-content:space-between"><span style="font-size:calc(var(--s)*22px);font-weight:900">${n}</span><b style="font-size:calc(var(--s)*28px)">${pct}%</b></div>
+      <span class="dots">${days.map((d) => `<i class="${d}"></i>`).join('')}</span></div>`).join('')}`,
+  lessons: () => `<div class="kicker">Learning</div><h3>Lessons passed</h3>
+    <div class="row"><div><div class="big" data-count="23">23</div><div class="bigsub">this week · 4 still to take</div></div>
+    <div style="flex:1">${spark([6, 9, 7, 12, 10, 15, 14, 18, 16, 21, 19, 23], 'var(--sky-shadow)')}</div></div>`,
+  nearMiss: () => `<div class="kicker">Your chart · “H&amp;S daily check” → Near misses reported</div><h3>Near misses reported <small>per week, all projects</small></h3>
+    ${barChart(nearMiss)}<div class="bigsub">Reporting near misses is good: up from 2 to 9 a week in 12 weeks.</div>`,
+  daysSince: () => `<div class="kicker">Your chart · “Incident report” → Lost-time injury = Yes</div><h3>Days without a lost-time injury</h3>
+    <div class="row" style="flex:1"><div class="big" style="font-size:calc(var(--s)*180px);color:var(--teal)" data-count="41">41</div>
+    <div class="bigsub" style="font-size:calc(var(--s)*28px)">days<br>Record: 112</div></div>`,
+  weather: () => `<div class="kicker">Your chart · “Daily report” → Weather</div><h3>Weather this week</h3>
+    <div class="row">${donut([['Fine', 9, '#FFC93C'], ['Showers', 4, '#8EC9F2'], ['Rain', 2, '#4F93C4'], ['Wind', 1, '#C9C2B3']])}</div>`,
+  spotlight: () => `<div class="kicker">Project spotlight</div><h3>Riverside Apartments <small>23 of 25 done today</small></h3>
+    <div class="row" style="gap:16px">${[['Grace', 'brix', 460], ['Ben', 'brix', 410], ['Lucy', 'mixa', 380]].map(([n, c, x], i) =>
+      `<div class="row" style="gap:10px;flex:1;background:var(--track);border-radius:18px;padding:10px 14px"><span class="rank r${i + 1}">${i + 1}</span>${avatar(c, 46)}<b style="font-size:calc(var(--s)*22px)">${n}<br><span style="color:var(--mu);font-size:.85em">${x} XP</span></b></div>`).join('')}</div>
+    <div class="spot-line"><span class="chip q">Quality</span> Level 3 slab hold point passed · 9:40</div>
+    <div class="spot-line"><span class="chip hs">H&amp;S</span> Toolbox talk: “Working near the crane” · 14 signed</div>
+    <div class="spot-line"><span class="chip">Daily</span> All 6 zone reports in before 4 pm</div>`,
+};
+function ring(pct) {
+  const r = 70, c = 2 * Math.PI * r;
+  return `<svg width="calc(var(--s)*170px)" height="calc(var(--s)*170px)" viewBox="0 0 180 180" style="flex:none;width:calc(var(--s)*170px);height:calc(var(--s)*170px)"><circle cx="90" cy="90" r="${r}" fill="none" stroke="var(--track)" stroke-width="22"/>
+    <circle cx="90" cy="90" r="${r}" fill="none" stroke="var(--teal)" stroke-width="22" stroke-linecap="round" stroke-dasharray="${c * pct / 100} ${c}" transform="rotate(-90 90 90)"/>
+    <text x="90" y="104" text-anchor="middle" font-size="42" font-weight="900" fill="currentColor">${pct}%</text></svg>`;
+}
+function barChart(vals) {
+  const max = Math.max(...vals), w = 800, h = 300, bw = w / vals.length;
+  return `<svg viewBox="0 0 ${w} ${h + 40}" style="width:100%;flex:1;min-height:0">${vals.map((v, i) => {
+    const bh = v / max * (h - 30);
+    return `<rect class="cbar" style="animation-delay:${i * 60}ms" x="${i * bw + 8}" y="${h - bh}" width="${bw - 16}" height="${bh}" rx="10" fill="${i === vals.length - 1 ? 'var(--coral)' : 'var(--sky)'}"/>
+      <text x="${i * bw + bw / 2}" y="${h - bh - 8}" text-anchor="middle" font-size="22" font-weight="900" fill="currentColor">${v}</text>
+      <text x="${i * bw + bw / 2}" y="${h + 30}" text-anchor="middle" font-size="18" font-weight="800" fill="var(--mu)">${i === vals.length - 1 ? 'Now' : 'W' + (i + 1)}</text>`;
+  }).join('')}</svg>`;
+}
+function spark(vals, color) {
+  const max = Math.max(...vals), w = 400, h = 120;
+  const pts = vals.map((v, i) => `${i / (vals.length - 1) * w},${h - v / max * (h - 10)}`).join(' ');
+  return `<svg viewBox="0 0 ${w} ${h + 6}" style="width:100%"><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+function donut(parts) {
+  const total = parts.reduce((a, p) => a + p[1], 0), r = 80, c = 2 * Math.PI * r;
+  let off = 0;
+  const arcs = parts.map(([, v, col]) => { const len = v / total * c; const s = `<circle cx="110" cy="110" r="${r}" fill="none" stroke="${col}" stroke-width="40" stroke-dasharray="${len - 4} ${c}" stroke-dashoffset="${-off}" transform="rotate(-90 110 110)"/>`; off += len; return s; }).join('');
+  return `<svg width="220" height="220" viewBox="0 0 220 220" style="flex:none">${arcs}<text x="110" y="122" text-anchor="middle" font-size="34" font-weight="900" fill="currentColor">${total}</text></svg>
+    <div style="display:flex;flex-direction:column;gap:10px;font-size:calc(var(--s)*24px);font-weight:900">${parts.map(([n, v, col]) => `<span class="row" style="gap:12px"><i style="width:22px;height:22px;border-radius:6px;background:${col}"></i>${n} · ${v} reports</span>`).join('')}</div>`;
+}
+const tile = (key, extra = '', s = 1) => `<section class="tile fade" style="--s:${s};${extra}">${T[key]()}</section>`;
+
+function tvHead() {
+  return `<div class="tvhead"><div class="logo">K</div><div><h2>Kiwi Build Co</h2><div class="sub">Week 45 · Thursday 5 November</div></div>
+    <span class="spacer"></span><span class="live"><i></i>LIVE</span><span class="clock" id="clock">10:24</span></div>`;
+}
+function tvFeed() {
+  const items = feed.map((f) => `<span>⭐ ${f}</span>`).join('');
+  return `<div class="feed"><span class="tag">Just now</span><div style="overflow:hidden;flex:1"><div class="scroll">${items}${items}</div></div></div>`;
+}
+
+// ---------- Views ----------
+const ROTATE = ['spotlight', 'nearMiss', 'daysSince', 'weather', 'lessons'];
+let timer = null, rot = 0;
+const VIEWS = {
+  grid: {
+    note: '<b>A · Fixed grid + rotating tile.</b> The leaderboard and today stay put; the big tile on the right cycles (here every 6 s) through the project spotlight and the admin’s charts. A live feed runs along the bottom.',
+    tv: () => `${tvHead()}
+      <div style="flex:1;display:grid;grid-template-columns:520px 1fr;grid-template-rows:auto 1fr;gap:24px;min-height:0">
+        <section class="tile fade" style="grid-row:1/3">${T.leaderboard(10)}</section>
+        <div style="display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:24px">${tile('today')}${tile('streaks', 'gap:10px')}${tile('hs')}</div>
+        <section class="tile" id="rot" style="--s:1.15"></section>
+      </div>${tvFeed()}`,
+    after: () => { const show = () => { const el = document.getElementById('rot'); if (!el) return; el.innerHTML = `<div class="fade" style="display:flex;flex-direction:column;gap:16px;height:100%">${T[ROTATE[rot % ROTATE.length]]()}</div>${dots(ROTATE.length, rot % ROTATE.length)}`; rot++; }; show(); timer = setInterval(show, 6000); },
+  },
+  slides: {
+    note: '<b>B · Slides.</b> One tile fills the screen at a time, bigger text for a TV across the room. Cycles every 6 s here (the admin sets it). The dots show where it is in the loop.',
+    tv: () => `${tvHead()}<section class="tile" id="slide" style="flex:1;--s:1.7"></section>${tvFeed()}`,
+    after: () => {
+      const order = ['leaderboard', 'today', 'spotlight', 'streaks', 'nearMiss', 'hs', 'daysSince', 'weather', 'lessons'];
+      const show = () => { const el = document.getElementById('slide'); if (!el) return; const k = order[rot % order.length];
+        el.innerHTML = `<div class="fade" style="display:flex;flex-direction:column;gap:22px;height:100%">${k === 'leaderboard' ? podium() : T[k]()}</div>${dots(order.length, rot % order.length)}`; rot++; };
+      show(); timer = setInterval(show, 6000);
+    },
+  },
+  all: {
+    note: '<b>C · All tiles.</b> Everything at once, nothing rotates: only the numbers change as reports come in. Good for a big screen people walk up to; crowded with more than two or three charts.',
+    tv: () => `${tvHead()}
+      <div style="flex:1;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:1fr 1fr;gap:20px;min-height:0">
+        <section class="tile fade" style="grid-row:1/3;--s:.85">${T.leaderboard(10)}</section>
+        ${tile('today', '', .8)}${tile('streaks', 'gap:6px', .8)}${tile('hs', '', .8)}
+        ${tile('nearMiss', '', .8)}${tile('daysSince', '', .8)}${tile('lessons', '', .8)}
+      </div>${tvFeed()}`,
+  },
+  pair: {
+    note: '<b>TV: pairing.</b> What the TV shows the first time it opens the TV page. The admin types the code on the TVs page of the dashboard (from a phone or computer). Works the same in a TV’s browser, on a computer plugged in with HDMI, or on a cast tab.',
+    tv: () => `<div style="flex:1;display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:60px;padding:0 80px">
+      <div style="display:flex;flex-direction:column;gap:28px">
+        <div class="row" style="gap:18px"><div class="logo" style="width:80px;height:80px;font-size:40px">S</div><h2 style="margin:0;font-size:52px;font-weight:900">Site Streak TV</h2></div>
+        <p style="margin:0;font-size:36px;font-weight:800;line-height:1.35">On your phone or computer, open <b>Dashboard → TVs</b> and enter this code:</p>
+        <div class="row" style="gap:16px">${'482913'.split('').map((d, i) => `<span style="width:120px;height:150px;border-radius:26px;background:var(--card);border:4px solid var(--cl);display:grid;place-items:center;font-size:96px;font-weight:900;${i === 3 ? 'margin-left:30px' : ''}">${d}</span>`).join('')}</div>
+        <p style="margin:0;font-size:26px;color:var(--mu)">New code in 9:42 · the TV only ever shows the dashboard</p>
+      </div>
+      <div style="display:grid;place-items:center">${brix(420)}</div></div>`,
+  },
+  sleep: {
+    note: '<b>TV: after hours.</b> Outside the work hours the admin sets, the TV stops listening for updates (saving reads) and Brix sleeps. A slow drift stops the picture burning into the screen. It wakes up by itself in the morning.',
+    tv: () => `<div style="flex:1;display:grid;place-items:center;text-align:center"><div style="display:flex;flex-direction:column;align-items:center;gap:20px;animation:drift 30s ease-in-out infinite alternate">
+      ${brix(300, 'sleep')}<div style="font-size:60px;font-weight:900">Zzz… back at 6:00</div>
+      <div style="font-size:30px;color:var(--mu)">Today: 58 of 72 tasks done · Grace topped the leaderboard</div></div></div>
+      <style>@keyframes drift{from{transform:translate(-120px,-60px)}to{transform:translate(120px,60px)}}</style>`,
+    dark: true,
+  },
+  admin: {
+    note: '<b>Admin: TVs.</b> On the admin’s dashboard (on a computer). Pair a TV with its code, give it a name, choose its layout, tiles, speed and work hours. Changes appear on that TV straight away. <b>Show on this screen</b> opens the TV view full screen on the computer you’re on, for a computer plugged into the TV or for casting a tab.',
+    pc: () => `<aside class="side"><div class="brand"><div class="logo">K</div>Kiwi Build Co</div>
+      <span class="nav">Overview</span><span class="nav">Leaderboard</span><span class="nav">Projects</span><span class="nav">Charts</span><span class="nav on">TVs</span>
+      <span class="spacer"></span><span class="nav">← Back to the app</span></aside>
+      <div class="content"><div class="row" style="gap:12px;justify-content:space-between"><h2>TVs</h2><button class="btn y">▶ Show on this screen</button></div>
+      <div style="display:grid;grid-template-columns:1fr 1.5fr;gap:18px;min-height:0">
+        <div style="display:flex;flex-direction:column;gap:18px">
+          <div class="card"><h4>Your TVs</h4>
+            <div class="tvrow"><span class="tvicon"></span><span><b>Reception</b><br><small style="color:var(--muted)">Grid + rotating · Samsung TV browser</small></span><span class="ok">● Showing</span><button class="btn g">Edit</button></div>
+            <div class="tvrow"><span class="tvicon"></span><span><b>Meeting room</b><br><small style="color:var(--muted)">Slides · laptop on HDMI</small></span><span class="off">● Asleep</span><button class="btn g">Edit</button></div>
+          </div>
+          <div class="card"><h4>Add a TV</h4><p style="margin:0;color:var(--muted);font-size:14px">On the TV, open <b>sitee-eeac7.web.app/tv</b> in its browser (or on the computer plugged into it). Type the code it shows:</p>
+            <div class="code">${'482913'.split('').map((d, i) => `<span style="${i === 3 ? 'margin-left:12px' : ''}">${d}</span>`).join('')}</div>
+            <div class="field">Name it<div class="input">Site office</div></div><button class="btn k" style="align-self:flex-start">Pair this TV</button></div>
+        </div>
+        <div class="card"><h4>Reception · settings</h4>
+          <div class="layouts">
+            <div class="lay on"><div class="mini" style="grid-template-columns:1fr 2fr;grid-template-rows:1fr 1.4fr"><b style="grid-row:1/3"></b><b></b><b class="y"></b></div>Grid + rotating<small>Main tiles stay, one rotates</small></div>
+            <div class="lay"><div class="mini"><b class="y"></b></div>Slides<small>One at a time, full screen</small></div>
+            <div class="lay"><div class="mini" style="grid-template-columns:repeat(4,1fr);grid-template-rows:1fr 1fr"><b style="grid-row:1/3"></b><b></b><b></b><b></b><b></b><b></b><b></b></div>All tiles<small>Everything, nothing moves</small></div>
+          </div>
+          <div class="field">Tiles (drag to reorder)</div>
+          <div class="tlist">${[['Leaderboard', 1, 'fixed'], ['Today', 1, 'fixed'], ['Streaks', 1, 'fixed'], ['H&S on time', 1, 'fixed'], ['Project spotlight', 1, 'rotates'], ['Near misses reported', 1, 'rotates · your chart'], ['Days without a lost-time injury', 1, 'rotates · your chart'], ['Lessons passed', 0, '']].map(([n, on, w]) =>
+            `<div class="titem"><span class="grip">⋮⋮</span><span class="box ${on ? 'on' : ''}">${on ? '✓' : ''}</span><span>${n}</span><small style="color:var(--muted)">${w}</small></div>`).join('')}</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
+            <div class="field">Each rotating tile<div class="seg"><span>10 s</span><span class="on">20 s</span><span>30 s</span></div></div>
+            <div class="field">Work hours<div class="input">6:00 – 18:00 <span>▾</span></div></div>
+            <div class="field">Theme<div class="seg"><span class="on">Light</span><span>Dark</span></div></div>
+          </div>
+          <div class="row" style="gap:10px"><button class="btn g">Unpair</button></div>
+        </div>
+      </div></div>`,
+  },
+  charts: {
+    note: '<b>Admin: chart builder.</b> Three steps: pick one of your forms, pick a question from it, pick a chart. The preview uses the last 12 weeks straight away. Only pick-list and number questions can be charted.',
+    pc: () => `<aside class="side"><div class="brand"><div class="logo">K</div>Kiwi Build Co</div>
+      <span class="nav">Overview</span><span class="nav">Leaderboard</span><span class="nav">Projects</span><span class="nav on">Charts</span><span class="nav">TVs</span>
+      <span class="spacer"></span><span class="nav">← Back to the app</span></aside>
+      <div class="content"><h2>New chart</h2>
+      <div style="display:grid;grid-template-columns:420px 1fr;gap:18px;min-height:0;flex:1">
+        <div class="card">
+          <div class="field">1 · Form<div class="input">H&amp;S daily check <span>▾</span></div></div>
+          <div class="field">2 · Question<div class="input">Near misses reported (number) <span>▾</span></div><small style="font-weight:700">Text and photo questions can’t be charted.</small></div>
+          <div class="field">3 · Chart</div>
+          <div class="seg"><span class="on">Bars per week</span><span>Line per week</span><span>Big number</span></div>
+          <div class="field">Add up as<div class="seg"><span class="on">Total</span><span>Average</span></div></div>
+          <div class="field">Projects<div class="input">All projects <span>▾</span></div></div>
+          <div class="field">Title on the TV<div class="input">Near misses reported</div></div>
+          <div class="row" style="gap:10px"><button class="btn y">Save chart</button><button class="btn g">Cancel</button></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:12px;min-height:0">
+          <div class="field">Preview · last 12 weeks</div>
+          <div class="tv" style="width:auto;height:auto;flex:1;border-radius:22px;padding:18px"><section class="tile" style="flex:1">${T.nearMiss()}</section></div>
+          <div class="card" style="flex-direction:row;gap:10px;align-items:center;padding:12px 16px"><b>For pick-list questions:</b><span style="color:var(--muted)">bars or a donut of the answers, or “Days since” an answer (e.g. days since “Lost-time injury = Yes”).</span></div>
+        </div>
+      </div></div>`,
+  },
+};
+function dots(n, on) { return `<div class="progress-dots">${Array.from({ length: n }, (_, i) => `<i class="${i === on ? 'on' : ''}"></i>`).join('')}</div>`; }
+function podium() {
+  const [a, b, c] = leaders;
+  const step = ([n, ch, xp], h, r) => `<div style="display:flex;flex-direction:column;align-items:center;gap:14px">${avatar(ch, 120)}<b style="font-size:54px">${n}</b><span style="font-size:36px;color:var(--mu)">${xp} XP</span>
+    <div style="width:300px;height:${h}px;border-radius:30px 30px 0 0;display:grid;place-items:center;font-size:90px;font-weight:900" class="rank ${r}">${r.slice(1)}</div></div>`;
+  return `<div class="kicker">This week</div><h3>Leaderboard</h3><div style="flex:1;display:flex;align-items:flex-end;justify-content:center;gap:40px">${step(b, 150, 'r2')}${step(a, 210, 'r1')}${step(c, 110, 'r3')}</div>
+    <div style="text-align:center;font-size:30px;color:var(--mu)">Then: ${leaders.slice(3, 8).map((l, i) => `${i + 4}. ${l[0]}`).join(' · ')}</div>`;
+}
+
+const WAYS = `
+<div class="ways">
+  <div class="way"><span class="tag">Most reliable</span><h4>1 · A computer plugged in (HDMI)</h4>
+    ${svgWay('pc')}
+    <ul><li>An old laptop or a cheap mini PC behind the TV.</li><li>Open the TV page in Chrome or Edge, pair it once, press full screen.</li><li>Set it to open the page on start-up so it comes back by itself after a power cut.</li></ul></div>
+  <div class="way"><span class="tag">No extra hardware</span><h4>2 · The TV’s own web browser</h4>
+    ${svgWay('tv')}
+    <ul><li>Samsung, LG, Android TV / Google TV and Fire TV have a browser app.</li><li>Type the short address once with the remote, then the code appears: type it on your phone. No passwords on the remote.</li><li>Older TV browsers can be slow: a “simple” mode turns animations down.</li></ul></div>
+  <div class="way"><span class="tag">Cheap and tidy</span><h4>3 · A TV stick</h4>
+    ${svgWay('stick')}
+    <ul><li>Fire TV Stick or Chromecast with Google TV, with a browser app.</li><li>Same as option 2: open the address, pair with the code.</li><li>Apple TV has no browser: use option 4 from a Mac instead.</li></ul></div>
+  <div class="way"><span class="tag warn">Your computer must stay on</span><h4>4 · Cast or mirror from a computer</h4>
+    ${svgWay('cast')}
+    <ul><li>Chrome: ⋮ → Cast → “Cast tab” to a Chromecast or Google TV.</li><li>Mac: AirPlay to an Apple TV or AirPlay TV. Windows: Win + K to a Miracast TV.</li><li>Open the dashboard, press <b>Show on this screen</b>, then cast. No pairing: it uses your sign-in.</li></ul></div>
+</div>
+<p class="note" style="max-width:1200px">All four show the same web page, so nothing extra is built per TV. Options 1–3 use the <b>pairing code</b>, so nobody’s admin login sits on a screen in reception. Option 4 (and a computer that’s already yours) uses <b>Show on this screen</b> on the admin dashboard instead. A dedicated TV app for the TV app stores isn’t needed now; it could come later with the app-store wrapper.</p>`;
+function svgWay(kind) {
+  const tv = `<rect x="150" y="10" width="200" height="120" rx="10" fill="#24324A"/><rect x="160" y="20" width="180" height="100" rx="5" fill="#FFF7E8"/><rect x="170" y="30" width="60" height="80" rx="5" fill="#FFC93C"/><rect x="238" y="30" width="92" height="36" rx="5" fill="#2BB3A3"/><rect x="238" y="74" width="92" height="36" rx="5" fill="#8EC9F2"/><rect x="235" y="130" width="30" height="10" fill="#24324A"/>`;
+  const parts = {
+    pc: `<rect x="10" y="70" width="100" height="60" rx="8" fill="#5A6478"/><rect x="18" y="78" width="84" height="40" rx="3" fill="#8EC9F2"/><path d="M110 100 C130 100 130 90 150 90" stroke="#FF7A59" stroke-width="5" fill="none"/><text x="60" y="150" text-anchor="middle" font-size="14" font-weight="900" fill="#5A6478">HDMI</text>`,
+    tv: `<text x="70" y="80" text-anchor="middle" font-size="40">📺</text><text x="70" y="115" text-anchor="middle" font-size="14" font-weight="900" fill="#5A6478">browser app</text>`,
+    stick: `<rect x="40" y="80" width="70" height="26" rx="8" fill="#24324A"/><path d="M110 93 H150" stroke="#24324A" stroke-width="6"/><text x="75" y="130" text-anchor="middle" font-size="14" font-weight="900" fill="#5A6478">stick in HDMI</text>`,
+    cast: `<rect x="10" y="70" width="100" height="60" rx="8" fill="#5A6478"/><rect x="18" y="78" width="84" height="40" rx="3" fill="#8EC9F2"/><path d="M118 60 q16 14 0 28 M128 50 q26 24 0 48" stroke="#2BB3A3" stroke-width="5" fill="none" stroke-linecap="round"/><text x="60" y="150" text-anchor="middle" font-size="14" font-weight="900" fill="#5A6478">Wi-Fi cast</text>`,
+  };
+  return `<svg viewBox="0 0 360 160">${tv}${parts[kind]}</svg>`;
+}
+
+// ---------- Rendering ----------
+let dark = false, current = 'grid';
+function render(view) {
+  current = view; clearInterval(timer); rot = 0;
+  document.querySelectorAll('.tab[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
+  const v = view === 'ways' ? null : VIEWS[view];
+  document.getElementById('note').innerHTML = v ? v.note : '<b>Getting it on the TV.</b> The TV page is an ordinary web page, so any of these work. Pick whichever suits each office.';
+  const out = document.getElementById('out');
+  if (!v) { out.innerHTML = WAYS; return; }
+  const pc = !!v.pc, W = pc ? 1440 : 1920, H = pc ? 900 : 1080;
+  out.innerHTML = `<div class="frame ${pc ? 'pc' : ''}" style="aspect-ratio:${W}/${H};max-width:${pc ? 1440 : 1600}px"><div class="stage ${pc ? 'pcpage' : 'tv' + (dark || v.dark ? ' dark' : '')}">${pc ? v.pc() : v.tv()}</div></div>`;
+  fit(); v.after && v.after();
+}
+function fit() {
+  const f = document.querySelector('.frame'); if (!f) return;
+  const st = f.querySelector('.stage'); st.style.transform = `scale(${f.clientWidth / (f.classList.contains('pc') ? 1440 : 1920)})`;
+}
+window.addEventListener('resize', fit);
+document.querySelectorAll('.tab[data-view]').forEach((b) => b.addEventListener('click', () => render(b.dataset.view)));
+document.getElementById('theme').addEventListener('click', (e) => { dark = !dark; e.currentTarget.setAttribute('aria-pressed', String(dark)); render(current); });
+setInterval(() => { const c = document.getElementById('clock'); if (c) c.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }, 1000);
+render(new URLSearchParams(location.search).get('view') || 'grid');
+</script>
+</body>
+</html>

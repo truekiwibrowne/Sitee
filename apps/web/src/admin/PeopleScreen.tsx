@@ -21,6 +21,7 @@ import { Button } from '../ui/Button';
 import { Check, ErrorNote, inputClass, TextField } from '../ui/Field';
 import { cancelInvite, inviteBulk, inviteMember, messageOf, removeMember, updateMember } from './api';
 import { downloadPeopleTemplate, readPeopleExcel } from './peopleExcel';
+import { ChevronIcon } from '../ui/Icons';
 
 // Admin: invite people (one at a time, or many from Excel) and set their role, projects and zones.
 
@@ -302,8 +303,8 @@ export function PeopleScreen({ orgId, uid }: { orgId: string; uid: string }) {
         </section>
       )}
 
-      <section className="flex flex-col gap-2">
-        <h2 className="text-lg font-black">Team</h2>
+      <section className="grid items-start gap-2 lg:grid-cols-2">
+        <h2 className="text-lg font-black lg:col-span-2">Team</h2>
         {people.map((p) => (
           <div key={p.id} className="rounded-card border-2 border-card-line bg-white p-3">
             <button type="button" onClick={() => setEditing(editing === p.id ? null : p.id)} className="flex w-full items-center gap-3 text-left" aria-expanded={editing === p.id}>
@@ -317,7 +318,7 @@ export function PeopleScreen({ orgId, uid }: { orgId: string; uid: string }) {
                   {[ROLE_LABEL[p.role], placeNames(p.zoneIds, zones) || placeNames(p.projectIds, projects)].filter(Boolean).join(' · ')}
                 </span>
               </span>
-              <span aria-hidden="true" className="text-xl text-muted">{editing === p.id ? '⌃' : '›'}</span>
+              <ChevronIcon open={editing === p.id} className="text-muted" />
             </button>
             {editing === p.id && (
               <EditMember

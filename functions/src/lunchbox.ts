@@ -195,9 +195,9 @@ export function openFinalBoxFor(orgId: string, uid: string, weekId: string, now:
     orgId,
     uid,
     {
-      label: 'Diamond final lunchbox',
+      label: 'Diamond Cup lunchbox',
       eventKey: `finalbox_${uid}_${weekId}`,
-      missing: 'There’s no final lunchbox to open.',
+      missing: 'There’s no Diamond Cup lunchbox to open.',
       take: (u) => (u.finalBoxes.includes(weekId) ? { finalBoxes: u.finalBoxes.filter((w) => w !== weekId) } : null),
     },
     now,
@@ -216,6 +216,6 @@ export const openFinalBox = onCall(async (request) => {
   const orgId = request.auth?.token.orgId as string | undefined;
   if (!request.auth || !orgId) throw new HttpsError('unauthenticated', 'Sign in first.');
   const { weekId } = (request.data ?? {}) as { weekId?: unknown };
-  if (typeof weekId !== 'string' || !/^\d{4}-W\d{2}$/.test(weekId)) throw new HttpsError('invalid-argument', 'Which final lunchbox?');
+  if (typeof weekId !== 'string' || !/^\d{4}-W\d{2}$/.test(weekId)) throw new HttpsError('invalid-argument', 'Which Diamond Cup lunchbox?');
   return openFinalBoxFor(orgId, request.auth.uid, weekId);
 });

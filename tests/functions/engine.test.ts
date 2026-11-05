@@ -49,6 +49,9 @@ import {
   startProcoreLinkFor,
   wakeDueSends,
 } from '../../functions/src/procore.js';
+import { buildDashboard, openDashboardFor, queueDashboardRefresh } from '../../functions/src/dashboard.js';
+import { cleanupTvPairings, pairTvFor, startTvPairingFor, unpairTvFor } from '../../functions/src/tv.js';
+import { handleChartWrite } from '../../functions/src/charts.js';
 import { claimInvite, createCompany, inviteBulk, inviteMember, removeMember, updateMember } from '../../functions/src/admin.js';
 
 beforeAll(() => {
@@ -318,7 +321,7 @@ describe('hourly tick', () => {
     expect((await get(`${paths.users(orgId)}/${uid('foreman')}`)).league).toBe('gold');
   });
 
-  it('the last week of the month is the Diamond final: the winner gets a trophy and a gold lunchbox, once', async () => {
+  it('the last week of the month is the Diamond Cup: the winner gets a trophy and a gold lunchbox, once', async () => {
     const { orgId, uid } = await seedOrg();
     const final = '2026-W48'; // 23–29 Nov.
     const finish = { foreman: 180, siteManager: 120, constructionManager: 90, projectManager: 10 } as const;
@@ -340,7 +343,7 @@ describe('hourly tick', () => {
     const box = await openFinalBoxFor(orgId, uid('foreman'), final);
     expect(box.tier).toBe('gold');
     expect((await get(`${paths.users(orgId)}/${uid('foreman')}`)).finalBoxes).toEqual([]);
-    await expect(openFinalBoxFor(orgId, uid('foreman'), final)).rejects.toThrow(/no final lunchbox/);
+    await expect(openFinalBoxFor(orgId, uid('foreman'), final)).rejects.toThrow(/no Diamond Cup lunchbox/);
     // Closing the same week again gives nothing more.
     await closeWeek(orgId, final, await people());
     expect(await get(`${paths.users(orgId)}/${uid('foreman')}`)).toMatchObject({ trophies: [{ weekId: final }], finalBoxes: [] });
@@ -670,6 +673,7 @@ describe('lessons', () => {
     await expect(saveLessonFor(cm, { formId, body: lessonBody(), correct: { q1: 0, q2: 3 } })).rejects.toThrow(/right answer/);
     // Construction managers: only the roles they assign to, on their own projects, and their own lessons.
     await expect(saveLessonFor(cm, { body: lessonBody({ role: 'foreman' }), correct: { q1: 0, q2: 1 } })).rejects.toThrow(/roles you assign/);
+    await expect(saveLessonFor(cm, { body: lessonBody({ alsoRoles: ['foreman'] }), correct: { q1: 0, q2: 1 } })).rejects.toThrow(/roles you assign/);
     await expect(saveLessonFor(cm, { body: lessonBody({ projectIds: [] }), correct: { q1: 0, q2: 1 } })).rejects.toThrow(/projects you’re on/);
     const admin = { uid: 'admin-x', orgId, role: 'admin' as const };
     const { formId: adminLesson } = await saveLessonFor(admin, { body: lessonBody({ role: 'foreman', projectIds: [] }), correct: { q1: 1, q2: 0 } });
@@ -1015,8 +1019,168 @@ describe('open leagues', () => {
   });
 });
 
+describe('company dashboard', () => {
+  const live = (orgId: string) => get(`${paths.dashboard(orgId)}/live`);
+  const riverside = async (orgId: string) => ((await live(orgId)).projects as { id: string; due: number; done: number; hsDue: number; hsDone: number }[]).find((p) => p.id === 'riverside')!;
+
+  it('is built when the admin opens it, then kept up to date after reports and reviews', async () => {
+    process.env.DASHBOARD_REFRESH_MS = '0';
+    const { orgId, uid } = await seedOrg();
+    const foreman = DEMO_PEOPLE_BY_ROLE.foreman;
+    const reportId = `${today()}-report`;
+    // Nobody has opened it: nothing is built or kept.
+    await submit(orgId, `${today()}-rebar`, uid('foreman'), 'rebar-hold-point');
+    expect((await db().doc(`${paths.dashboard(orgId)}/live`).get()).exists).toBe(false);
+
+    await openDashboardFor(orgId);
+    expect((await get(paths.org(orgId))).dashboardOn).toBe(true);
+    const first = await live(orgId);
+    expect(first.week).toBe(isoWeekId(today()));
+    const before = await riverside(orgId);
+    expect(before.due).toBeGreaterThan(before.done);
+    // First names only, and the foreman's 12-day streak.
+    expect(first.streaks).toEqual(expect.arrayContaining([expect.objectContaining({ name: foreman.name.split(' ')[0], days: 12 })]));
+    expect((first.leaders as { name: string }[]).every((l) => !l.name.includes(' '))).toBe(true);
+    expect(Object.keys(first.projectTops as object)).toContain('riverside');
+
+    await submit(orgId, reportId, uid('foreman'), 'daily-site-report');
+    // The emulators' own trigger may have handled it first and be waiting out its 30 s: rebuild now.
+    await buildDashboard(orgId);
+    expect((await riverside(orgId)).done).toBe(before.done + 1);
+
+    const reviewId = `review_${reportId}`;
+    await db().doc(`${paths.reviews(orgId)}/${reviewId}`).set({
+      submissionId: reportId, taskId: reportId, reviewerId: uid('siteManager'), authorId: uid('foreman'),
+      stars: 3, checks: { photosMatchWork: 'yes' }, comment: 'Good', crossSite: false, auditedBy: null, createdAt: Timestamp.now(),
+    });
+    await handleReview(orgId, reviewId);
+    await buildDashboard(orgId);
+    const after = await live(orgId);
+    expect((after.feed as { name: string; text: string; xp: number }[])[0]).toMatchObject({ name: foreman.name.split(' ')[0], text: 'finished the daily site report', xp: 103 });
+    expect((after.leaders as { name: string; xp: number }[]).find((l) => l.name === foreman.name.split(' ')[0])?.xp).toBe(310 + 103);
+  });
+
+  it('counts H&S forms due so far this week, and done', async () => {
+    const { orgId, uid } = await seedOrg();
+    await db().doc(`${paths.taskTemplates(orgId)}/hs-check`).set({ ...Object.values(STARTER_FORMS).find((f) => f.category === 'healthSafety')!, active: false });
+    const hsTask = { kind: 'recurring', title: 'H&S check', templateId: 'hs-check', assigneeId: uid('foreman'), assignedById: null, zoneId: 'zone-a', projectId: 'riverside', date: today(), dueAt: null, status: 'open', dependsOn: [], parentTaskId: null, order: 9, xp: 30, submissionId: null, createdAt: Timestamp.now() };
+    await db().doc(`${paths.tasks(orgId)}/hs-1`).set(hsTask);
+    await db().doc(`${paths.tasks(orgId)}/hs-2`).set({ ...hsTask, status: 'submitted' });
+    // Next week's doesn't count yet.
+    await db().doc(`${paths.tasks(orgId)}/hs-3`).set({ ...hsTask, date: addDays(today(), 7) });
+    await openDashboardFor(orgId);
+    expect(await riverside(orgId)).toMatchObject({ hsDue: 2, hsDone: 1 });
+  });
+
+  it('refreshes at most once per window: a second event while one waits leaves it to that one', async () => {
+    const { orgId } = await seedOrg();
+    await openDashboardFor(orgId);
+    process.env.DASHBOARD_REFRESH_MS = '400';
+    // Just refreshed: a person waiting (a lesson) doesn't wait; a report waits for the next slot.
+    expect(await queueDashboardRefresh(orgId, { canWait: false })).toBe(false);
+    const [a, b] = await Promise.all([queueDashboardRefresh(orgId), new Promise((r) => setTimeout(r, 50)).then(() => queueDashboardRefresh(orgId))]);
+    expect([a, b]).toEqual([true, false]);
+    process.env.DASHBOARD_REFRESH_MS = '0';
+    // The hourly job's rebuild works without the throttle.
+    await buildDashboard(orgId);
+  });
+});
+
+describe('admin charts', () => {
+  const chart = (over: Record<string, unknown>) => ({
+    title: 'Labour on site', formId: 'daily-site-report', fieldId: 'labour', fieldLabel: 'Labour on site', fieldType: 'number',
+    kind: 'weekly', answer: null, sum: 'total', projectId: null, colour: 'teal', createdById: 'x', createdAt: Timestamp.now(), ...over,
+  });
+  async function make(orgId: string, id: string, over: Record<string, unknown>) {
+    const ref = db().doc(`${paths.dashCharts(orgId)}/${id}`);
+    await ref.set(chart(over));
+    await handleChartWrite(orgId, id, (await ref.get()).data());
+    return async () => (await ref.get()).data()!;
+  }
+  /** A daily report with these answers, sent now, through the task engine. */
+  async function report(orgId: string, authorId: string, taskId: string, answers: Record<string, unknown>) {
+    await db().doc(`${paths.submissions(orgId)}/${taskId}`).set({
+      taskId, templateId: 'daily-site-report', authorId, zoneId: 'zone-a', answers, photos: [], gps: null,
+      startedAt: Timestamp.now(), capturedAt: Timestamp.now(), syncedAt: Timestamp.now(),
+    });
+    await handleSubmission(orgId, taskId);
+  }
+
+  it('counts the last 12 weeks when made, then adds each new report; a change of question counts again', async () => {
+    const { orgId, uid } = await seedOrg();
+    const week = isoWeekId(today());
+    const labour = await make(orgId, 'labour', {});
+    const before = (await labour()).stats;
+    expect(before.key).toBe('daily-site-report|labour||');
+    const was = before.weeks[week] ?? { n: 0, total: 0 };
+
+    await report(orgId, uid('foreman'), `${today()}-report`, { weather: 'Heavy rain', labour: 12 });
+    expect((await labour()).stats.weeks[week]).toMatchObject({ n: was.n + 1, total: was.total + 12 });
+
+    // Now about the weather: counted again from scratch, by answer.
+    await db().doc(`${paths.dashCharts(orgId)}/labour`).update({ fieldId: 'weather', fieldLabel: 'Weather', fieldType: 'pickList', kind: 'split' });
+    await handleChartWrite(orgId, 'labour', (await db().doc(`${paths.dashCharts(orgId)}/labour`).get()).data());
+    const weather = (await labour()).stats;
+    expect(weather.key).toBe('daily-site-report|weather||');
+    expect(weather.weeks[week].answers['Heavy rain']).toBeGreaterThanOrEqual(1);
+  });
+
+  it('days since an answer: remembers when it last came up; charts for another project leave reports out', async () => {
+    const { orgId, uid } = await seedOrg();
+    const rain = await make(orgId, 'rain', { title: 'Days since heavy rain', fieldId: 'weather', fieldType: 'pickList', kind: 'daysSince', answer: 'Heavy rain' });
+    const other = await make(orgId, 'other', { projectId: 'some-other-project' });
+    await report(orgId, uid('foreman'), `${today()}-report`, { weather: 'Heavy rain', labour: 9 });
+    const stats = (await rain()).stats;
+    expect(stats.lastAt.toMillis()).toBeGreaterThan(Date.now() - 60_000);
+    expect(stats.weeks[isoWeekId(today())].total).toBeGreaterThanOrEqual(1);
+    expect((await other()).stats.weeks).toEqual({});
+  });
+});
+
+describe('office TVs', () => {
+  it('a TV gets a code, the admin pairs it with a name, and unpairing cuts it off', async () => {
+    const { orgId, uid } = await seedOrg();
+    const tv = await getAuth().createUser({}); // An anonymous sign-in, as the TV page makes.
+    const first = await startTvPairingFor(tv.uid);
+    expect(first.code).toMatch(/^\d{6}$/);
+    // Asking again while it's still good gives the same code.
+    expect((await startTvPairingFor(tv.uid)).code).toBe(first.code);
+
+    const admin = { uid: uid('admin'), orgId };
+    await expect(pairTvFor(admin, { code: '000000', name: 'Reception' })).rejects.toThrow(/isn’t right or has run out/);
+    await expect(pairTvFor(admin, { code: first.code, name: '' })).rejects.toThrow(/name/);
+    await pairTvFor(admin, { code: ` ${first.code.slice(0, 3)} ${first.code.slice(3)} `, name: 'Reception' });
+    expect((await getAuth().getUser(tv.uid)).customClaims).toEqual({ displayOrgId: orgId });
+    expect(await get(`${paths.displays(orgId)}/${tv.uid}`)).toMatchObject({ name: 'Reception', view: 'grid', seconds: 15, from: '06:00', to: '18:00' });
+    expect((await get(`${paths.tvPairings}/${first.code}`)).pairedOrgId).toBe(orgId);
+    // A code works once.
+    await expect(pairTvFor(admin, { code: first.code, name: 'Again' })).rejects.toThrow(/isn’t right or has run out/);
+
+    await unpairTvFor(admin, { tvId: tv.uid });
+    expect((await db().doc(`${paths.displays(orgId)}/${tv.uid}`).get()).exists).toBe(false);
+    await expect(getAuth().getUser(tv.uid)).rejects.toThrow();
+    await expect(unpairTvFor(admin, { tvId: tv.uid })).rejects.toThrow(/isn’t paired/);
+  });
+
+  it('codes run out after 10 minutes and are cleared away; a signed-in person can’t be paired as a TV', async () => {
+    const { orgId, uid } = await seedOrg();
+    const tv = await getAuth().createUser({});
+    const old = await startTvPairingFor(tv.uid, new Date(Date.now() - 11 * 60_000));
+    await expect(pairTvFor({ uid: uid('admin'), orgId }, { code: old.code, name: 'Office' })).rejects.toThrow(/run out/);
+    const fresh = await startTvPairingFor(tv.uid);
+    expect(fresh.code).not.toBe(old.code);
+    expect((await db().doc(`${paths.tvPairings}/${old.code}`).get()).exists).toBe(false);
+    await cleanupTvPairings(new Date(Date.now() + 2 * 60 * 60_000));
+    expect((await db().doc(`${paths.tvPairings}/${fresh.code}`).get()).exists).toBe(false);
+
+    const person = await getAuth().createUser({ email: `tv-test-${Date.now()}@demo.test`, password: 'test-only-123' });
+    const code = (await startTvPairingFor(person.uid)).code;
+    await expect(pairTvFor({ uid: uid('admin'), orgId }, { code, name: 'Laptop' })).rejects.toThrow(/isn’t right/);
+  });
+});
+
 describe('the XP shop', () => {
-  it('buys streak freezes with XP, up to 3, at the company’s price', async () => {
+  it('buys rain days (streak freezes) with XP, up to 3, at the company’s price', async () => {
     const { orgId, uid } = await seedOrg();
     const foreman = uid('foreman');
     const user = () => get(`${paths.users(orgId)}/${foreman}`);
@@ -1032,8 +1196,8 @@ describe('the XP shop', () => {
     await expect(buyStreakFreezeFor(orgId, foreman)).rejects.toThrow(/most you can hold/);
     const spent = await db().collection(paths.xpEvents(orgId)).where('userId', '==', foreman).where('source', '==', 'purchase').get();
     expect(spent.docs.map((d) => [d.get('amount'), d.get('label')])).toEqual([
-      [-150, 'Streak freeze'],
-      [-150, 'Streak freeze'],
+      [-150, 'Rain day'],
+      [-150, 'Rain day'],
     ]);
 
     await db().doc(`${paths.users(orgId)}/${foreman}`).update({ streakFreezes: 0, xpTotal: 100 });

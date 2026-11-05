@@ -16,7 +16,7 @@ export function LunchboxReveal({ reward, avatar, onClose }: { reward: OpenedLunc
         </div>
         <h2 className="text-2xl font-black">{TIER_NAME[reward.tier]} lunchbox!</h2>
         <p className="rounded-full bg-teal px-4 py-1.5 text-lg font-black text-white shadow-[0_3px_0_var(--color-teal-shadow)]">+{reward.xp} XP</p>
-        {bonus?.kind === 'freeze' && <p className="font-bold">And a streak freeze: a rainy day won’t break your streak.</p>}
+        {bonus?.kind === 'freeze' && <p className="font-bold">And a rain day: a day you miss won’t break your streak.</p>}
         {bonus?.kind === 'character' && (
           <>
             <Avatar id={bonus.id} size={96} />

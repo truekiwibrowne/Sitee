@@ -25,8 +25,9 @@ import { ErrorNote } from '../ui/Field';
 import { OpenLunchbox, TIER_COLOUR } from './Lunchbox';
 import { LunchboxReveal } from './LunchboxReveal';
 import { FlameIcon } from './StatusChips';
+import { CheckIcon } from '../ui/Icons';
 
-// The streak: how long, the best so far, freezes held, this month day by day, and the
+// The streak: how long, the best so far, rain days held (streak freezes in the code), this month day by day, and the
 // milestones (each a gold lunchbox). The rules are in packages/shared/src/streak.ts.
 
 const callOpenStreakBox = httpsCallable<{ days: number }, OpenedLunchbox>(functions, 'openStreakBox');
@@ -34,14 +35,16 @@ const callBuyFreeze = httpsCallable<void, { price: number; streakFreezes: number
 
 const DAY_STYLE: Record<StreakDayResult, { cell: string; label: string }> = {
   kept: { cell: 'bg-coral text-white border-coral-shadow', label: 'kept' },
-  frozen: { cell: 'bg-sky text-white border-sky-shadow', label: 'frozen' },
+  frozen: { cell: 'bg-sky text-white border-sky-shadow', label: 'rain day' },
   missed: { cell: 'bg-locked text-locked-ink border-locked-shadow line-through', label: 'missed' },
 };
 
-function FreezeIcon({ filled }: { filled: boolean }) {
+/** A rain day (in the code, a streak freeze): a cloud with rain. */
+function RainDayIcon({ filled }: { filled: boolean }) {
   return (
-    <svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true" fill={filled ? '#8EC9F2' : '#E6E1D6'} stroke={filled ? '#4F93C4' : '#C9C2B3'} strokeWidth="2" strokeLinejoin="round">
-      <path d="M12 2l3 5 5 1-3.5 4 1 5.5L12 15l-5.5 2.5 1-5.5L4 8l5-1z" />
+    <svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true" fill={filled ? '#8EC9F2' : '#E6E1D6'} stroke={filled ? '#4F93C4' : '#C9C2B3'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M7 15a4 4 0 0 1-.6-7.96A5.5 5.5 0 0 1 17 7.5a3.75 3.75 0 0 1 .5 7.5z" />
+      <path d="M8 18.5l-1 2M12 18.5l-1 2M16 18.5l-1 2" fill="none" />
     </svg>
   );
 }
@@ -130,22 +133,22 @@ export function StreakScreen({ orgId, uid, onBack }: { orgId: string; uid: strin
       <ErrorNote>{error}</ErrorNote>
 
       <section className="flex flex-col gap-2 rounded-card border-2 border-card-line bg-white p-4">
-        <h2 className="text-lg font-black">Streak freezes</h2>
-        <div className="flex gap-2" aria-label={`${user.streakFreezes} of ${MAX_STREAK_FREEZES} streak freezes`}>
+        <h2 className="text-lg font-black">Rain days</h2>
+        <div className="flex gap-2" aria-label={`${user.streakFreezes} of ${MAX_STREAK_FREEZES} rain days`}>
           {Array.from({ length: MAX_STREAK_FREEZES }, (_, i) => (
-            <FreezeIcon key={i} filled={i < user.streakFreezes} />
+            <RainDayIcon key={i} filled={i < user.streakFreezes} />
           ))}
         </div>
-        <p className="text-sm text-muted">A freeze covers a day you miss, like a rain day. You can hold {MAX_STREAK_FREEZES}; win them in lunchboxes or buy them with XP.</p>
+        <p className="text-sm text-muted">A rain day covers a day you miss (weather, sick, a day off) so your streak carries on. You can hold {MAX_STREAK_FREEZES}; win them in lunchboxes or buy them with XP.</p>
         {org && user.streakFreezes < MAX_STREAK_FREEZES && (
           <>
             <Button variant="ghost" caps={false} disabled={buying || user.xpTotal < org.prices.streakFreeze} onClick={() => void buyFreeze()}>
-              {buying ? 'Buying…' : `Buy a freeze · ${org.prices.streakFreeze} XP`}
+              {buying ? 'Buying…' : `Buy a rain day · ${org.prices.streakFreeze} XP`}
             </Button>
             <p className="text-xs text-muted">
               {user.xpTotal < org.prices.streakFreeze
                 ? `You have ${user.xpTotal} XP: not enough yet.`
-                : 'Comes off your XP and this week’s league.'}
+                : 'Comes off your XP and this week’s leaderboard.'}
             </p>
           </>
         )}
@@ -190,7 +193,7 @@ export function StreakScreen({ orgId, uid, onBack }: { orgId: string; uid: strin
         </ol>
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-bold text-muted">
           <span className="flex items-center gap-1"><span className="size-3 rounded-full bg-coral" /> Kept</span>
-          <span className="flex items-center gap-1"><span className="size-3 rounded-full bg-sky" /> Frozen</span>
+          <span className="flex items-center gap-1"><span className="size-3 rounded-full bg-sky" /> Rain day</span>
           <span className="flex items-center gap-1"><span className="size-3 rounded-full bg-locked" /> Missed</span>
         </div>
       </section>
@@ -203,7 +206,7 @@ export function StreakScreen({ orgId, uid, onBack }: { orgId: string; uid: strin
             <div key={m} className="flex flex-col gap-1">
               <div className="flex justify-between text-sm font-bold">
                 <span>{m} days: a gold lunchbox</span>
-                <span className={reached ? 'text-teal-shadow' : 'text-muted'}>{reached ? 'Reached ✓' : `${user.streak}/${m}`}</span>
+                <span className={reached ? 'text-teal-shadow' : 'text-muted'}>{reached ? <>Reached <CheckIcon /></> : `${user.streak}/${m}`}</span>
               </div>
               <div className="h-3 overflow-hidden rounded-full bg-locked">
                 <div className={`h-full rounded-full ${reached ? 'bg-teal' : 'bg-coral'}`} style={{ width: `${Math.min(100, (user.streak / m) * 100)}%` }} />

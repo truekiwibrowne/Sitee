@@ -90,7 +90,7 @@ export function LessonScreen({ orgId, uid, task, lesson, onBack, onDone }: { org
             {result.canRetry ? (
               <div className="flex w-full flex-col gap-2 rounded-card border-2 border-yellow-shadow bg-white p-4">
                 <p className="font-black">Try again now for {result.retryPrice} XP?</p>
-                <p className="text-sm text-muted">It comes off your XP and this week’s league. Or leave it: it moves to {whenNext(result.movedTo!, lesson)}.</p>
+                <p className="text-sm text-muted">It comes off your XP and this week’s leaderboard. Or leave it: it moves to {whenNext(result.movedTo!, lesson)}.</p>
                 {user && user.xpTotal < result.retryPrice && <p className="text-sm font-bold text-coral-shadow">You have {user.xpTotal} XP, not enough for a retry.</p>}
                 <Button disabled={busy || !user || user.xpTotal < result.retryPrice} onClick={() => void retry()}>
                   {busy ? 'Buying…' : `Retry now · ${result.retryPrice} XP`}

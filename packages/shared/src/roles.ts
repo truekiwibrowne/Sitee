@@ -22,6 +22,15 @@ export const ROLE_LABEL: Record<Role, string> = {
   admin: 'Admin',
 };
 
+/** More than one, e.g. "Foremen", "Site managers". */
+export const ROLE_PLURAL: Record<Role, string> = {
+  foreman: 'Foremen',
+  siteManager: 'Site managers',
+  projectManager: 'Project managers',
+  constructionManager: 'Construction managers',
+  admin: 'Admins',
+};
+
 /** Custom claims on every signed-in user's ID token. Set only by the Admin SDK. */
 export type UserClaims = {
   orgId: string;

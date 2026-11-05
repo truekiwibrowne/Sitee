@@ -5,6 +5,7 @@ import { db } from '../lib/firebase';
 import { useDocData, useQueryData } from '../data/useFirestore';
 import { blankLesson, LessonEditor } from '../lessons/LessonEditor';
 import { MyLessons } from '../lessons/MyLessons';
+import { SupportButton } from '../support/SupportButton';
 import { SubmissionView } from '../history/History';
 import { ReportForm } from '../report/ReportForm';
 import { AssignScreen } from './AssignScreen';
@@ -92,6 +93,7 @@ export function WorkerApp({ orgId, uid }: { orgId: string; uid: string }) {
           {tab === 'league' && <LeagueScreen orgId={orgId} uid={uid} />}
           {tab === 'me' && <MeScreen onOpenSubmission={setViewing} />}
         </main>
+        {!overlay && <SupportButton />}
         <BottomNav tabs={workerTabs(!!user && ASSIGNS_TO[user.role].length > 0)} active={tab} onChange={setTab} />
       </div>
       {overlay}

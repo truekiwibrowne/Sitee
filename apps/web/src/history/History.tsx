@@ -16,6 +16,7 @@ import {
 import { db, storage } from '../lib/firebase';
 import { useDocData, useQueryData } from '../data/useFirestore';
 import { getPhoto } from '../report/photoStore';
+import { StarIcon } from '../ui/Icons';
 
 // Past reports: what you sent, the photos, and what your reviewer thought.
 
@@ -164,9 +165,10 @@ export function SubmissionView({ orgId, uid, submissionId, onBack }: { orgId: st
           <Card title="Review">
             {review ? (
               <>
-                <p className="text-3xl tracking-wider" aria-label={`${review.stars} of 3 stars`}>
-                  <span className="text-yellow [text-shadow:0_2px_0_var(--color-yellow-shadow)]">{'★'.repeat(review.stars)}</span>
-                  <span className="text-locked-shadow">{'★'.repeat(3 - review.stars)}</span>
+                <p className="flex gap-1" role="img" aria-label={`${review.stars} of 3 stars`}>
+                  {[1, 2, 3].map((n) => (
+                    <StarIcon key={n} size={32} filled={n <= review.stars} />
+                  ))}
                 </p>
                 {review.comment && <p className="font-bold">“{review.comment}”</p>}
                 {xp && (

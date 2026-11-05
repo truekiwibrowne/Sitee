@@ -22,6 +22,11 @@ service cloud.firestore {
     function isAdmin() {
       return request.auth.token.role == 'admin';
     }
+    // An office TV paired by the company admin (docs/DASHBOARD.md). Its claim is displayOrgId,
+    // not orgId, so it never counts as a member of the company: it can read the dashboard only.
+    function isDisplayFor(orgId) {
+      return signedIn() && request.auth.token.get('displayOrgId', null) == orgId;
+    }
     function isManager() {
       return request.auth.token.role in ['siteManager', 'projectManager', 'constructionManager', 'admin'];
     }
@@ -35,6 +40,35 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/orgs/$(request.auth.token.orgId)).data.get('openLeague', false) == true;
     }
 
+    // TVs waiting to be paired (functions/src/tv.ts): written only by Cloud Functions; a TV can
+    // watch its own code, to know when an admin has paired it.
+    match /tvPairings/{code} {
+      allow read: if signedIn() && resource.data.uid == uid();
+    }
+
+    // Support tickets from the app (packages/shared/src/support.ts). Anyone signed in can send
+    // one as themselves, with the fields and limits below; they can read their own; nobody can
+    // change or delete one (the back-of-house tool uses the Admin SDK).
+    match /supportTickets/{ticketId} {
+      allow read: if signedIn() && resource.data.uid == uid();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'orgId', 'role', 'name', 'email', 'message', 'severity', 'screenshotPath', 'context', 'status', 'createdAt'])
+        && request.resource.data.uid == uid()
+        && request.resource.data.orgId == request.auth.token.get('orgId', null)
+        && request.resource.data.role == request.auth.token.get('role', null)
+        && request.resource.data.message is string
+        && request.resource.data.message.size() > 0
+        && request.resource.data.message.size() <= 2000
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.email is string && request.resource.data.email.size() <= 200
+        && request.resource.data.severity in ['blocking', 'annoying', 'idea']
+        && (request.resource.data.screenshotPath == null
+          || request.resource.data.screenshotPath == 'support/' + uid() + '/' + ticketId + '.jpg')
+        && request.resource.data.context is map
+        && request.resource.data.status == 'new'
+        && request.resource.data.createdAt == request.time;
+    }
+
     // Pending invites, keyed by email. Created and claimed only by Cloud Functions;
     // admins can list their own company's.
     match /invites/{email} {
@@ -43,14 +77,12 @@ service cloud.firestore {
 
     match /orgs/{orgId} {
       allow read: if inOrg(orgId);
-      // Admins can rename the company, set the shop's prices in XP (limits as in orgSchema) and
-      // switch the open leagues on or off. Everything else on the org is server-only.
+      // Admins can set the shop's prices in XP (limits as in orgSchema) and switch the open leagues
+      // on or off. The company name is fixed once made: a change goes through a support ticket.
+      // Everything else on the org is server-only.
       allow update: if inOrg(orgId) && isAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'prices', 'openLeague'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['prices', 'openLeague'])
         && request.resource.data.get('openLeague', false) is bool
-        && request.resource.data.name is string
-        && request.resource.data.name.size() > 0
-        && request.resource.data.name.size() <= 80
         && (!('prices' in request.resource.data) || validPrices(request.resource.data.prices));
 
       function validPrices(p) {
@@ -203,6 +235,56 @@ service cloud.firestore {
       }
       match /leagues/{weekId}/members/{memberId} {
         allow read: if inOrg(orgId);
+      }
+      // The company dashboard's summary, written only by Cloud Functions (functions/src/dashboard.ts).
+      // Admins and the company's paired TVs can read it; nobody reads the throttle state.
+      // A TV also needs its record under displays: unpairing deletes it, which cuts the TV off at once.
+      match /dashboard/{docId} {
+        allow read: if docId == 'live' && ((inOrg(orgId) && isAdmin())
+          || (isDisplayFor(orgId) && exists(/databases/$(database)/documents/orgs/$(orgId)/displays/$(uid()))));
+      }
+      // The admin's own dashboard charts (functions/src/charts.ts). Admins make, change and delete
+      // the settings; the counts in `stats` are written only by Cloud Functions. Paired TVs read them.
+      match /dashCharts/{chartId} {
+        allow read: if (inOrg(orgId) && isAdmin())
+          || (isDisplayFor(orgId) && exists(/databases/$(database)/documents/orgs/$(orgId)/displays/$(uid())));
+        allow create: if inOrg(orgId) && isAdmin()
+          && request.resource.data.keys().hasOnly(['title', 'formId', 'fieldId', 'fieldLabel', 'fieldType', 'kind', 'answer', 'sum', 'projectId', 'colour', 'createdById', 'createdAt'])
+          && request.resource.data.createdById == uid()
+          && request.resource.data.createdAt == request.time
+          && validChart(request.resource.data);
+        allow update: if inOrg(orgId) && isAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'formId', 'fieldId', 'fieldLabel', 'fieldType', 'kind', 'answer', 'sum', 'projectId', 'colour'])
+          && validChart(request.resource.data);
+        allow delete: if inOrg(orgId) && isAdmin();
+
+        function validChart(c) {
+          return c.title is string && c.title.size() > 0 && c.title.size() <= 60
+            && c.formId is string && c.fieldId is string && c.fieldLabel is string
+            && c.fieldType in ['number', 'pickList']
+            && c.kind in (c.fieldType == 'number' ? ['weekly', 'line', 'big'] : ['split', 'count', 'daysSince'])
+            && (c.answer == null || (c.answer is string && c.answer.size() <= 100))
+            && c.sum in ['total', 'average']
+            && (c.projectId == null || c.projectId is string)
+            && c.colour in ['teal', 'coral', 'sky', 'yellow'];
+        }
+      }
+      // Paired TVs (created and deleted by Cloud Functions). Admins see them all and change their
+      // settings; a TV reads its own and says when it was last on.
+      match /displays/{tvId} {
+        allow read: if (inOrg(orgId) && isAdmin()) || (isDisplayFor(orgId) && tvId == uid());
+        allow update: if inOrg(orgId) && isAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'view', 'seconds', 'from', 'to', 'hidden'])
+          && request.resource.data.get('hidden', []) is list && request.resource.data.get('hidden', []).size() <= 40
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40
+          && request.resource.data.view in ['grid', 'slides', 'all']
+          && request.resource.data.seconds in [10, 15, 20, 30]
+          && request.resource.data.from.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+          && request.resource.data.to.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+        allow update: if isDisplayFor(orgId) && tvId == uid()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastSeenAt'])
+          && request.resource.data.lastSeenAt == request.time;
       }
       match /quests/{questId} {
         allow read: if inOrg(orgId);

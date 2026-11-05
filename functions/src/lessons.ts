@@ -24,6 +24,7 @@ import {
 } from '@site-streak/shared';
 import { rerankLeague } from './league.js';
 import { creditStreakDay } from './streak.js';
+import { queueDashboardRefresh } from './dashboard.js';
 import { awardXp, spendXp, xpEarnedOn } from './xp.js';
 
 // Lessons are forms of type "lesson": a video and a quiz. They're saved here rather than by
@@ -56,7 +57,7 @@ async function checkCanEdit(who: Who, formId: string | null, body: TemplateBody)
     }
   }
   if (who.role === 'admin') return;
-  if (!ASSIGNS_TO.constructionManager.includes(body.role)) {
+  if (![body.role, ...body.alsoRoles].every((r) => ASSIGNS_TO.constructionManager.includes(r))) {
     throw new HttpsError('permission-denied', 'Make lessons for the roles you assign to: project managers and site managers.');
   }
   const me = userSchema.parse((await db.doc(`${paths.users(who.orgId)}/${who.uid}`).get()).data());
@@ -188,6 +189,7 @@ export async function takeLessonFor(orgId: string, uid: string, taskId: string, 
   if (result.passed) await rerankLeague(orgId, isoWeekId(xpDate));
   // Passed, or moved off today: either way that may have been today's last task.
   await creditStreakDay(orgId, uid, today);
+  if (result.passed) await queueDashboardRefresh(orgId, { canWait: false });
   return { ...result, ...outcome };
 }
 

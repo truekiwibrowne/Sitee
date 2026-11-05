@@ -68,7 +68,7 @@ export function OpenLeague({ orgId, uid, user, daysLeft }: { orgId: string; uid:
       <section className="flex flex-col gap-1.5" aria-label="This week’s open table">
         {!open && (
           <p className="rounded-card border-2 border-card-line bg-white p-4 text-[15px]">
-            Your company has joined the open leagues. You’ll be put in a group with people from other companies when the next week starts (Monday).
+            Your company has joined the open leaderboards. You’ll be put in a group with people from other companies when the next week starts (Monday).
           </p>
         )}
         {open && loading && <p className="text-muted">Loading the table…</p>}
@@ -105,9 +105,9 @@ export function OpenLeague({ orgId, uid, user, daysLeft }: { orgId: string; uid:
       </section>
 
       <section className="flex flex-col gap-2 rounded-card border-2 border-card-line bg-white p-4 text-sm">
-        <h2 className="text-lg font-black">How the open league works</h2>
+        <h2 className="text-lg font-black">How the open leaderboard works</h2>
         <p>
-          Same points as your company league, so every role competes fairly. You’re up against up to 30 people from other companies, on a separate Bronze → Diamond
+          Same points as your company leaderboard, so every role competes fairly. You’re up against up to 30 people from other companies, on a separate Bronze → Diamond
           ladder: each week the top 3 move up and the bottom 3, plus anyone under {LEAGUE_MIN_POINTS} points, move down.
         </p>
         <p>They see only your first name, your character (with its costume) and your points and place. Never your surname, company or anything else.</p>

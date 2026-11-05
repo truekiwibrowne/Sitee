@@ -6,7 +6,7 @@ import {
   ASSIGNS_TO,
   lessonXp,
   paths,
-  ROLE_LABEL,
+  ROLE_PLURAL,
   ROLES,
   templateBodySchema,
   videoEmbedUrl,
@@ -50,6 +50,7 @@ export const blankLesson = (role: Role): TemplateBody => ({
   unlockRules: [],
   fields: [],
   procore: null,
+  alsoRoles: [],
   active: true,
   lesson: { videoUrl: '', questions: [newQuestion('q1')], passMark: 0.8, xpPerCorrect: 10, failMovesTo: 'nextDay' },
 });
@@ -277,7 +278,26 @@ export function LessonEditor({
       </Section>
 
       <Section title="Who">
-        <Select label="Taken by" value={form.role} options={roles.map((r) => ({ value: r, label: ROLE_LABEL[r] }))} onChange={(v) => set('role', v)} />
+        <fieldset className="flex flex-col">
+          <legend className="mb-1 text-sm">Taken by (when it runs on a schedule; you can assign it to anyone)</legend>
+          {roles.map((r) => {
+            const chosen = [form.role, ...form.alsoRoles];
+            return (
+              <Check
+                key={r}
+                checked={chosen.includes(r)}
+                onChange={(on) => {
+                  const next = on ? [...chosen, r] : chosen.filter((x) => x !== r);
+                  // Always at least one role: the first is the lesson's main role.
+                  if (next.length === 0) return;
+                  setForm((f) => ({ ...f, role: next[0]!, alsoRoles: next.slice(1) }));
+                }}
+              >
+                <span className="font-normal">{ROLE_PLURAL[r]}</span>
+              </Check>
+            );
+          })}
+        </fieldset>
         <Select
           label="If they fail, try again"
           value={lesson.failMovesTo}

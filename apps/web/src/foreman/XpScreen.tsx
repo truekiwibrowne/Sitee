@@ -32,12 +32,12 @@ const SOURCE_LABEL: Record<XpEvent['source'], string> = {
 const STARS: Record<number, number> = { 0.5: 1, 1: 2, 1.5: 3 };
 const times = (n: number) => `×${Number(n.toFixed(2))}`;
 
-/** The sum behind an award, e.g. "50 × 3★ ×1.5 × early ×1.25 × quick ×1.1". */
+/** The sum behind an award, e.g. "50 × 3 stars ×1.5 × early ×1.25 × quick ×1.1". */
 export function explainXp(e: Pick<XpEvent, 'source' | 'base' | 'multiplier' | 'breakdown' | 'amount' | 'reviewId'>): string {
   const parts: string[] = [];
   if (e.source === 'review' && e.breakdown) {
     const { stars = 1, earliness = 1, speed = 1 } = e.breakdown;
-    parts.push(`${e.base}`, `${STARS[stars] ?? '?'}★${e.reviewId ? '' : ' (no review)'} ${times(stars)}`);
+    parts.push(`${e.base}`, `${STARS[stars] ?? '?'} ${STARS[stars] === 1 ? 'star' : 'stars'}${e.reviewId ? '' : ' (no review)'} ${times(stars)}`);
     if (earliness > 1) parts.push(`early ${times(earliness)}`);
     if (earliness < 1) parts.push(`late ${times(earliness)}`);
     if (speed > 1) parts.push(`quick ${times(speed)}`);
@@ -132,7 +132,7 @@ export function XpScreen({ orgId, uid, onBack }: { orgId: string; uid: string; o
       <section className="flex flex-col gap-2 rounded-card border-2 border-card-line bg-white p-4 text-sm">
         <h2 className="text-lg font-black">How XP works</h2>
         <p>
-          Each task’s XP × the stars your checker gives (1★ ×0.5, 2★ ×1, 3★ ×1.5) × how early you sent it (4 hours early ×1.25, 2 hours ×1.1, late ×0.5) × quick (done
+          Each task’s XP × the stars your checker gives (1 star ×0.5, 2 stars ×1, 3 stars ×1.5) × how early you sent it (4 hours early ×1.25, 2 hours ×1.1, late ×0.5) × quick (done
           within 10 minutes of opening ×1.1). Checking someone’s report and lunchboxes earn XP too.
         </p>
       </section>

@@ -26,6 +26,8 @@ import { creditStreakDay } from './streak.js';
 import { rerankLeague } from './league.js';
 import { awardXp, xpEarnedOn } from './xp.js';
 import { queueProcoreSend } from './procore.js';
+import { queueDashboardRefresh } from './dashboard.js';
+import { addToCharts } from './charts.js';
 
 // The task engine's reaction to a report (onSubmission) and to a review (onReview).
 // Each handler is idempotent: a retried trigger finds the task already moved on and stops.
@@ -216,6 +218,11 @@ export async function handleSubmission(orgId: string, submissionId: string) {
     };
     await db.doc(`${paths.reviews(orgId)}/${outcome.reviewTaskId}`).create(review);
   }
+  // The admin's charts made from this form, then the company dashboard, if it's in use.
+  if (outcome) {
+    await addToCharts(orgId, sub, firstLook.data.projectId, doneOn).catch((err: unknown) => logger.error('Adding to charts failed', { orgId, submissionId, err }));
+    await queueDashboardRefresh(orgId);
+  }
 }
 
 export async function handleReview(orgId: string, reviewId: string) {
@@ -292,6 +299,7 @@ export async function handleReview(orgId: string, reviewId: string) {
     logger.info('Review scored', { orgId, reviewId, stars: review.stars, ...awarded });
     // Forms set to go to Procore once reviewed.
     await queueProcoreSend(orgId, review.submissionId, 'reviewed');
+    await queueDashboardRefresh(orgId);
   }
 }
 

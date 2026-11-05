@@ -19,6 +19,8 @@ import { db } from '../lib/firebase';
 import { Avatar } from '../ui/Avatar';
 import { Brix } from '../ui/Brix';
 import { Button } from '../ui/Button';
+import { MyTickets } from '../support/MyTickets';
+import { LockIcon } from '../ui/Icons';
 
 /** Placeholder for tabs that later steps fill in. */
 export function ComingSoon({ title, blurb }: { title: string; blurb: string }) {
@@ -56,7 +58,7 @@ function AvatarPicker({ orgId, uid, me }: { orgId: string; uid: string; me: User
               <Avatar id={id} size={64} costume={on ? me.costume : null} />
             </span>
             <span className="font-black">{CHARACTER_INFO[id].name}</span>
-            <span className="text-center text-xs text-muted">{mine ? CHARACTER_INFO[id].blurb : '🔒 Win it in a lunchbox'}</span>
+            <span className="text-center text-xs text-muted">{mine ? CHARACTER_INFO[id].blurb : <><LockIcon /> Win it in a lunchbox</>}</span>
           </button>
         );
       })}
@@ -86,7 +88,7 @@ function CostumePicker({ orgId, uid, me }: { orgId: string; uid: string; me: Use
             <span className={mine ? '' : 'opacity-40 grayscale'}>
               <Avatar id={me.avatar} size={48} costume={id} />
             </span>
-            <span className="text-center text-xs font-black">{mine ? COSTUME_INFO[id].name : '🔒'}</span>
+            <span className="text-center text-xs font-black">{mine ? COSTUME_INFO[id].name : <LockIcon label="Locked" />}</span>
           </button>
         );
       })}
@@ -136,6 +138,8 @@ export function MeScreen({ onOpenSubmission }: { onOpenSubmission?: (submissionI
           <HistoryList orgId={claims.orgId} uid={user.uid} onOpen={onOpenSubmission} />
         </section>
       )}
+
+      <MyTickets uid={user.uid} />
 
       {user.email && <p className="text-sm text-muted break-all">Signed in as {user.email}</p>}
       <Button variant="ghost" onClick={signOut}>

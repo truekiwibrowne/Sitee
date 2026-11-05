@@ -37,31 +37,14 @@ import { OpenLunchbox, TIER_COLOUR } from './Lunchbox';
 import { LunchboxReveal } from './LunchboxReveal';
 import { TierShield } from './StatusChips';
 import { OpenLeague } from './OpenLeague';
+import { TrophyIcon } from '../ui/Icons';
 
 // This week's league: your group (up to 30 from your company in your tier), ranked by points,
 // with the move-up and move-down zones, and how last week ended. The last week of each month
-// is the Diamond final: the top 3 in Diamond win a trophy and a gold lunchbox, opened here.
+// is the Diamond Cup: the top 3 in Diamond win a trophy and a gold lunchbox, opened here.
 // Rules: packages/shared/src/league.ts.
 
 const callOpenFinalBox = httpsCallable<{ weekId: string }, OpenedLunchbox>(functions, 'openFinalBox');
-
-const PLACE_COLOUR: Record<number, { fill: string; stroke: string }> = {
-  1: { fill: '#FFC93C', stroke: '#D69E00' },
-  2: { fill: '#D7DEE8', stroke: '#6B7A90' },
-  3: { fill: '#E3A268', stroke: '#9A5B26' },
-};
-
-function TrophyIcon({ place, size = 40 }: { place: number; size?: number }) {
-  const { fill, stroke } = PLACE_COLOUR[place] ?? PLACE_COLOUR[1]!;
-  return (
-    <svg className="shrink-0" width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke={stroke} strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
-      <path d="M7 3h10v5a5 5 0 0 1-10 0z" />
-      <path d="M7 5H4v1a3 3 0 0 0 3 3M17 5h3v1a3 3 0 0 1-3 3" fill="none" />
-      <path d="M10 13h4l-.5 4h-3z" />
-      <path d="M8 21v-1.5A1.5 1.5 0 0 1 9.5 18h5a1.5 1.5 0 0 1 1.5 1.5V21z" />
-    </svg>
-  );
-}
 
 /** "2026-W48" → "November 2026": the month a final was for. */
 function finalMonthName(weekId: string) {
@@ -78,8 +61,8 @@ function LastWeek({ last, trophy }: { last: NonNullable<UserDoc['lastLeague']>; 
   const now = movedTier(last.tier, last.move);
   const text = trophy
     ? trophy.place === 1
-      ? 'You won the Diamond final: a trophy and a gold lunchbox!'
-      : `${ordinal(trophy.place)} in the Diamond final: a trophy and a gold lunchbox!`
+      ? 'You won the Diamond Cup: a trophy and a gold lunchbox!'
+      : `${ordinal(trophy.place)} in the Diamond Cup: a trophy and a gold lunchbox!`
     : last.move === 'up'
       ? `You moved up to ${TIER_LABEL[now]}!`
       : last.move === 'down'
@@ -160,7 +143,7 @@ export function LeagueScreen({ orgId, uid }: { orgId: string; uid: string }) {
   const daysText = daysLeft === 1 ? 'Ends tonight' : daysLeft ? `${daysLeft} days left` : 'This week';
   // Companies in the open leagues: a switch between the company table and the open one.
   const views = org?.openLeague ? (
-    <div role="tablist" aria-label="Which league" className="grid grid-cols-2 gap-1 rounded-btn border-2 border-card-line bg-white p-1">
+    <div role="tablist" aria-label="Which leaderboard" className="grid grid-cols-2 gap-1 rounded-btn border-2 border-card-line bg-white p-1">
       {(
         [
           ['company', 'My company'],
@@ -196,7 +179,7 @@ export function LeagueScreen({ orgId, uid }: { orgId: string; uid: string }) {
       <div className="flex items-center gap-4">
         <TierShield tier={tier} size={64} />
         <div>
-          <h1 className="text-3xl font-black">{TIER_LABEL[tier]} league</h1>
+          <h1 className="text-3xl font-black">{TIER_LABEL[tier]} leaderboard</h1>
           <p className="font-bold text-muted">
             {daysText}
             {me ? ` · you’re ${ordinal(me.rank)}` : ''}
@@ -208,7 +191,7 @@ export function LeagueScreen({ orgId, uid }: { orgId: string; uid: string }) {
         <div className="flex items-center gap-3 rounded-card border-2 border-yellow-shadow bg-white p-4">
           <OpenLunchbox tin={TIER_COLOUR.gold} />
           <div className="flex flex-1 flex-col gap-2">
-            <p className="font-black">You won a gold lunchbox in the {finalMonthName(waitingBox)} Diamond final!</p>
+            <p className="font-black">You won a gold lunchbox in the {finalMonthName(waitingBox)} Diamond Cup!</p>
             <Button disabled={opening} onClick={() => void openBox(waitingBox)}>
               {opening ? 'Opening…' : 'Open it'}
             </Button>
@@ -223,7 +206,7 @@ export function LeagueScreen({ orgId, uid }: { orgId: string; uid: string }) {
         <div className="flex items-center gap-3 rounded-card border-2 border-yellow-shadow bg-yellow/30 p-4">
           <TrophyIcon place={1} />
           <p className="text-[15px] leading-snug">
-            <span className="font-black">It’s the Diamond final!</span> The top 3 this week win a trophy and a gold lunchbox.
+            <span className="font-black">It’s Diamond Cup week!</span> The top 3 this week win a trophy and a gold lunchbox.
           </p>
         </div>
       )}
@@ -237,7 +220,7 @@ export function LeagueScreen({ orgId, uid }: { orgId: string; uid: string }) {
               {row(m, i)}
               {final && prizes > 0 && i === prizes - 1 && i < ranked.length - 1 && (
                 <li aria-hidden="true" className="flex items-center gap-2 py-1 text-xs font-black text-yellow-shadow">
-                  <span className="h-0.5 flex-1 bg-yellow" /> 🏆 Top {prizes} win a trophy <span className="h-0.5 flex-1 bg-yellow" />
+                  <span className="h-0.5 flex-1 bg-yellow" /> <TrophyIcon size={16} /> Top {prizes} win a trophy <span className="h-0.5 flex-1 bg-yellow" />
                 </li>
               )}
               {upTo && moves > 0 && i === moves - 1 && i < ranked.length - 1 && (
@@ -281,16 +264,16 @@ export function LeagueScreen({ orgId, uid }: { orgId: string; uid: string }) {
       )}
 
       <section className="flex flex-col gap-2 rounded-card border-2 border-card-line bg-white p-4 text-sm">
-        <h2 className="text-lg font-black">How the league works</h2>
+        <h2 className="text-lg font-black">How the leaderboard works</h2>
         <p>
-          Points = the XP you earn this week ÷ what your own tasks are worth at 2★ and on time × 100. So 100 means everything done well and on time, whatever your
+          Points = the XP you earn this week ÷ what your own tasks are worth at 2 stars and on time × 100. So 100 means everything done well and on time, whatever your
           role; early, quick, three-star work scores more.
         </p>
         <p>
           You’re up against up to 30 people from your company in your tier. On Sunday night the top 3 move up a tier and the bottom 3, plus anyone under{' '}
           {LEAGUE_MIN_POINTS} points, move down. Bronze → Silver → Gold → Diamond.
         </p>
-        <p>The last week of each month is the Diamond final: the top 3 in Diamond win a trophy and a gold lunchbox.</p>
+        <p>The last week of each month is the Diamond Cup: the top 3 in Diamond win a trophy and a gold lunchbox.</p>
       </section>
 
       {reveal && <LunchboxReveal reward={reveal} avatar={user.avatar} onClose={() => setReveal(null)} />}

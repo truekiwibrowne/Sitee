@@ -20,7 +20,9 @@ import {
   type PlannedTask,
   type Schedule,
 } from '@site-streak/shared';
+import { buildDashboard } from './dashboard.js';
 import { cleanupExpiredDemos } from './demo.js';
+import { cleanupTvPairings } from './tv.js';
 import { closeWeek, playsInLeague, refreshPar, rerankLeague, startWeek } from './league.js';
 import { runOpenLeague } from './openLeague.js';
 import { wakeDueSends } from './procore.js';
@@ -38,7 +40,8 @@ import { judgeStreakDayFor } from './streak.js';
 //     starts next week's groups.
 // Then, once a week is over everywhere (Monday 12:00 UTC), it does the same for the open
 // leagues between companies (functions/src/openLeague.ts), and retries reports waiting to go to
-// Procore (functions/src/procore.ts). It also deletes expired demo sandboxes.
+// Procore (functions/src/procore.ts). It also rebuilds the company dashboard's summary
+// (functions/src/dashboard.ts) and deletes expired demo sandboxes.
 
 export type Planned = PlannedTask & { ref: DocumentReference };
 
@@ -65,6 +68,8 @@ export async function createMissing(tasks: Planned[]) {
 export async function runHourlyTick(now: Date = new Date()) {
   const db = getFirestore();
   const removedSandboxes = await cleanupExpiredDemos(now);
+  // TV pairing codes that ran out an hour ago or more.
+  await cleanupTvPairings(now);
   let created = 0;
   let judged = 0;
   let movedInLeague = 0;
@@ -150,6 +155,8 @@ export async function runHourlyTick(now: Date = new Date()) {
       weeks.add(isoWeekId(today));
     }
     for (const w of weeks) await rerankLeague(org.id, w);
+    // The company dashboard, if its admin has opened it: a full rebuild, with each project's top 3.
+    if (orgData.dashboardOn) await buildDashboard(org.id, now, people);
   }
   // Open leagues (between companies) turn over once a week is over everywhere.
   const open = await runOpenLeague(now);

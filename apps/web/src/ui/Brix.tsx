@@ -29,6 +29,17 @@ const bodyMotion: Record<BrixMood, TargetAndTransition> = {
   },
 };
 
+// The shadow stays on the ground: it only shrinks and fades while the character is in the
+// air, in step with the jump above.
+const shadowMotion: Partial<Record<BrixMood, TargetAndTransition>> = {
+  cheer: { scaleX: [1, 0.7, 1, 1], opacity: [0.12, 0.07, 0.12, 0.12], transition: { duration: 0.7, ease: 'easeOut', repeat: 1 } },
+  flip: {
+    scaleX: [1, 1.08, 0.62, 0.62, 1.08, 1],
+    opacity: [0.12, 0.14, 0.06, 0.06, 0.14, 0.12],
+    transition: { duration: 1.3, times: [0, 0.14, 0.4, 0.62, 0.82, 1], ease: 'easeInOut', repeat: Infinity, repeatDelay: 0.3 },
+  },
+};
+
 // Pupils glance around: left, right, up-right, down, then back to centre.
 const lookAround: TargetAndTransition = {
   x: [0, -3, -3, 3, 3, 1.5, 0, 0],
@@ -206,22 +217,36 @@ export function Character({ id = 'brix', mood = 'idle', size = 92, costume = nul
   const lively = !still && (mood === 'idle' || mood === 'worried');
 
   return (
-    <motion.svg
+    // The shadow is drawn apart from the body, so it stays on the ground when the body jumps and flips.
+    <span className="relative inline-block shrink-0 leading-none" style={{ width: size, height: size }}>
+      <motion.svg
+        key={`shadow-${id}-${mood}`}
+        width={size}
+        height={size}
+        viewBox="0 0 120 120"
+        aria-hidden="true"
+        className="absolute inset-0"
+        animate={still ? undefined : shadowMotion[mood]}
+        style={{ transformOrigin: '50% 94%', opacity: 0.12, overflow: 'visible' }}
+      >
+        <ellipse cx="60" cy="113" rx="32" ry="5" fill={ink} />
+      </motion.svg>
+      <motion.svg
       key={`${id}-${mood}`}
       width={size}
       height={size}
       viewBox="0 0 120 120"
       role="img"
       aria-label={`${describeCharacter(id, costume)}, ${describe[mood]}`}
+      className="relative block"
       animate={still ? undefined : bodyMotion[mood]}
       // A flip turns about the middle of the body, with a fixed depth so it reads as 3D.
       style={
         mood === 'flip'
-          ? { transformOrigin: '50% 55%', transformPerspective: 500, flexShrink: 0, overflow: 'visible' }
-          : { transformOrigin: '50% 90%', flexShrink: 0, overflow: 'visible' }
+          ? { transformOrigin: '50% 55%', transformPerspective: 500, overflow: 'visible' }
+          : { transformOrigin: '50% 90%', overflow: 'visible' }
       }
     >
-      <ellipse cx="60" cy="113" rx="32" ry="5" fill={ink} opacity="0.12" />
       {BODIES[id]}
       {eyesOpen ? (
         <motion.g animate={lively ? blink : undefined} style={{ transformBox: 'fill-box', transformOrigin: 'center' }}>
@@ -243,7 +268,8 @@ export function Character({ id = 'brix', mood = 'idle', size = 92, costume = nul
       <circle cx="85" cy="87" r="5" fill="#FF5D7A" opacity="0.35" />
       <path d={m.d} fill={m.fill} stroke={ink} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
       {costume && COSTUMES[costume]}
-    </motion.svg>
+      </motion.svg>
+    </span>
   );
 }
 

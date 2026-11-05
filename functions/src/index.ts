@@ -16,6 +16,9 @@ export { assignBulk, assignTask, cancelSchedule } from './assign.js';
 export { deleteForm, deleteProject, updateProject } from './projects.js';
 export { buyLessonRetry, saveLesson, takeLesson } from './lessons.js';
 export { buyStreakFreeze } from './shop.js';
+export { openDashboard } from './dashboard.js';
+export { onChartWrite } from './charts.js';
+export { pairTv, startTvPairing, unpairTv } from './tv.js';
 export {
   chooseProcoreCompany,
   disconnectProcore,
