@@ -82,6 +82,24 @@ There are no per-person Procore logins, and no tokens to store per company. The 
 4. **Smartsheet.**
 5. **Later, if wanted:** data flowing back, e.g. a Procore inspection assigned in Procore turns up as a task on the person's Site Streak path, and closing it in Site Streak closes it in Procore.
 
+## Other tools (backlog, asked for 5 Nov 2026)
+
+Procore is the first connection, built so others can follow: each is another sender on the same outbox (queue, retries, send log, Try again), with its own Connect button under Settings → Connections, its own "Send to" choice on each form, and where it makes sense, importing projects and zones. Likely candidates, to confirm with real customers before building (each needs its API, terms and fees checked *(check)*):
+
+| Tool | Who uses it | What Site Streak would send (or import) |
+| --- | --- | --- |
+| **Webhook** (Zapier, Make, Power Automate) | Anyone | Every report as JSON. One build covers hundreds of tools, so it's the cheapest next step. |
+| **Autodesk Construction Cloud** (Autodesk Build, the old BIM 360 and PlanGrid) | Procore's main rival, mid to large contractors | Daily logs, forms/inspections and issues *(check which can be written by API)*; import projects and locations. |
+| **SafetyCulture** (iAuditor) | Very common for H&S inspections | H&S and quality inspections as completed inspections, with photos. |
+| **Microsoft 365** (SharePoint lists, Excel, Teams) | Most companies, including smaller ones | A row per report in a SharePoint list or Excel table; a message to a Teams channel; PDFs to a SharePoint folder. |
+| **Google Workspace** (Sheets, Drive) | Smaller companies | A row per report in a Google Sheet; PDFs and photos to a Drive folder. |
+| **Smartsheet** | Project teams that plan in it | A row per report, photos attached (already in this design). |
+| **Fieldwire** | Site teams, punch lists and tasks | Tasks and inspections *(check)*; import projects. |
+| **Oracle Aconex** | Large projects, document control | Completed reports as documents or forms *(check)*. |
+| **Others on request** (e.g. Sitemate Dashpivot, HammerTech, Buildertrend, Trimble Viewpoint) | Depends on market | Decide case by case; the webhook may be enough. |
+
+Order to suggest: webhook, then the tool your first paying customers actually use (ask them), then Microsoft 365. Which connections a plan includes is part of pricing (PLAN.md backlog, item 5).
+
 ## Decisions for you
 
 1. **Order:** webhook first (quickest, covers many tools through Zapier or Make), or Procore first?
