@@ -1,4 +1,15 @@
-export type NavTab<T extends string> = { id: T; label: string; icon: string };
+/** `dot`: something new there (a reply to a support ticket, on Me). */
+export type NavTab<T extends string> = { id: T; label: string; icon: string; dot?: boolean };
+
+/** The small coral dot on a tab with something new. */
+export function NewDot({ className = '' }: { className?: string }) {
+  return (
+    <>
+      <span aria-hidden="true" className={`absolute size-2.5 rounded-full border-2 border-white bg-coral ${className}`} />
+      <span className="sr-only">, new reply</span>
+    </>
+  );
+}
 
 export type ForemanTab = 'today' | 'assign' | 'league' | 'me';
 
@@ -29,9 +40,12 @@ export function BottomNav<T extends string>({ tabs, active, onChange }: { tabs: 
             aria-current={on ? 'page' : undefined}
             className={`flex min-h-13 flex-col items-center justify-center gap-0.5 text-xs ${on ? 'font-black text-ink' : 'font-bold text-muted'}`}
           >
-            <svg width="24" height="24" viewBox="0 0 24 24" fill={on ? '#FFC93C' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d={t.icon} />
-            </svg>
+            <span className="relative">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill={on ? '#FFC93C' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d={t.icon} />
+              </svg>
+              {t.dot && <NewDot className="-top-0.5 -right-1" />}
+            </span>
             {t.label}
           </button>
         );

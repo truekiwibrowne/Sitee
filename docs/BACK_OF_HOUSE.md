@@ -1,0 +1,89 @@
+# Back of house (design, 5 Nov 2026)
+
+A tool for the Site Streak team only (today: you), never for companies. It answers support tickets, shows how the app is being used, which versions and devices are out there, and lets you look at a company (read-only) when helping them.
+
+## Decisions (5 Nov)
+
+- **Plain look (5 Nov):** none of the app's playful style. It uses the system font, white and greys, square edges, text links and tables, and is built for a desktop.
+- **Its own address:** a second Hosting site in the same Firebase project (free), e.g. `sitee-ops.web.app`. Its own small app, `apps/ops`, built with the same React, Tailwind and Firebase as the main app and `packages/shared`. None of its code ships in the app people install.
+- **First version has all four:** support tickets, usage numbers, versions and devices, and companies (read-only).
+- **Replies reach people in the app and by email.**
+- **Rough location:** the device's time zone and country (from its own settings). No IP lookups, nothing sent to an outside service.
+
+## Who can get in
+
+- Google sign-in, plus a `staff: true` custom claim. Nobody can give themselves the claim. Only the `claimStaff` Cloud Function gives it, and only to a signed-in account whose verified email is on the staff list, `STAFF_EMAILS`. That list is kept in `functions/.env.sitee-eeac7`, which stays out of the repo. The tool asks for the claim at sign-in, so there's no script to run and no keys on your laptop. Any company and role on the same account are kept.
+- Functions that set an account's claims (joining a company, for example) replace them all and so drop `staff`. The tool simply asks again at the next sign-in.
+- Firestore rules let staff read what the tool needs. Ticket status, links and replies go through the `staffTicket` Cloud Function. Staff can't write XP, streaks, leagues or anything in a company. All of this is covered by rule tests.
+- Every time a company's details are opened, a line is added to `opsLog` (who, which company, when). This is the "changes logged" promise, and it's shown in the tool.
+- The emulator seed adds a staff test user, so it can all be tried locally.
+
+## 1. Support tickets
+
+- A list with filters: status (new / looking into it / fixed / won't fix), how bad (can't work / annoying / idea), and company.
+- **"How many hit it":** tickets can be linked to one another as the same problem. The list then shows the count, and replying to one can reply to all.
+- Each ticket shows the message, screenshot, the person's first name, role and company, and the details the app added (version, device, screen, time zone, recent errors).
+- **Replies:**
+  - stored on the ticket;
+  - the person sees them on Me → Help, with a dot on the Me tab until they read them;
+  - they're also emailed. Email is sent by a Cloud Function through an email service's web API (no new library). Most have a free tier that's plenty for support replies, e.g. Resend (3,000 a month) or Brevo (300 a day). You'd make the account and set its key as a secret, like Procore. Until then, replies go in the app only.
+
+## 2. Usage numbers
+
+- **Counted once a day by the hourly job** (no new schedule) into `ops/metrics/days/{date}`, from counts (aggregation queries), so it stays cheap:
+  - people and companies active that day, the last 7 days and the last 30 days;
+  - reports sent and lessons passed;
+  - new companies and new people;
+  - retention (of those who started 4 weeks ago, how many were active this week).
+- The tool shows today's numbers and simple charts for the last 12 weeks.
+
+## 3. Versions and devices
+
+- The app checks in at most once a day per device (`devices/{installId}`), with:
+  - app version (commit and build date);
+  - iPhone / Android / computer, and browser or installed app;
+  - time zone and country;
+  - last seen, and who (their id, company and role).
+- The tool shows versions in use, with how many devices are still on old ones; devices by kind; and countries and time zones.
+- Devices not seen for 90 days are deleted by the hourly job.
+- This needs a line in the privacy policy (what's collected and why).
+
+## 4. Companies (read-only)
+
+- A list of every company: name, projects, people, created, last active, dashboard on or off, connections, and whether it's a demo sandbox.
+- Opening one shows its projects and zones, people (name, role, last active), forms and lessons, and recent reports (titles and dates, not contents), and logs the look.
+- No editing in v1. Changes such as renaming a company (the support ticket flow) are still done by hand until we add them.
+
+## Build steps (each one stopped and checked)
+
+1. **The tool's shell:** `apps/ops`, the second Hosting site, sign-in with the staff claim (`claimStaff`), rules and tests, and a staff user in the seed. **Built 5 Nov:**
+   - `apps/ops` (port 5181, `npm run dev:ops`) uses the same libraries as the app (not its look) and reads its Firebase settings from `apps/web/.env*`.
+   - Google sign-in. With the emulators, there are also buttons to sign in as the seeded staff user (`staff@sitestreak.test`) and as a company admin, who is turned away.
+   - A grey top bar with text links to the four sections, each saying which step brings it. It isn't indexed by search engines (robots.txt and `X-Robots-Tag`) and can't be framed.
+   - Rules: `isStaff()`. Staff can read `ops/**`, which nobody writes but Cloud Functions. The claim alone opens no company.
+   - `firebase.json` now has two sites: `sitee-eeac7` (the app, `npm run deploy:web`) and `sitee-ops` (`npm run deploy:ops`).
+2. **Support tickets:** list, filters, linking, status, and replies in the app (Me → Help, dot on Me). **Built 6 Nov:**
+   - **The list** (`/tickets`): the newest 500, live. Filters for status (open by default, i.e. new or looking into it), how bad, and company. Linked tickets fold under the oldest one, and "Hit" counts them. Tick two or more and "Link as the same problem".
+   - **A ticket** (`/tickets/{id}`): the message, who and which company, the screen, app version, device, browser, language and time zone, recent errors and the screenshot. It also shows the other tickets about the same problem, with "Take this one out of the group", and the replies.
+   - **Status:** new, looking into it, fixed or won't fix. Changing it on the main ticket changes the whole group.
+   - **Replying:** to one person, or to everyone with that problem (ticked by default). A reply moves a new ticket to "looking into it". The tool shows "Not seen yet" until they open it.
+   - **In the app:** a coral dot on the Me tab (and the admin's side menu) until they look. Help moves to the top of Me while there's a new reply, with the replies under each ticket from "Site Streak team". Status reads "We're looking at it", "Fixed" or "We won't change this".
+   - **Changes go through the `staffTicket` Cloud Function** (staff claim only): status, link, unlink and reply.
+   - **Rules:** staff read every ticket and screenshot. The sender can only clear the "new reply" mark. Nobody else changes a ticket.
+   - **New tickets carry the company's name** (`orgName`), so the tool can show it without opening the company. Older tickets show the company id.
+   - **The seed adds 7 tickets:** three linked (one from another company), replies, every status, and an unseen reply for Grace, so the dot shows.
+3. **Email for replies:** once you've picked the email service and set its key.
+4. **Device check-ins:** check-ins from the app, plus the versions and devices page.
+5. **Usage numbers:** the daily count in the hourly job, plus the numbers page.
+6. **Companies (read-only):** the companies page, with the look log.
+
+## What you'll need to do (when we get there)
+
+- **Step 1 deploy:**
+  1. Create the second site: `npx firebase hosting:sites:create sitee-ops --project sitee-eeac7`. Site names are shared by everyone, so if it's taken, pick another and I'll change `firebase.json` and `deploy:ops`.
+  2. Put your Google address in `functions/.env.sitee-eeac7` as `STAFF_EMAILS=you@example.com`.
+  3. Deploy `claimStaff`, the rules and the site.
+  4. In the Firebase console, go to Authentication → Settings → Authorized domains and add `sitee-ops.web.app`, so Google sign-in works there.
+- **Step 2 deploy** (with step 1's, or after it): the functions `staffTicket` (new) and `claimStaff`, one at a time; the Firestore and Storage rules; the web app (dot and replies); and the ops site.
+- **Step 3:** make an account with the email service and set its key.
+- **Step 4:** add the device check-in to the privacy policy.

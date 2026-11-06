@@ -19,6 +19,11 @@ service cloud.firestore {
     function inOrg(orgId) {
       return signedIn() && request.auth.token.orgId == orgId;
     }
+    // The Site Streak team, in the back-of-house tool (docs/BACK_OF_HOUSE.md). Only the
+    // claimStaff Cloud Function gives this claim.
+    function isStaff() {
+      return signedIn() && request.auth.token.get('staff', false) == true;
+    }
     function isAdmin() {
       return request.auth.token.role == 'admin';
     }
@@ -46,13 +51,26 @@ service cloud.firestore {
       allow read: if signedIn() && resource.data.uid == uid();
     }
 
+    // The back-of-house tool's own data (usage counts, the look log): staff read it, and only
+    // Cloud Functions write it.
+    match /ops/{path=**} {
+      allow read: if isStaff();
+      allow write: if false;
+    }
+
     // Support tickets from the app (packages/shared/src/support.ts). Anyone signed in can send
-    // one as themselves, with the fields and limits below; they can read their own; nobody can
-    // change or delete one (the back-of-house tool uses the Admin SDK).
+    // one as themselves, with the fields and limits below; they can read their own, and staff
+    // read them all. The sender can only mark a reply as seen. Status, links and replies are
+    // written by the staffTicket Cloud Function; nobody deletes one.
     match /supportTickets/{ticketId} {
-      allow read: if signedIn() && resource.data.uid == uid();
+      allow read: if isStaff() || (signedIn() && resource.data.uid == uid());
+      allow update: if signedIn() && resource.data.uid == uid()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['unread'])
+        && request.resource.data.unread == false;
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['uid', 'orgId', 'role', 'name', 'email', 'message', 'severity', 'screenshotPath', 'context', 'status', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['uid', 'orgId', 'orgName', 'role', 'name', 'email', 'message', 'severity', 'screenshotPath', 'context', 'status', 'createdAt'])
+        && (!('orgName' in request.resource.data) || request.resource.data.orgName == null
+          || (request.resource.data.orgName is string && request.resource.data.orgName.size() <= 80))
         && request.resource.data.uid == uid()
         && request.resource.data.orgId == request.auth.token.get('orgId', null)
         && request.resource.data.role == request.auth.token.get('role', null)

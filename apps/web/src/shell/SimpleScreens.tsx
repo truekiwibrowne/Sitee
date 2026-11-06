@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { doc, updateDoc } from 'firebase/firestore';
 import {
   CHARACTER_INFO,
@@ -20,6 +21,7 @@ import { Avatar } from '../ui/Avatar';
 import { Brix } from '../ui/Brix';
 import { Button } from '../ui/Button';
 import { MyTickets } from '../support/MyTickets';
+import { useUnreadReply } from '../support/useMyTickets';
 import { LockIcon } from '../ui/Icons';
 
 /** Placeholder for tabs that later steps fill in. */
@@ -100,6 +102,10 @@ function CostumePicker({ orgId, uid, me }: { orgId: string; uid: string; me: Use
 export function MeScreen({ onOpenSubmission }: { onOpenSubmission?: (submissionId: string) => void }) {
   const { user, claims, signOut } = useAuth();
   const { data: me } = useDocData(user && claims ? `${paths.users(claims.orgId)}/${user.uid}` : null, userSchema);
+  // A reply from us puts Help at the top, and keeps it there while you're on Me.
+  const unread = useUnreadReply(user?.uid ?? null);
+  const [helpFirst, setHelpFirst] = useState(false);
+  if (unread && !helpFirst) setHelpFirst(true);
   if (!user || !claims) return null;
 
   return (
@@ -111,6 +117,8 @@ export function MeScreen({ onOpenSubmission }: { onOpenSubmission?: (submissionI
           <p className="font-bold text-muted">{ROLE_LABEL[claims.role]}</p>
         </div>
       </div>
+
+      {helpFirst && <MyTickets uid={user.uid} />}
 
       {claims.demo && (
         <div className="flex flex-col gap-2 rounded-card border-2 border-yellow bg-white p-4">
@@ -139,7 +147,7 @@ export function MeScreen({ onOpenSubmission }: { onOpenSubmission?: (submissionI
         </section>
       )}
 
-      <MyTickets uid={user.uid} />
+      {!helpFirst && <MyTickets uid={user.uid} />}
 
       {user.email && <p className="text-sm text-muted break-all">Signed in as {user.email}</p>}
       <Button variant="ghost" onClick={signOut}>

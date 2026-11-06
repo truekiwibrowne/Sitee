@@ -98,4 +98,8 @@ Pick a form, then a question, then a chart:
    - `functions/src/charts.ts` counts 12 weeks when a chart is made, or when its form, question, answer or project changes; each new report then adds to it.
    - Charts take turns in the big tile, on the slides and in the All tiles rotating cell. Each TV can leave out charts and the optional tiles.
    - The TVs panel has "How to show this on a TV": the four ways, with the TV address.
-5. Polish: animations (count-ups, leaderboard reshuffles, confetti on milestones), with prefers-reduced-motion respected.
+5. Polish: animations (count-ups, leaderboard reshuffles, confetti on milestones), with prefers-reduced-motion respected. **Built 5 Nov:**
+   - Numbers count up to each new value (XP, tasks done, the ring, H&S %, streak days).
+   - Leaderboard and streak rows slide to their new places; a row that climbs flashes teal with an arrow. Podium places move between steps, the steps rise in, and first place hops.
+   - New "Latest" items slide in.
+   - Cheers: when someone reaches a 7, 30 or 100-day streak (`milestones` in the summary, every refresh) or last week's Diamond Cup winners come in (`cupWinners`, hourly), a card pops up over the picture with confetti for 7 seconds, one at a time. Only news cheers, not what's there when the screen opens.

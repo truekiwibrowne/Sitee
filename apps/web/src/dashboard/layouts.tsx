@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import type { DashboardLive, DashboardViewId } from '@site-streak/shared';
 import { Zoomed } from './Stage';
+import { Celebrate } from './Celebrate';
 import { ChartTile, type ChartDoc } from './ChartTile';
 import { FeedTile, FeedTicker, LeaderboardTile, LessonsTile, PodiumTile, SafetyTile, SpotlightTile, StreaksTile, TodayTile } from './tiles';
 
@@ -187,12 +188,13 @@ export function DashboardPicture({
   const x: Extras = { live, now, charts, hidden };
   return (
     <RotateSeconds.Provider value={seconds}>
-    <div className="flex h-full flex-col gap-5 bg-cream px-8 pt-6 pb-6 text-ink">
+    <div className="relative flex h-full flex-col gap-5 bg-cream px-8 pt-6 pb-6 text-ink">
       <StageHeader name={name} live={live} now={now} />
       {view === 'grid' && <GridView {...x} />}
       {view === 'slides' && <SlidesView {...x} />}
       {view === 'all' && <AllView {...x} />}
       {view !== 'all' && shows(x, 'feed') && <FeedTicker live={live} />}
+      <Celebrate live={live} />
     </div>
     </RotateSeconds.Provider>
   );

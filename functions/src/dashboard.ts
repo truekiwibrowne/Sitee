@@ -4,8 +4,11 @@ import { FieldValue, getFirestore, type Query } from 'firebase-admin/firestore';
 import {
   DASHBOARD_FEED,
   DASHBOARD_LEADERS,
+  DASHBOARD_MILESTONES,
   DASHBOARD_PROJECT_TOP,
   DASHBOARD_STREAKS,
+  STREAK_MILESTONES,
+  addDays,
   feedText,
   firstName,
   isoWeekId,
@@ -87,9 +90,10 @@ export async function buildDashboard(orgId: string, now: Date = new Date(), peop
 
   const week = org.leagueWeek ?? isoWeekId(projects[0]?.date ?? localDateIn('UTC', now));
   const members = db.collection(paths.leagueMembers(orgId, week));
-  const [leadersSnap, streaksSnap, lessonsPassed, eventsSnap] = await Promise.all([
+  const [leadersSnap, streaksSnap, milestonesSnap, lessonsPassed, eventsSnap] = await Promise.all([
     members.orderBy('weeklyXp', 'desc').limit(DASHBOARD_LEADERS).get(),
     db.collection(paths.users(orgId)).where('streak', '>', 0).orderBy('streak', 'desc').limit(DASHBOARD_STREAKS).get(),
+    db.collection(paths.users(orgId)).where('streak', 'in', [...STREAK_MILESTONES]).limit(DASHBOARD_MILESTONES).get(),
     count(db.collection(paths.xpEvents(orgId)).where('source', '==', 'training').where('date', '>=', isoWeekStart(week))),
     // A few spare, since purchases and the like are left out.
     db.collection(paths.xpEvents(orgId)).orderBy('createdAt', 'desc').limit(DASHBOARD_FEED * 2).get(),
@@ -101,6 +105,11 @@ export async function buildDashboard(orgId: string, now: Date = new Date(), peop
     tier: (d.get('tier') as DashboardLive['leaders'][number]['tier'] | undefined) ?? 'bronze',
   }));
   const streaks = streaksSnap.docs.map((d) => {
+    const u = userSchema.parse(d.data());
+    return { ...cardOf(u), days: u.streak };
+  });
+
+  const milestones = milestonesSnap.docs.map((d) => {
     const u = userSchema.parse(d.data());
     return { ...cardOf(u), days: u.streak };
   });
@@ -125,7 +134,11 @@ export async function buildDashboard(orgId: string, now: Date = new Date(), peop
     return who ? [{ ...cardOf(who), at: e.createdAt, text: e.text, xp: e.amount }] : [];
   });
 
-  const live: Omit<DashboardLive, 'updatedAt' | 'projectTops' | 'orgName'> & { orgName: string } & { updatedAt: FieldValue; projectTops?: DashboardLive['projectTops'] } = {
+  const live: Omit<DashboardLive, 'updatedAt' | 'projectTops' | 'orgName' | 'cupWinners'> & { orgName: string } & {
+    updatedAt: FieldValue;
+    projectTops?: DashboardLive['projectTops'];
+    cupWinners?: DashboardLive['cupWinners'];
+  } = {
     updatedAt: FieldValue.serverTimestamp(),
     orgName: org.name,
     week,
@@ -134,6 +147,7 @@ export async function buildDashboard(orgId: string, now: Date = new Date(), peop
     streaks,
     lessonsPassed,
     feed,
+    milestones,
   };
 
   if (people) {
@@ -149,6 +163,12 @@ export async function buildDashboard(orgId: string, now: Date = new Date(), peop
           .map((person) => ({ ...cardOf(person), xp: xp.get(person.id) ?? 0 })),
       ]),
     );
+    // Last week's Diamond Cup, if it was a final: its winners hold their trophies for that week.
+    const lastWeek = isoWeekId(addDays(isoWeekStart(week), -1));
+    live.cupWinners = people
+      .flatMap((person) => person.trophies.filter((t) => t.weekId === lastWeek).map((t) => ({ ...cardOf(person), place: t.place, week: t.weekId })))
+      .sort((a, b) => a.place - b.place)
+      .slice(0, 9);
   }
   await liveRef(orgId).set(live, { merge: true });
   return live;

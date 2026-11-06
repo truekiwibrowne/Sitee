@@ -378,7 +378,7 @@ describe('setup collections', () => {
     await assertFails(admin().doc(`${paths.org(ORG)}/private/procoreLink`).get());
   });
 
-  it('support tickets: anyone signs in and sends their own, reads only theirs, and can’t change one', async () => {
+  it('support tickets: anyone signs in and sends their own, reads only theirs, can only mark replies seen; staff read them all', async () => {
     const { serverTimestamp: now } = firebase.firestore.FieldValue;
     const ticket = (over: Record<string, unknown> = {}) => ({
       uid: 'f1', orgId: ORG, role: 'foreman', name: 'Grace', email: 'grace@demo.test',
@@ -392,7 +392,24 @@ describe('setup collections', () => {
     await assertSucceeds(tickets(foreman()).doc('t1').get());
     await assertFails(tickets(otherForeman()).doc('t1').get());
     await assertFails(tickets(foreman()).doc('t1').update({ status: 'fixed' }));
+    await assertFails(tickets(foreman()).doc('t1').update({ replies: [] }));
     await assertFails(tickets(foreman()).doc('t1').delete());
+    // The sender marks a reply as seen, and nothing more; nobody else can.
+    await assertSucceeds(tickets(foreman()).doc('t1').update({ unread: false }));
+    await assertFails(tickets(foreman()).doc('t1').update({ unread: true }));
+    await assertFails(tickets(foreman()).doc('t1').update({ unread: false, status: 'fixed' }));
+    await assertFails(tickets(otherForeman()).doc('t1').update({ unread: false }));
+    // The company's name can come with it, up to 80 characters.
+    await assertSucceeds(tickets(foreman()).doc('t5').set(ticket({ orgName: 'Acme Builders' })));
+    await assertFails(tickets(foreman()).doc('t3').set(ticket({ orgName: 'x'.repeat(81) })));
+    await assertFails(tickets(foreman()).doc('t3').set(ticket({ replies: [{ text: 'Fixed!', by: 'f1' }] })));
+    await assertFails(tickets(foreman()).doc('t3').set(ticket({ linkedTo: 't1' })));
+    // Staff read every ticket, and change none directly (that's the staffTicket function).
+    const staffDb = () => env.authenticatedContext('staff-1', { staff: true }).firestore();
+    await assertSucceeds(staffDb().collection('supportTickets').orderBy('createdAt', 'desc').get());
+    await assertSucceeds(staffDb().doc('supportTickets/t1').get());
+    await assertFails(staffDb().doc('supportTickets/t1').update({ status: 'fixed' }));
+    await assertFails(admin().collection('supportTickets').get());
     // As someone else, another company or role, already "fixed", someone else's screenshot, extra fields, too long.
     await assertFails(tickets(foreman()).doc('t3').set(ticket({ uid: 'f2' })));
     await assertFails(tickets(foreman()).doc('t3').set(ticket({ orgId: OTHER_ORG })));
@@ -402,6 +419,21 @@ describe('setup collections', () => {
     await assertFails(tickets(foreman()).doc('t3').set(ticket({ priority: 'urgent' })));
     await assertFails(tickets(foreman()).doc('t3').set(ticket({ message: 'x'.repeat(2001) })));
     await assertFails(env.unauthenticatedContext().firestore().collection('supportTickets').doc('t4').set(ticket({ uid: 'anon' })));
+  });
+
+  it('back of house: only staff read ops data, nobody writes it, and staff get nothing else from it', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc('ops/metrics/days/2026-11-05').set({ activePeople: 3 });
+    });
+    const staff = () => as('s1', { staff: true });
+    await assertSucceeds(staff().doc('ops/metrics/days/2026-11-05').get());
+    await assertFails(admin().doc('ops/metrics/days/2026-11-05').get());
+    await assertFails(as('s2', { staff: 'true' }).doc('ops/metrics/days/2026-11-05').get());
+    await assertFails(env.unauthenticatedContext().firestore().doc('ops/metrics/days/2026-11-05').get());
+    await assertFails(staff().doc('ops/metrics/days/2026-11-06').set({ activePeople: 1 }));
+    // The claim alone opens no company.
+    await assertFails(staff().doc(`orgs/${ORG}`).get());
+    await assertFails(staff().collection(paths.users(ORG)).get());
   });
 
   it('dashboard: admins and the company’s paired TVs read the summary; nobody writes it', async () => {

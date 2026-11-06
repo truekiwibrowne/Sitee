@@ -14,6 +14,8 @@ export const DASHBOARD_STREAKS = 5;
 export const DASHBOARD_FEED = 10;
 /** People shown per project in the project spotlight. */
 export const DASHBOARD_PROJECT_TOP = 3;
+/** Streak milestones shown at once. */
+export const DASHBOARD_MILESTONES = 5;
 
 const card = {
   /** First name only. */
@@ -53,6 +55,10 @@ export const dashboardLiveSchema = z.object({
   feed: z.array(z.object({ ...card, at: timestamp, text: z.string(), xp: z.number().int() })),
   /** Project spotlight: each project's top 3 this week. Refreshed hourly. */
   projectTops: z.record(z.string(), z.array(z.object({ ...card, xp: z.number().int().nonnegative() }))).default({}),
+  /** People on a streak milestone today (7, 30 or 100 days): the TVs cheer when one appears. */
+  milestones: z.array(z.object({ ...card, days: z.number().int().positive() })).default([]),
+  /** Last week's Diamond Cup winners, if last week was a final. Refreshed hourly. */
+  cupWinners: z.array(z.object({ ...card, place: z.number().int().min(1).max(3), week: z.string() })).default([]),
 });
 export type DashboardLive = z.infer<typeof dashboardLiveSchema>;
 

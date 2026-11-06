@@ -7,6 +7,7 @@ import {
   SEVERITY_LABEL,
   SUPPORT_MESSAGE_MAX,
   SUPPORT_SEVERITIES,
+  orgSchema,
   supportScreenshotPath,
   userSchema,
   type SupportContext,
@@ -34,6 +35,7 @@ function currentScreen() {
 export function ReportProblem({ onClose, start }: { onClose: () => void; start?: { message: string; severity: SupportSeverity } }) {
   const { user, claims } = useAuth();
   const { data: me } = useDocData(user && claims ? `${paths.users(claims.orgId)}/${user.uid}` : null, userSchema);
+  const { data: org } = useDocData(claims ? paths.org(claims.orgId) : null, orgSchema);
   const name = me?.name ?? user?.displayName ?? '';
   const [screen] = useState(currentScreen);
   const [message, setMessage] = useState(start?.message ?? '');
@@ -69,6 +71,7 @@ export function ReportProblem({ onClose, start }: { onClose: () => void; start?:
       const write = setDoc(ticketRef, {
         uid: user.uid,
         orgId: claims?.orgId ?? null,
+        orgName: org?.name.slice(0, 80) ?? null,
         role: claims?.role ?? null,
         name: name.slice(0, 80),
         email: (user.email ?? '').slice(0, 200),

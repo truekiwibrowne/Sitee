@@ -15,3 +15,6 @@ firebase-export-*
 
 # Cloud Functions secrets for the emulators (e.g. PROCORE_CLIENT_SECRET). Never commit.
 .secret.local
+
+# Staff list and other per-project function settings for the live project (e.g. STAFF_EMAILS). Not in the repo.
+functions/.env.sitee-eeac7

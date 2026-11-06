@@ -1,0 +1,24 @@
+@import 'tailwindcss';
+
+/* Plain on purpose: an internal tool, not part of the playful app. */
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-transparent: transparent;
+  --color-page: #ffffff;
+  --color-text: #111111;
+  --color-muted: #666666;
+  --color-line: #d4d4d4;
+  --color-faint: #f4f4f4;
+  --color-accent: #0b57d0;
+  --color-bad: #b00020;
+
+  --font-sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+}
+
+body {
+  background: var(--color-page);
+  color: var(--color-text);
+  font-size: 14px;
+}

@@ -6,6 +6,7 @@ import { useDocData, useQueryData } from '../data/useFirestore';
 import { blankLesson, LessonEditor } from '../lessons/LessonEditor';
 import { MyLessons } from '../lessons/MyLessons';
 import { SupportButton } from '../support/SupportButton';
+import { useUnreadReply } from '../support/useMyTickets';
 import { SubmissionView } from '../history/History';
 import { ReportForm } from '../report/ReportForm';
 import { AssignScreen } from './AssignScreen';
@@ -29,6 +30,7 @@ export function WorkerApp({ orgId, uid }: { orgId: string; uid: string }) {
   const [progress, setProgress] = useState<'streak' | 'xp' | null>(null);
   const [lesson, setLesson] = useState<{ id: string | null; body: TemplateBody } | null>(null);
   const { data: user } = useDocData(`${paths.users(orgId)}/${uid}`, userSchema);
+  const unread = useUnreadReply(uid);
   const makesLessons = user?.role === 'constructionManager';
   const { data: projects } = useQueryData(makesLessons ? collection(db, paths.projects(orgId)) : null, `${orgId}/projects`, projectSchema);
   usePhotoUploader();
@@ -94,7 +96,7 @@ export function WorkerApp({ orgId, uid }: { orgId: string; uid: string }) {
           {tab === 'me' && <MeScreen onOpenSubmission={setViewing} />}
         </main>
         {!overlay && <SupportButton />}
-        <BottomNav tabs={workerTabs(!!user && ASSIGNS_TO[user.role].length > 0)} active={tab} onChange={setTab} />
+        <BottomNav tabs={workerTabs(!!user && ASSIGNS_TO[user.role].length > 0).map((t) => (t.id === 'me' ? { ...t, dot: unread } : t))} active={tab} onChange={setTab} />
       </div>
       {overlay}
     </>

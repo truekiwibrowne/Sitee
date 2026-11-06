@@ -12,6 +12,7 @@ export * from './formSheet.js';
 export * from './assignSheet.js';
 export * from './peopleSheet.js';
 export * from './support.js';
+export * from './ops.js';
 export * from './dashboard.js';
 export * from './work.js';
 export * from './game.js';

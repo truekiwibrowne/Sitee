@@ -20,9 +20,10 @@ service firebase.storage {
       return firestore.get(/databases/(default)/documents/orgs/$(orgId)/tasks/$(taskId)).data;
     }
 
-    // A screenshot with a support ticket: your own folder, an image, once, up to 1 MB. Nobody
-    // reads it from the app (the back-of-house tool uses the Admin SDK).
+    // A screenshot with a support ticket: your own folder, an image, once, up to 1 MB. Only
+    // the Site Streak team reads it, in the back-of-house tool (the staff claim).
     match /support/{userId}/{fileName} {
+      allow read: if request.auth != null && request.auth.token.get('staff', false) == true;
       allow create: if request.auth != null
         && request.auth.uid == userId
         && resource == null

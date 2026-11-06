@@ -52,6 +52,7 @@ import {
 import { buildDashboard, openDashboardFor, queueDashboardRefresh } from '../../functions/src/dashboard.js';
 import { cleanupTvPairings, pairTvFor, startTvPairingFor, unpairTvFor } from '../../functions/src/tv.js';
 import { handleChartWrite } from '../../functions/src/charts.js';
+import { claimStaffFor, staffTicketFor } from '../../functions/src/ops.js';
 import { claimInvite, createCompany, inviteBulk, inviteMember, removeMember, updateMember } from '../../functions/src/admin.js';
 
 beforeAll(() => {
@@ -1072,6 +1073,22 @@ describe('company dashboard', () => {
     expect(await riverside(orgId)).toMatchObject({ hsDue: 2, hsDone: 1 });
   });
 
+  it('lists streak milestones reached and last week\'s Diamond Cup winners, for the TVs to cheer', async () => {
+    const { orgId, uid } = await seedOrg();
+    const week = isoWeekId(today());
+    const lastWeek = isoWeekId(addDays(today(), -7));
+    await db().doc(`${paths.users(orgId)}/${uid('foreman')}`).update({ streak: 30 });
+    await db().doc(`${paths.users(orgId)}/${uid('siteManager')}`).update({ streak: 31, trophies: [{ weekId: lastWeek, place: 2, points: 140 }, { weekId: '2020-W01', place: 1, points: 90 }] });
+    await db().doc(paths.org(orgId)).update({ leagueWeek: week });
+    await openDashboardFor(orgId);
+    const first = await live(orgId);
+    expect(first.milestones).toEqual([expect.objectContaining({ name: DEMO_PEOPLE_BY_ROLE.foreman.name.split(' ')[0], days: 30 })]);
+    expect(first.cupWinners).toEqual([expect.objectContaining({ name: DEMO_PEOPLE_BY_ROLE.siteManager.name.split(' ')[0], place: 2, week: lastWeek })]);
+    // A refresh without everyone's details keeps the winners.
+    await buildDashboard(orgId);
+    expect((await live(orgId)).cupWinners).toHaveLength(1);
+  });
+
   it('refreshes at most once per window: a second event while one waits leaves it to that one', async () => {
     const { orgId } = await seedOrg();
     await openDashboardFor(orgId);
@@ -1391,5 +1408,72 @@ describe('companies and invites', () => {
     await removeMember.run({ ...admin, data: { uid: member.uid } } as CallableRequest);
     expect((await db().doc(`${paths.users(orgId)}/${member.uid}`).get()).exists).toBe(false);
     expect((await getAuth().getUser(member.uid)).customClaims ?? {}).toEqual({});
+  });
+});
+
+describe('back of house: staff', () => {
+  it('gives the staff claim only to verified emails on the list, keeping other claims', async () => {
+    const uid = `staff-${Date.now()}`;
+    await getAuth().createUser({ uid, email: `${uid}@example.com`, emailVerified: true });
+    await getAuth().setCustomUserClaims(uid, { orgId: 'some-org', role: 'admin' });
+    const list = `boss@example.com, ${uid.toUpperCase()}@Example.com`;
+
+    await expect(claimStaffFor(uid, `${uid}@example.com`, false, list)).rejects.toThrow(/staff list/);
+    await expect(claimStaffFor(uid, 'someone@example.com', true, list)).rejects.toThrow(/staff list/);
+    await expect(claimStaffFor(uid, `${uid}@example.com`, true, '')).rejects.toThrow(/staff list/);
+    expect((await getAuth().getUser(uid)).customClaims).toEqual({ orgId: 'some-org', role: 'admin' });
+
+    expect(await claimStaffFor(uid, `${uid}@example.com`, true, list)).toEqual({ changed: true });
+    expect((await getAuth().getUser(uid)).customClaims).toEqual({ orgId: 'some-org', role: 'admin', staff: true });
+    expect(await claimStaffFor(uid, `${uid}@example.com`, true, list)).toEqual({ changed: false });
+  });
+
+  it('changes tickets for staff: status for a whole group, linking, unlinking and replies', async () => {
+    const db = getFirestore();
+    const run = `t${Date.now()}`;
+    const ids = ['a', 'b', 'c', 'd'].map((k) => `${run}-${k}`);
+    const context = { appVersion: 'abc', platform: 'ios', userAgent: 'x', screen: 'Today', viewport: '390x844', online: true, language: 'en', timezone: 'Africa/Kampala', recentErrors: [] };
+    await Promise.all(
+      ids.map((id, i) =>
+        db.doc(`${paths.supportTickets}/${id}`).set({
+          uid: `u${i}`, orgId: null, role: null, name: 'Grace', email: 'g@x.test', message: `Problem ${i}`, severity: 'annoying',
+          screenshotPath: null, context, status: 'new', createdAt: Timestamp.fromMillis(1_000_000 + i * 1000),
+        }),
+      ),
+    );
+    const get = async (id: string) => (await db.doc(`${paths.supportTickets}/${id}`).get()).data()!;
+    const [a, b, c, d] = ids;
+
+    // Linking b and c, then a with c: the oldest (a) leads all three.
+    expect(await staffTicketFor('staff-1', { action: 'link', ids: [c, b] })).toEqual({ mainId: b, count: 2 });
+    expect(await staffTicketFor('staff-1', { action: 'link', ids: [c, a] })).toEqual({ mainId: a, count: 3 });
+    expect([(await get(a)).linkedTo ?? null, (await get(b)).linkedTo, (await get(c)).linkedTo]).toEqual([null, a, a]);
+
+    // A reply to all: each sender gets it, with the dot, and "new" becomes "looking into it".
+    await staffTicketFor('staff-1', { action: 'reply', id: c, text: 'On it.', toAll: true });
+    for (const id of [a, b, c]) {
+      const t = await get(id);
+      expect(t.replies.map((r: { text: string; by: string }) => [r.text, r.by])).toEqual([['On it.', 'staff-1']]);
+      expect([t.unread, t.status]).toEqual([true, 'seen']);
+    }
+    expect((await get(d)).replies).toBeUndefined();
+    // Just one: the others don't get it.
+    await staffTicketFor('staff-1', { action: 'reply', id: b, text: 'Can you send a screenshot?', toAll: false });
+    expect((await get(b)).replies).toHaveLength(2);
+    expect((await get(c)).replies).toHaveLength(1);
+
+    // Status on the main ticket moves the group; on a linked one, only that one.
+    await staffTicketFor('staff-1', { action: 'status', id: a, status: 'fixed' });
+    expect([(await get(a)).status, (await get(b)).status, (await get(c)).status, (await get(d)).status]).toEqual(['fixed', 'fixed', 'fixed', 'new']);
+    await staffTicketFor('staff-1', { action: 'status', id: c, status: 'wontfix' });
+    expect([(await get(a)).status, (await get(c)).status]).toEqual(['fixed', 'wontfix']);
+
+    // Unlinking the main ticket: the next oldest (b) leads the rest.
+    await staffTicketFor('staff-1', { action: 'unlink', id: a });
+    expect([(await get(b)).linkedTo, (await get(c)).linkedTo]).toEqual([null, b]);
+    await staffTicketFor('staff-1', { action: 'unlink', id: c });
+    expect((await get(c)).linkedTo).toBeNull();
+
+    await expect(staffTicketFor('staff-1', { action: 'status', id: `${run}-missing`, status: 'fixed' })).rejects.toThrow(/No ticket/);
   });
 });

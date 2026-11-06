@@ -179,7 +179,7 @@ Asked for 3 Nov (to build next, in this order):
 ### Backlog: supporting tools and pricing (asked for 5 Nov 2026; not started, design each before building)
 
 1. **Support tickets in the app (first version built 5 Nov).** A see-through "?" button above the tab bar on every main screen, and Me → Help → Report a problem: what happened, how bad (can't work / annoying / idea), an optional screenshot; the app adds version (commit · build date), device, screen, size, time zone and the last few errors. Stored in supportTickets/{id} (outside every company; people read only their own and see its status on Me); screenshots in Storage support/{uid}/. Still to do: replies and status changes from the back-of-house tool. Original ask: Anyone can raise a problem without leaving what they're doing: a small, see-through floating help button (or a "Report a problem" item on Me) opens a short form: what happened, optional screenshot, and the app adds the details we need (app version, device and OS, screen, role, company, time, recent errors). Tickets go to the back-of-house tool; the person sees "We've got it" and later replies. Keep the button out of the way of the path and the bottom bar.
-2. **Back-of-house admin tool (for you, the developer).** A separate, locked-down web tool for the Site Streak team only:
+2. **Back-of-house admin tool (for you, the developer).** Design agreed 5 Nov: docs/BACK_OF_HOUSE.md. A separate, locked-down web tool for the Site Streak team only:
    - all companies and their data (read-only by default; changes logged);
    - support tickets, with importance and relevance (e.g. how many people hit it, whether it blocks reports) and replies;
    - usage and metrics: active people and companies, reports sent, retention;

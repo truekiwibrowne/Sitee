@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { orgSchema, paths } from '@site-streak/shared';
 import { useDocData } from '../data/useFirestore';
-import { BottomNav, type NavTab } from '../shell/BottomNav';
+import { BottomNav, NewDot, type NavTab } from '../shell/BottomNav';
+import { useUnreadReply } from '../support/useMyTickets';
 import { MeScreen } from '../shell/SimpleScreens';
 import { AssignScreen } from '../foreman/AssignScreen';
 import { ChartIcon } from '../ui/Icons';
@@ -21,7 +22,7 @@ const ADMIN_TABS: NavTab<AdminTab>[] = [
 ];
 
 /** The menu down the left on a computer, in place of the tab bar. */
-function SideNav({ orgId, active, onChange }: { orgId: string; active: AdminTab; onChange: (tab: AdminTab) => void }) {
+function SideNav({ orgId, tabs, active, onChange }: { orgId: string; tabs: NavTab<AdminTab>[]; active: AdminTab; onChange: (tab: AdminTab) => void }) {
   const { data: org } = useDocData(paths.org(orgId), orgSchema);
   return (
     <nav className="sticky top-0 hidden h-dvh flex-col gap-1 border-r-2 border-card-line bg-white px-4 py-6 lg:flex" aria-label="Admin">
@@ -32,7 +33,7 @@ function SideNav({ orgId, active, onChange }: { orgId: string; active: AdminTab;
           <span className="block text-sm font-bold text-muted">Admin</span>
         </span>
       </div>
-      {ADMIN_TABS.map((t) => {
+      {tabs.map((t) => {
         const on = t.id === active;
         return (
           <button
@@ -42,9 +43,12 @@ function SideNav({ orgId, active, onChange }: { orgId: string; active: AdminTab;
             aria-current={on ? 'page' : undefined}
             className={`flex min-h-12 items-center gap-3 rounded-btn px-3 text-left ${on ? 'bg-ink font-black text-white' : 'font-bold text-muted hover:bg-cream'}`}
           >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill={on ? '#FFC93C' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d={t.icon} />
-            </svg>
+            <span className="relative">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill={on ? '#FFC93C' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d={t.icon} />
+              </svg>
+              {t.dot && <NewDot className="-top-0.5 -right-1" />}
+            </span>
             {t.label}
           </button>
         );
@@ -65,13 +69,15 @@ function SideNav({ orgId, active, onChange }: { orgId: string; active: AdminTab;
  */
 export function AdminApp({ orgId, uid }: { orgId: string; uid: string }) {
   const [tab, setTab] = useState<AdminTab>('company');
+  const unread = useUnreadReply(uid);
+  const tabs = ADMIN_TABS.map((t) => (t.id === 'me' ? { ...t, dot: unread } : t));
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [tab]);
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[260px_1fr]">
-      <SideNav orgId={orgId} active={tab} onChange={setTab} />
+      <SideNav orgId={orgId} tabs={tabs} active={tab} onChange={setTab} />
       <div className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col lg:max-w-[1120px] lg:px-6 lg:py-4">
         <main className="flex flex-1 flex-col pt-[env(safe-area-inset-top)]">
           {tab === 'company' && <CompanyScreen orgId={orgId} />}
@@ -82,7 +88,7 @@ export function AdminApp({ orgId, uid }: { orgId: string; uid: string }) {
         </main>
         <SupportButton sideNav />
         <div className="sticky bottom-0 z-10 lg:hidden">
-          <BottomNav tabs={ADMIN_TABS} active={tab} onChange={setTab} />
+          <BottomNav tabs={tabs} active={tab} onChange={setTab} />
         </div>
       </div>
     </div>
