@@ -457,6 +457,20 @@ describe('setup collections', () => {
     await assertSucceeds(env.authenticatedContext('staff-1', { staff: true }).firestore().collection('devices').orderBy('lastSeen', 'desc').limit(10).get());
   });
 
+  it('the admin tick: a construction manager who is also company admin gets admin rights; nobody gives it to themselves', async () => {
+    const cmAdmin = () => as('cm1', { orgId: ORG, role: 'constructionManager', admin: true });
+    const cm = () => as('cm2', { orgId: ORG, role: 'constructionManager' });
+    await assertSucceeds(cmAdmin().doc(paths.org(ORG)).update({ openLeague: true }));
+    await assertFails(cm().doc(paths.org(ORG)).update({ openLeague: false }));
+    // The tick only counts as true, and only from the token, never another company's.
+    await assertFails(as('cm3', { orgId: ORG, role: 'constructionManager', admin: 'true' }).doc(paths.org(ORG)).update({ openLeague: false }));
+    await assertFails(as('cm4', { orgId: OTHER_ORG, role: 'constructionManager', admin: true }).doc(paths.org(ORG)).update({ openLeague: false }));
+    // People can't tick it on their own user doc.
+    await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc(`${paths.users(ORG)}/cm2`).set(userDoc('Chris', 'constructionManager')));
+    await assertFails(cm().doc(`${paths.users(ORG)}/cm2`).update({ admin: true }));
+    await assertFails(cm().doc(`${paths.users(ORG)}/cm2`).update({ role: 'admin' }));
+  });
+
   it('back of house: only staff read ops data, nobody writes it, and staff get nothing else from it', async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
       await ctx.firestore().doc('ops/metrics/days/2026-11-05').set({ activePeople: 3 });

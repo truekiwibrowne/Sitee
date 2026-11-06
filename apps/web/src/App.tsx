@@ -8,6 +8,8 @@ import { WorkerApp } from './foreman/WorkerApp';
 import { Splash, useSplash } from './shell/Splash';
 import { useDeviceCheckIn } from './support/deviceCheckIn';
 import { LegalPage, legalPathOf } from './legal/LegalPage';
+import { ModeSwitch, useAppMode } from './shell/ModeSwitch';
+import { isCompanyAdmin } from '@site-streak/shared';
 
 // The office TV page has its own sign-in (an anonymous one), so it loads only on /tv.
 const TvApp = lazy(() => import('./tv/TvApp').then((m) => ({ default: m.TvApp })));
@@ -16,6 +18,7 @@ const isTvPath = () => window.location.pathname.replace(/\/+$/, '') === '/tv';
 export function App() {
   const { loading, user, claims } = useAuth();
   const showSplash = useSplash(loading);
+  const [mode, setMode] = useAppMode();
   // Once a day, which version and device this is (docs/BACK_OF_HOUSE.md). Not office TVs, and
   // not a demo visitor still waiting for their sandbox.
   useDeviceCheckIn(isTvPath() || (user?.isAnonymous && !claims) ? null : (user?.uid ?? null), claims);
@@ -37,7 +40,16 @@ export function App() {
   if (!claims) return <Welcome />;
 
   // The company dashboard, a wide page for a computer (docs/DASHBOARD.md).
-  if (claims.role === 'admin' && isDashboardPath()) return <DashboardApp orgId={claims.orgId} uid={user.uid} />;
+  if (isCompanyAdmin(claims) && isDashboardPath()) return <DashboardApp orgId={claims.orgId} uid={user.uid} />;
   if (claims.role === 'admin') return <AdminApp orgId={claims.orgId} uid={user.uid} />;
+  // A work role with the admin tick: their own path, or the admin screens, one switch away.
+  if (claims.admin) {
+    const modeSwitch = <ModeSwitch mode={mode} onChange={setMode} />;
+    return mode === 'admin' ? (
+      <AdminApp orgId={claims.orgId} uid={user.uid} modeSwitch={modeSwitch} />
+    ) : (
+      <WorkerApp orgId={claims.orgId} uid={user.uid} modeSwitch={modeSwitch} />
+    );
+  }
   return <WorkerApp orgId={claims.orgId} uid={user.uid} />;
 }

@@ -89,6 +89,8 @@ export const userSchema = z.object({
   costume: z.enum(COSTUMES).nullable().default(null),
   // Set by admins (through Cloud Functions).
   role: roleSchema,
+  /** Also company admin, on top of their work role (see isCompanyAdmin). Set by Cloud Functions. */
+  admin: z.boolean().default(false),
   projectIds: z.array(id),
   zoneIds: z.array(id),
   // Game state below is written only by Cloud Functions.

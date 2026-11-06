@@ -35,7 +35,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           loading: false,
           user,
           claims: valid
-            ? { orgId: claims.orgId as string, role: claims.role as UserClaims['role'], demo: claims.demo === true }
+            ? { orgId: claims.orgId as string, role: claims.role as UserClaims['role'], demo: claims.demo === true, admin: claims.admin === true }
             : null,
         });
       }),

@@ -108,9 +108,9 @@ export async function saveLessonFor(who: Who, data: { formId?: unknown; body?: u
 }
 
 export const saveLesson = onCall(async (request) => {
-  const token = request.auth?.token as { orgId?: string; role?: Role } | undefined;
+  const token = request.auth?.token as { orgId?: string; role?: Role; admin?: boolean } | undefined;
   if (!request.auth || !token?.orgId || !token.role) throw new HttpsError('unauthenticated', 'Sign in first.');
-  return saveLessonFor({ uid: request.auth.uid, orgId: token.orgId, role: token.role }, (request.data ?? {}) as Record<string, unknown>);
+  return saveLessonFor({ uid: request.auth.uid, orgId: token.orgId, role: token.admin === true ? 'admin' : token.role }, (request.data ?? {}) as Record<string, unknown>);
 });
 
 const clock = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;

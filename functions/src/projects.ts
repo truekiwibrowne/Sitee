@@ -115,8 +115,8 @@ export const deleteProject = onCall(async (request) => {
  * show their questions. Construction managers can delete lessons they made.
  */
 export const deleteForm = onCall(async (request) => {
-  const token = request.auth?.token as { orgId?: string; role?: string } | undefined;
-  const isCm = !!request.auth && !!token?.orgId && token.role === 'constructionManager';
+  const token = request.auth?.token as { orgId?: string; role?: string; admin?: boolean } | undefined;
+  const isCm = !!request.auth && !!token?.orgId && token.role === 'constructionManager' && token.admin !== true;
   const who = isCm ? { uid: request.auth!.uid, orgId: token.orgId! } : requireAdmin(request);
   const formId = typeof (request.data as { formId?: unknown })?.formId === 'string' ? (request.data as { formId: string }).formId : '';
   const db = getFirestore();

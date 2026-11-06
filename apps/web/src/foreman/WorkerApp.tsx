@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { collection } from 'firebase/firestore';
 import { ASSIGNS_TO, paths, projectSchema, userSchema, type Task, type TemplateBody } from '@site-streak/shared';
 import { db } from '../lib/firebase';
@@ -22,7 +22,8 @@ import { XpScreen } from './XpScreen';
 /** The app for everyone who does the work (foremen up to construction managers): Today (lessons included) with
  * their tasks and reviews, Assign (everyone above foreman; construction managers also make lessons there), League and Me,
  * plus the report form, reviews and past reports. */
-export function WorkerApp({ orgId, uid }: { orgId: string; uid: string }) {
+/** `modeSwitch`: for someone who is also company admin, the switch to the admin screens. */
+export function WorkerApp({ orgId, uid, modeSwitch }: { orgId: string; uid: string; modeSwitch?: ReactNode }) {
   const [tab, setTab] = useState<ForemanTab>('today');
   const [openTask, setOpenTask] = useState<(Task & { id: string }) | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
@@ -83,6 +84,7 @@ export function WorkerApp({ orgId, uid }: { orgId: string; uid: string }) {
     <>
       {/* Today stays mounted under the form, so it sees the report land and celebrates. */}
       <div className={`mx-auto min-h-dvh max-w-[430px] flex-col ${overlay ? 'hidden' : 'flex'}`}>
+        {modeSwitch && <div className="px-5 pt-[max(12px,env(safe-area-inset-top))]">{modeSwitch}</div>}
         <main className="flex flex-1 flex-col pt-[env(safe-area-inset-top)]">
           {tab === 'today' && <TodayScreen orgId={orgId} uid={uid} visible={!overlay} onOpenTask={setOpenTask} onViewSubmission={setViewing} onReview={setReviewing} onStreak={() => setProgress('streak')} onXp={() => setProgress('xp')} onLeague={() => setTab('league')} />}
           {tab === 'assign' && (

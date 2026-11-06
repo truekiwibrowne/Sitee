@@ -11,26 +11,28 @@ import {
   DEFAULT_LUNCH_TIME,
   orgSchema,
   paths,
+  procoreConnectionSchema,
   projectSchema,
   zoneSchema,
   type Project,
 } from "@site-streak/shared";
 import { db } from "../lib/firebase";
 import { deleteProject, messageOf, updateProject } from "./api";
-import { ProcoreConnection, ProcoreProjectsImport } from "./Connections";
+import { ProcoreProjectsImport } from "./Connections";
 import { ReportProblem } from "../support/ReportProblem";
 import { useDocData, useQueryData } from "../data/useFirestore";
 import { Button } from "../ui/Button";
 import { Check, ErrorNote, inputClass, TextField } from "../ui/Field";
 import { ChartIcon, ChevronIcon } from "../ui/Icons";
 
-// Admin: the company's name and its projects and zones. Settings (open leaderboards, XP shop
-// prices, connections to other programs such as Procore) are on their own screen from here.
+// Admin: the company's projects and zones, and the way to the company dashboard. The company's
+// settings (name, open leaderboards, XP shop prices, connections) are on the Settings tab
+// (SettingsScreen.tsx), which uses the pieces exported here.
 
 const deviceTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const timeZones = Intl.supportedValuesOf("timeZone");
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-3">
       <h2 className="text-lg font-black">{title}</h2>
@@ -40,7 +42,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** The company name, fixed once the company is made. A change is asked for with a support ticket. */
-function CompanyName({ orgId }: { orgId: string }) {
+export function CompanyName({ orgId }: { orgId: string }) {
   const { data: org } = useDocData(paths.org(orgId), orgSchema);
   const [asking, setAsking] = useState(false);
   return (
@@ -67,7 +69,7 @@ function CompanyName({ orgId }: { orgId: string }) {
 }
 
 /** The switch that puts everyone in the company into the open leaderboards too. */
-function OpenLeagueSwitch({ orgId }: { orgId: string }) {
+export function OpenLeagueSwitch({ orgId }: { orgId: string }) {
   const { data: org } = useDocData(paths.org(orgId), orgSchema);
   const [error, setError] = useState<string | null>(null);
   if (!org) return null;
@@ -105,7 +107,7 @@ function OpenLeagueSwitch({ orgId }: { orgId: string }) {
 }
 
 /** What things cost in the XP shop: a quiz retry and a streak freeze. */
-function ShopPrices({ orgId }: { orgId: string }) {
+export function ShopPrices({ orgId }: { orgId: string }) {
   const { data: org } = useDocData(paths.org(orgId), orgSchema);
   const [draft, setDraft] = useState<{ lessonRetry: string; streakFreeze: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -421,7 +423,73 @@ function EditProject({
   );
 }
 
+/** One project, opened from the list: its details (editable), zones and Procore match. */
+function ProjectPage({
+  orgId,
+  projectId,
+  project,
+  zoneNames,
+  procoreMatched,
+  onBack,
+}: {
+  orgId: string;
+  projectId: string;
+  project: Project;
+  zoneNames: string[];
+  /** Null when Procore isn't connected. */
+  procoreMatched: boolean | null;
+  onBack: (note?: string) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-5 px-5 pt-[max(16px,env(safe-area-inset-top))] pb-8">
+      <button
+        type="button"
+        onClick={() => onBack()}
+        className="min-h-11 self-start font-bold text-muted underline"
+      >
+        ← Projects
+      </button>
+      <h1 className="text-3xl font-black">{project.name}</h1>
+
+      <Section title="Zones">
+        {zoneNames.length > 0 ? (
+          <ul className="flex flex-wrap gap-2">
+            {zoneNames.map((z) => (
+              <li
+                key={z}
+                className="rounded-full border-2 border-card-line bg-white px-3 py-1 text-sm font-black"
+              >
+                {z}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-muted">
+            No zones yet. Add the blocks, levels or areas people report on.
+          </p>
+        )}
+        <AddZone orgId={orgId} projectId={projectId} />
+      </Section>
+
+      {procoreMatched !== null && (
+        <Section title="Procore">
+          <p className="text-muted">
+            {procoreMatched
+              ? "Matched to a Procore project: reports go to its Daily Log."
+              : "Not matched to a Procore project yet. Match it in Settings → Connections."}
+          </p>
+        </Section>
+      )}
+
+      <Section title="Details">
+        <EditProject projectId={projectId} project={project} onDone={onBack} />
+      </Section>
+    </div>
+  );
+}
+
 export function CompanyScreen({ orgId }: { orgId: string }) {
+  const { data: org } = useDocData(paths.org(orgId), orgSchema);
   const { data: projects } = useQueryData(
     collection(db, paths.projects(orgId)),
     `${orgId}/projects`,
@@ -432,62 +500,43 @@ export function CompanyScreen({ orgId }: { orgId: string }) {
     `${orgId}/zones`,
     zoneSchema,
   );
+  const { data: procore } = useDocData(
+    `${paths.connections(orgId)}/procore`,
+    procoreConnectionSchema,
+  );
   const [adding, setAdding] = useState(false);
-  const [editing, setEditing] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  const [settings, setSettings] = useState(false);
 
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [settings]);
+  }, [open]);
 
-  if (settings) {
+  const opened = projects.find((p) => p.id === open);
+  if (opened) {
     return (
-      <div className="flex flex-col gap-6 px-5 pt-[max(16px,env(safe-area-inset-top))] pb-8">
-        <button
-          type="button"
-          onClick={() => setSettings(false)}
-          className="min-h-11 self-start font-bold text-muted underline"
-        >
-          ← Company
-        </button>
-        <h1 className="text-3xl font-black">Settings</h1>
-        <Section title="Open leaderboards">
-          <OpenLeagueSwitch orgId={orgId} />
-        </Section>
-        <Section title="XP shop prices">
-          <ShopPrices orgId={orgId} />
-        </Section>
-        <Section title="Connections">
-          <ProcoreConnection orgId={orgId} projects={projects} />
-        </Section>
-      </div>
+      <ProjectPage
+        orgId={orgId}
+        projectId={opened.id}
+        project={opened}
+        zoneNames={zones
+          .filter((z) => z.projectId === opened.id)
+          .map((z) => z.name)}
+        procoreMatched={procore ? opened.id in procore.projects : null}
+        onBack={(message) => {
+          setOpen(null);
+          setNote(message ?? null);
+        }}
+      />
     );
   }
 
   return (
     <div className="flex flex-col gap-6 px-5 pt-[max(20px,env(safe-area-inset-top))] pb-8">
-      <h1 className="text-3xl font-black">Company</h1>
-
-      <a
-        href="/dashboard"
-        target="_blank"
-        rel="noopener"
-        className="press flex items-center gap-3 rounded-card border-2 border-card-line bg-white p-4 shadow-chunky-locked"
-      >
-        <span className="grid size-11 shrink-0 place-items-center rounded-btn bg-yellow shadow-chunky-yellow">
-          <ChartIcon size={28} />
-        </span>
-        <span className="flex-1">
-          <span className="block font-black">Company dashboard</span>
-          <span className="block text-sm text-muted">Leaderboard, today’s progress and H&S across every project, live. Best on a computer.</span>
-        </span>
-        <ChevronIcon className="text-muted" />
-      </a>
-
-      <Section title="Name">
-        <CompanyName orgId={orgId} />
-      </Section>
+      <div>
+        <h1 className="text-3xl font-black">Company</h1>
+        {org && <p className="font-bold text-muted">{org.name}</p>}
+      </div>
 
       <Section title="Projects and zones">
         <ProcoreProjectsImport orgId={orgId} />
@@ -505,57 +554,25 @@ export function CompanyScreen({ orgId }: { orgId: string }) {
             {note}
           </p>
         )}
-        <div className="grid items-start gap-3 lg:grid-cols-2">
-        {projects.map((p) =>
-          editing === p.id ? (
-            <EditProject
-              key={p.id}
-              projectId={p.id}
-              project={p}
-              onDone={(message) => {
-                setEditing(null);
-                setNote(message ?? null);
-              }}
-            />
-          ) : (
-            <div
-              key={p.id}
-              className="flex flex-col gap-3 rounded-card border-2 border-card-line bg-white p-4"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h3 className="text-lg font-black">{p.name}</h3>
-                  <p className="text-sm text-muted">
-                    {[p.address, p.timezone.replaceAll("_", " ")]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </p>
-                </div>
+        <ul className="grid gap-2 lg:grid-cols-2">
+          {[...projects]
+            .sort((a, b) => a.name.localeCompare(b.name))
+            .map((p) => (
+              <li key={p.id}>
                 <button
                   type="button"
-                  onClick={() => setEditing(p.id)}
-                  className="min-h-11 shrink-0 px-2 font-bold text-muted underline"
+                  onClick={() => {
+                    setNote(null);
+                    setOpen(p.id);
+                  }}
+                  className="press flex min-h-14 w-full items-center justify-between gap-3 rounded-card border-2 border-card-line bg-white px-4 py-3 text-left shadow-chunky-locked"
                 >
-                  Edit
+                  <span className="text-lg font-black">{p.name}</span>
+                  <ChevronIcon className="shrink-0 text-muted" />
                 </button>
-              </div>
-              <ul className="flex flex-wrap gap-2">
-                {zones
-                  .filter((z) => z.projectId === p.id)
-                  .map((z) => (
-                    <li
-                      key={z.id}
-                      className="rounded-full border-2 border-card-line bg-cream px-3 py-1 text-sm font-black"
-                    >
-                      {z.name}
-                    </li>
-                  ))}
-              </ul>
-              <AddZone orgId={orgId} projectId={p.id} />
-            </div>
-          ),
-        )}
-        </div>
+              </li>
+            ))}
+        </ul>
         {adding ? (
           <AddProject orgId={orgId} onDone={() => setAdding(false)} />
         ) : (
@@ -565,21 +582,24 @@ export function CompanyScreen({ orgId }: { orgId: string }) {
         )}
       </Section>
 
-      <button
-        type="button"
-        onClick={() => setSettings(true)}
-        className="press flex min-h-14 items-center justify-between gap-3 rounded-card border-2 border-card-line bg-white px-4 py-3 text-left shadow-chunky-locked"
+      <a
+        href="/dashboard"
+        target="_blank"
+        rel="noopener"
+        className="press flex items-center gap-3 rounded-card border-2 border-card-line bg-white p-4 shadow-chunky-locked"
       >
-        <span>
-          <span className="block font-black">Settings</span>
+        <span className="grid size-11 shrink-0 place-items-center rounded-btn bg-yellow shadow-chunky-yellow">
+          <ChartIcon size={28} />
+        </span>
+        <span className="flex-1">
+          <span className="block font-black">Company dashboard</span>
           <span className="block text-sm text-muted">
-            Open leaderboards, XP shop prices, connections (Procore)
+            Leaderboard, today’s progress and H&S across every project, live.
+            Best on a computer, and where you set up office TVs.
           </span>
         </span>
-        <span aria-hidden="true" className="text-xl font-black text-muted">
-          ›
-        </span>
-      </button>
+        <ChevronIcon className="text-muted" />
+      </a>
     </div>
   );
 }

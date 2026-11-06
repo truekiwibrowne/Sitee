@@ -1395,7 +1395,7 @@ describe('companies and invites', () => {
     ).rejects.toThrow(/no longer exists/);
   });
 
-  it('admins change roles and zones, can’t demote themselves, and can remove people', async () => {
+  it('admins change roles and zones, give the admin tick, can’t take away their own admin rights, and can remove people', async () => {
     const { orgId, uid } = await seedOrg();
     const admin = as(uid('admin'), { orgId, role: 'admin' });
     const member = await account();
@@ -1407,7 +1407,30 @@ describe('companies and invites', () => {
 
     await expect(
       updateMember.run({ ...admin, data: { uid: uid('admin'), role: 'foreman', projectIds: [], zoneIds: [] } } as CallableRequest),
-    ).rejects.toThrow(/own admin role/);
+    ).rejects.toThrow(/own admin rights/);
+
+    // The admin tick: the admin takes a work role and stays admin.
+    const me = await account();
+    await db().doc(`${paths.users(orgId)}/${me.uid}`).set({ ...(await get(`${paths.users(orgId)}/${uid('admin')}`)), email: me.email });
+    const meAsAdmin = as(me.uid, { orgId, role: 'admin' });
+    await updateMember.run({ ...meAsAdmin, data: { uid: me.uid, role: 'constructionManager', admin: true, projectIds: ['riverside'], zoneIds: [] } } as CallableRequest);
+    expect(await get(`${paths.users(orgId)}/${me.uid}`)).toMatchObject({ role: 'constructionManager', admin: true });
+    expect((await getAuth().getUser(me.uid)).customClaims).toEqual({ orgId, role: 'constructionManager', admin: true });
+    // With the tick they run the company: they can change other people…
+    const meNow = as(me.uid, { orgId, role: 'constructionManager', admin: true });
+    await updateMember.run({ ...meNow, data: { uid: member.uid, role: 'foreman', projectIds: ['riverside'], zoneIds: ['zone-a'] } } as CallableRequest);
+    // …but not untick themselves, so the company keeps an admin.
+    await expect(
+      updateMember.run({ ...meNow, data: { uid: me.uid, role: 'constructionManager', admin: false, projectIds: ['riverside'], zoneIds: [] } } as CallableRequest),
+    ).rejects.toThrow(/own admin rights/);
+    // Without the tick, a construction manager can't.
+    await expect(
+      updateMember.run({ ...as(uid('constructionManager'), { orgId, role: 'constructionManager' }), data: { uid: member.uid, role: 'foreman', projectIds: [], zoneIds: [] } } as CallableRequest),
+    ).rejects.toThrow(/Only your company admin/);
+    // Role 'admin' already runs the company: the tick isn't stored with it.
+    await updateMember.run({ ...meNow, data: { uid: member.uid, role: 'admin', admin: true, projectIds: [], zoneIds: [] } } as CallableRequest);
+    expect(await get(`${paths.users(orgId)}/${member.uid}`)).toMatchObject({ role: 'admin', admin: false });
+    expect((await getAuth().getUser(member.uid)).customClaims).toEqual({ orgId, role: 'admin' });
 
     await removeMember.run({ ...admin, data: { uid: member.uid } } as CallableRequest);
     expect((await db().doc(`${paths.users(orgId)}/${member.uid}`).get()).exists).toBe(false);

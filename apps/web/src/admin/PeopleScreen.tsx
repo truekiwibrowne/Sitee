@@ -19,6 +19,7 @@ import { useQueryData } from '../data/useFirestore';
 import { Avatar } from '../ui/Avatar';
 import { Button } from '../ui/Button';
 import { Check, ErrorNote, inputClass, TextField } from '../ui/Field';
+import { Clip } from '../ui/Clip';
 import { cancelInvite, inviteBulk, inviteMember, messageOf, removeMember, updateMember } from './api';
 import { downloadPeopleTemplate, readPeopleExcel } from './peopleExcel';
 import { ChevronIcon } from '../ui/Icons';
@@ -129,8 +130,9 @@ function InviteForm({ projects, zones, onDone }: { projects: Named<Project>[]; z
   );
 }
 
-function EditMember({ uid, isMe, initial, projects, zones, onDone }: { uid: string; isMe: boolean; initial: { role: Role } & Places; projects: Named<Project>[]; zones: Named<Zone>[]; onDone: () => void }) {
+function EditMember({ uid, isMe, initial, projects, zones, onDone }: { uid: string; isMe: boolean; initial: { role: Role; admin: boolean } & Places; projects: Named<Project>[]; zones: Named<Zone>[]; onDone: () => void }) {
   const [role, setRole] = useState<Role>(initial.role);
+  const [alsoAdmin, setAlsoAdmin] = useState(initial.admin);
   const [places, setPlaces] = useState<Places>({ projectIds: initial.projectIds, zoneIds: initial.zoneIds });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -150,9 +152,21 @@ function EditMember({ uid, isMe, initial, projects, zones, onDone }: { uid: stri
   return (
     <div className="flex flex-col gap-3 border-t-2 border-card-line pt-3">
       <RoleSelect value={role} onChange={setRole} />
+      {role !== 'admin' && (
+        <div>
+          <Check checked={alsoAdmin} onChange={setAlsoAdmin}>
+            Also company admin
+          </Check>
+          <p className="text-xs text-muted">
+            {isMe
+              ? 'You keep running the company and also get your own path, XP and streak for this role. Switch between “My work” and “Admin” at the top of the app.'
+              : 'They do this role’s work and can also run the company: Company, Tasks, People and Settings.'}
+          </p>
+        </div>
+      )}
       <PlacePicker projects={projects} zones={zones} value={places} onChange={setPlaces} />
       <ErrorNote>{error}</ErrorNote>
-      <Button variant="ink" disabled={busy} onClick={() => void run(() => updateMember({ uid, role, ...places }))}>
+      <Button variant="ink" disabled={busy} onClick={() => void run(() => updateMember({ uid, role, admin: role !== 'admin' && alsoAdmin, ...places }))}>
         Save
       </Button>
       {!isMe && (
@@ -303,19 +317,19 @@ export function PeopleScreen({ orgId, uid }: { orgId: string; uid: string }) {
         </section>
       )}
 
-      <section className="grid items-start gap-2 lg:grid-cols-2">
+      <section className="grid grid-cols-1 items-start gap-2 lg:grid-cols-2">
         <h2 className="text-lg font-black lg:col-span-2">Team</h2>
         {people.map((p) => (
           <div key={p.id} className="rounded-card border-2 border-card-line bg-white p-3">
             <button type="button" onClick={() => setEditing(editing === p.id ? null : p.id)} className="flex w-full items-center gap-3 text-left" aria-expanded={editing === p.id}>
-              <Avatar id={p.avatar} size={48} />
+              {p.role === 'admin' ? <Clip size={48} /> : <Avatar id={p.avatar} size={48} />}
               <span className="min-w-0 flex-1">
                 <span className="block font-black">
                   {p.name}
                   {p.id === uid && <span className="ml-1 text-sm font-bold text-muted">(you)</span>}
                 </span>
                 <span className="block truncate text-sm text-muted">
-                  {[ROLE_LABEL[p.role], placeNames(p.zoneIds, zones) || placeNames(p.projectIds, projects)].filter(Boolean).join(' · ')}
+                  {[ROLE_LABEL[p.role], p.admin ? 'Company admin' : '', placeNames(p.zoneIds, zones) || placeNames(p.projectIds, projects)].filter(Boolean).join(' · ')}
                 </span>
               </span>
               <ChevronIcon open={editing === p.id} className="text-muted" />
@@ -324,7 +338,7 @@ export function PeopleScreen({ orgId, uid }: { orgId: string; uid: string }) {
               <EditMember
                 uid={p.id}
                 isMe={p.id === uid}
-                initial={{ role: p.role, projectIds: p.projectIds, zoneIds: p.zoneIds }}
+                initial={{ role: p.role, admin: p.admin, projectIds: p.projectIds, zoneIds: p.zoneIds }}
                 projects={projects}
                 zones={zones}
                 onDone={() => setEditing(null)}

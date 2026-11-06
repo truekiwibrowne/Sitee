@@ -24,8 +24,9 @@ service cloud.firestore {
     function isStaff() {
       return signedIn() && request.auth.token.get('staff', false) == true;
     }
+    // Runs the company: role 'admin', or a work role with the admin tick (UserClaims.admin).
     function isAdmin() {
-      return request.auth.token.role == 'admin';
+      return request.auth.token.role == 'admin' || request.auth.token.get('admin', false) == true;
     }
     // An office TV paired by the company admin (docs/DASHBOARD.md). Its claim is displayOrgId,
     // not orgId, so it never counts as a member of the company: it can read the dashboard only.
@@ -33,7 +34,7 @@ service cloud.firestore {
       return signedIn() && request.auth.token.get('displayOrgId', null) == orgId;
     }
     function isManager() {
-      return request.auth.token.role in ['siteManager', 'projectManager', 'constructionManager', 'admin'];
+      return request.auth.token.role in ['siteManager', 'projectManager', 'constructionManager', 'admin'] || isAdmin();
     }
 
     // Open leagues, between companies: first name, character and standing only, written by

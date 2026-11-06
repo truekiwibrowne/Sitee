@@ -37,7 +37,18 @@ export type UserClaims = {
   role: Role;
   /** True for "Try the demo" visitors, whose org is a throwaway sandbox. */
   demo?: boolean;
+  /**
+   * Also runs the company, on top of a work role (e.g. a construction manager who is also
+   * the admin). Someone who only runs the company has role 'admin' instead.
+   */
+  admin?: boolean;
 };
+
+/** Can run the company: role 'admin', or a work role with the admin tick. */
+export const isCompanyAdmin = (c: { role?: string | null; admin?: boolean | null } | null | undefined) => !!c && (c.role === 'admin' || c.admin === true);
+
+/** Has site work of their own (a path, XP, streak and leaderboard place): any role but 'admin'. */
+export const hasWorkRole = (role: Role) => role !== 'admin';
 
 export function isRole(value: unknown): value is Role {
   return typeof value === 'string' && (ROLES as readonly string[]).includes(value);

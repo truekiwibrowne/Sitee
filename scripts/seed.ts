@@ -38,7 +38,10 @@ async function upsertAuthUser(p: DemoPerson) {
     await auth.createUser({ uid, ...props });
   }
   // Roles and org live in custom claims; security rules read them from the token.
-  await auth.setCustomUserClaims(uid, { orgId: ORG_ID, role: p.role });
+  // Locally, the construction manager is also company admin, to try the My work / Admin switch.
+  const alsoAdmin = p.role === 'constructionManager';
+  await auth.setCustomUserClaims(uid, { orgId: ORG_ID, role: p.role, ...(alsoAdmin ? { admin: true } : {}) });
+  if (alsoAdmin) await db.doc(`orgs/${ORG_ID}/users/${uid}`).update({ admin: true });
 }
 
 /** A Site Streak team member for the back-of-house tool (apps/ops), in no company. */

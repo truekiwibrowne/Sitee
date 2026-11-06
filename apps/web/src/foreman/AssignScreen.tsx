@@ -141,7 +141,8 @@ function useTheirTasks(orgId: string, assigneeId: string | null) {
  * Without onBack and onDone (a tab) it stays open and shows what was assigned. `lessons` is the
  * construction manager's own lessons, shown above their repeating jobs.
  */
-export function AssignScreen({ orgId, uid, onBack, onDone, lessons }: { orgId: string; uid: string; onBack?: () => void; onDone?: (message: string) => void; lessons?: ReactNode }) {
+/** `asAdmin`: opened from the admin app, so someone with a work role and the admin tick assigns as the admin. */
+export function AssignScreen({ orgId, uid, onBack, onDone, lessons, asAdmin = false }: { orgId: string; uid: string; onBack?: () => void; onDone?: (message: string) => void; lessons?: ReactNode; asAdmin?: boolean }) {
   const { data: me } = useDocData(`${paths.users(orgId)}/${uid}`, userSchema);
   const { data: people } = useQueryData(collection(db, paths.users(orgId)), `${orgId}/users`, userSchema);
   const { data: forms } = useQueryData(collection(db, paths.taskTemplates(orgId)), `${orgId}/templates`, taskTemplateSchema);
@@ -157,15 +158,16 @@ export function AssignScreen({ orgId, uid, onBack, onDone, lessons }: { orgId: s
   const [sending, setSending] = useState(false);
   const [range, setRange] = useState<'week' | 'month'>('week');
   const [notice, setNotice] = useState<string | null>(null);
-  const isAdmin = me?.role === 'admin';
+  const myRole = asAdmin ? 'admin' : (me?.role ?? 'foreman');
+  const isAdmin = myRole === 'admin';
 
   // People in the roles I assign to, on a project I'm on (admins: everyone); site managers only for their own zones.
   const team = people.filter(
     (p) =>
       !!me &&
-      ASSIGNS_TO[me.role].includes(p.role) &&
+      ASSIGNS_TO[myRole].includes(p.role) &&
       (isAdmin || p.projectIds.some((id) => me.projectIds.includes(id))) &&
-      (me.role !== 'siteManager' || p.zoneIds.some((z) => me.zoneIds.includes(z))),
+      (myRole !== 'siteManager' || p.zoneIds.some((z) => me.zoneIds.includes(z))),
   );
   const person = team.find((p) => p.id === personId) ?? team[0];
   const { data: theirTasks } = useTheirTasks(orgId, person?.id ?? null);
@@ -191,11 +193,11 @@ export function AssignScreen({ orgId, uid, onBack, onDone, lessons }: { orgId: s
       .filter((p) => who.projectIds.includes(p.id) && (isAdmin || me.projectIds.includes(p.id)))
       .flatMap((p) => {
         const projectZones = zones
-          .filter((z) => z.projectId === p.id && (me.role !== 'siteManager' || me.zoneIds.includes(z.id)))
+          .filter((z) => z.projectId === p.id && (myRole !== 'siteManager' || me.zoneIds.includes(z.id)))
           .sort((a, b) => Number(who.zoneIds.includes(b.id)) - Number(who.zoneIds.includes(a.id)) || a.name.localeCompare(b.name))
           .map((z) => ({ value: `zone:${z.id}`, label: placeLabel(p.name, z.name), projectId: p.id, zoneId: z.id as string | null }));
         const whole = { value: `project:${p.id}`, label: placeLabel(p.name, null), projectId: p.id, zoneId: null as string | null };
-        if (me.role === 'siteManager' && ZONE_ROLES.includes(who.role)) return projectZones;
+        if (myRole === 'siteManager' && ZONE_ROLES.includes(who.role)) return projectZones;
         // Zone roles mostly work in a zone, so their zones come first; managers' whole project first.
         return ZONE_ROLES.includes(who.role) ? [...projectZones, whole] : [whole, ...projectZones];
       });

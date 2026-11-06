@@ -47,9 +47,10 @@ type Ctx = {
 };
 
 function caller(request: CallableRequest) {
-  const claims = request.auth?.token as { orgId?: string; role?: Role } | undefined;
+  const claims = request.auth?.token as { orgId?: string; role?: Role; admin?: boolean } | undefined;
   if (!request.auth || !claims?.orgId || !claims.role) throw new HttpsError('unauthenticated', 'Sign in first.');
-  return { orgId: claims.orgId, myRole: claims.role, myId: request.auth.uid };
+  // Someone who is also company admin assigns as the admin (to anyone), from either screen.
+  return { orgId: claims.orgId, myRole: claims.admin === true ? ('admin' as const) : claims.role, myId: request.auth.uid };
 }
 
 /** A job from the request, if it's the right shape. */

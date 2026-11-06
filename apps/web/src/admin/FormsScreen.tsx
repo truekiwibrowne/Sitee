@@ -51,6 +51,8 @@ export function FormsScreen({ orgId }: { orgId: string }) {
   const [assigning, setAssigning] = useState<string | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
   const [reading, setReading] = useState(false);
+  /** Which list shows: forms or lessons. */
+  const [kind, setKind] = useState<'forms' | 'lessons'>('forms');
   const fileInput = useRef<HTMLInputElement>(null);
 
   async function upload(file: File | undefined) {
@@ -96,10 +98,16 @@ export function FormsScreen({ orgId }: { orgId: string }) {
       <h1 className="text-3xl font-black">Tasks</h1>
       <p className="text-muted">Everything people do on their path. Each runs on the projects you pick, for one role, on the days and times you set, or when you assign it.</p>
 
-      <h2 className="text-xl font-black">Forms</h2>
-      <p className="-mt-3 text-sm text-muted">Reports, toolbox talks, inspections and audits.</p>
+      <div className="grid grid-cols-2 gap-2">
+        <Button caps={false} onClick={() => setEditing('pick')}>
+          New form
+        </Button>
+        <Button caps={false} onClick={() => setLesson({ id: null, body: blankLesson('foreman') })}>
+          New lesson
+        </Button>
+      </div>
 
-      {editing === 'pick' ? (
+      {editing === 'pick' && (
         <section className="flex flex-col gap-2 rounded-card border-2 border-yellow bg-white p-4">
           <h2 className="text-lg font-black">Start from…</h2>
           <Button variant="ghost" caps={false} onClick={() => setEditing({ id: null, isNew: true, body: BLANK_FORM })}>
@@ -151,11 +159,32 @@ export function FormsScreen({ orgId }: { orgId: string }) {
             Cancel
           </Button>
         </section>
-      ) : (
-        <Button onClick={() => setEditing('pick')}>New form</Button>
       )}
 
-      <ul className="grid gap-2 lg:grid-cols-2">
+      <div role="tablist" aria-label="Forms or lessons" className="grid grid-cols-2 gap-1 rounded-btn border-2 border-card-line bg-white p-1">
+        {(
+          [
+            ['forms', `Forms (${shown.length})`],
+            ['lessons', `Lessons (${lessons.length})`],
+          ] as const
+        ).map(([v, label]) => (
+          <button
+            key={v}
+            type="button"
+            role="tab"
+            aria-selected={kind === v}
+            onClick={() => setKind(v)}
+            className={`min-h-11 rounded-[10px] font-black ${kind === v ? 'bg-ink text-white' : 'text-muted'}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {kind === 'forms' && (
+        <>
+          <p className="-mt-2 text-sm text-muted">Reports, toolbox talks, inspections and audits.</p>
+          <ul className="grid gap-2 lg:grid-cols-2">
         {shown.map((f) => (
           <li key={f.id}>
             <button
@@ -178,10 +207,14 @@ export function FormsScreen({ orgId }: { orgId: string }) {
         ))}
       </ul>
 
-      <h2 className="pt-2 text-xl font-black">Lessons</h2>
-      <p className="-mt-3 text-sm text-muted">A YouTube or Vimeo video and a quiz, marked automatically. Assign them by hand, or set them to repeat (e.g. a yearly refresher).</p>
-      <Button onClick={() => setLesson({ id: null, body: blankLesson('foreman') })}>New lesson</Button>
-      <ul className="grid gap-2 lg:grid-cols-2">
+        </>
+      )}
+
+      {kind === 'lessons' && (
+        <>
+          <p className="-mt-2 text-sm text-muted">A YouTube or Vimeo video and a quiz, marked automatically. Assign them by hand, or set them to repeat (e.g. a yearly refresher).</p>
+          {lessons.length === 0 && <p className="text-muted">No lessons yet. Press New lesson to make the first.</p>}
+          <ul className="grid gap-2 lg:grid-cols-2">
         {lessons.map((f) => (
           <li key={f.id}>
             <button
@@ -211,6 +244,8 @@ export function FormsScreen({ orgId }: { orgId: string }) {
           </li>
         ))}
       </ul>
+        </>
+      )}
     </div>
   );
 }

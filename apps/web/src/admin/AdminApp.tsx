@@ -1,28 +1,32 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { orgSchema, paths } from '@site-streak/shared';
 import { useDocData } from '../data/useFirestore';
 import { BottomNav, NewDot, NewDotLabel, type NavTab } from '../shell/BottomNav';
 import { useUnreadReply } from '../support/useMyTickets';
-import { MeScreen } from '../shell/SimpleScreens';
 import { AssignScreen } from '../foreman/AssignScreen';
 import { ChartIcon } from '../ui/Icons';
 import { CompanyScreen } from './CompanyScreen';
 import { FormsScreen } from './FormsScreen';
 import { PeopleScreen } from './PeopleScreen';
+import { SettingsScreen } from './SettingsScreen';
 import { SupportButton } from '../support/SupportButton';
 
-type AdminTab = 'company' | 'forms' | 'assign' | 'people' | 'me';
+type AdminTab = 'company' | 'forms' | 'assign' | 'people' | 'settings';
 
 const ADMIN_TABS: NavTab<AdminTab>[] = [
   { id: 'company', label: 'Company', icon: 'M4 21V7l8-4 8 4v14M9 21v-6h6v6M8 10h.01M12 10h.01M16 10h.01' },
   { id: 'forms', label: 'Tasks', icon: 'M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM9 8h6M9 12h6M9 16h3' },
   { id: 'assign', label: 'Assign', icon: 'M9 5h6M9 3h6v4H9zM6 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-1M8 13l3 3 5-6' },
   { id: 'people', label: 'People', icon: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M22 20a6 6 0 0 0-4-5.6' },
-  { id: 'me', label: 'Me', icon: 'M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4 21a8 8 0 0 1 16 0' },
+  {
+    id: 'settings',
+    label: 'Settings',
+    icon: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z',
+  },
 ];
 
 /** The menu down the left on a computer, in place of the tab bar. */
-function SideNav({ orgId, tabs, active, onChange }: { orgId: string; tabs: NavTab<AdminTab>[]; active: AdminTab; onChange: (tab: AdminTab) => void }) {
+function SideNav({ orgId, tabs, active, onChange, modeSwitch }: { orgId: string; tabs: NavTab<AdminTab>[]; active: AdminTab; onChange: (tab: AdminTab) => void; modeSwitch?: ReactNode }) {
   const { data: org } = useDocData(paths.org(orgId), orgSchema);
   return (
     <nav className="sticky top-0 hidden h-dvh flex-col gap-1 border-r-2 border-card-line bg-white px-4 py-6 lg:flex" aria-label="Admin">
@@ -33,6 +37,7 @@ function SideNav({ orgId, tabs, active, onChange }: { orgId: string; tabs: NavTa
           <span className="block text-sm font-bold text-muted">Admin</span>
         </span>
       </div>
+      {modeSwitch && <div className="mb-4">{modeSwitch}</div>}
       {tabs.map((t) => {
         const on = t.id === active;
         return (
@@ -68,24 +73,26 @@ function SideNav({ orgId, tabs, active, onChange }: { orgId: string; tabs: NavTa
  * anyone, and people. Admins mostly work on a computer, so on a wide screen it has a menu
  * down the left and wider pages; on a phone, the same screens with the tab bar.
  */
-export function AdminApp({ orgId, uid }: { orgId: string; uid: string }) {
+/** `modeSwitch`: for an admin who also has a work role, the switch back to their own path. */
+export function AdminApp({ orgId, uid, modeSwitch }: { orgId: string; uid: string; modeSwitch?: ReactNode }) {
   const [tab, setTab] = useState<AdminTab>('company');
   const unread = useUnreadReply(uid);
-  const tabs = ADMIN_TABS.map((t) => (t.id === 'me' ? { ...t, dot: unread } : t));
+  const tabs = ADMIN_TABS.map((t) => (t.id === 'settings' ? { ...t, dot: unread } : t));
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [tab]);
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[260px_1fr]">
-      <SideNav orgId={orgId} tabs={tabs} active={tab} onChange={setTab} />
+      <SideNav orgId={orgId} tabs={tabs} active={tab} onChange={setTab} modeSwitch={modeSwitch} />
       <div className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col lg:max-w-[1120px] lg:px-6 lg:py-4">
+        {modeSwitch && <div className="px-5 pt-[max(12px,env(safe-area-inset-top))] lg:hidden">{modeSwitch}</div>}
         <main className="flex flex-1 flex-col pt-[env(safe-area-inset-top)]">
           {tab === 'company' && <CompanyScreen orgId={orgId} />}
           {tab === 'forms' && <FormsScreen orgId={orgId} />}
-          {tab === 'assign' && <AssignScreen orgId={orgId} uid={uid} />}
+          {tab === 'assign' && <AssignScreen orgId={orgId} uid={uid} asAdmin />}
           {tab === 'people' && <PeopleScreen orgId={orgId} uid={uid} />}
-          {tab === 'me' && <MeScreen />}
+          {tab === 'settings' && <SettingsScreen orgId={orgId} />}
         </main>
         <SupportButton sideNav />
         <div className="sticky bottom-0 z-10 lg:hidden">

@@ -203,6 +203,28 @@ Asked for 3 Nov (to build next, in this order):
 9. **Photo previews (thumbnails) (asked for 6 Nov 2026).** When a photo is uploaded, also keep a small preview (about 20–30 KB, e.g. 320 px wide), made on the phone at the same time as the full photo, or by a Cloud Function. Lists, reviews, the history, the company dashboard and office TVs show the preview, and the full photo downloads only when someone opens it. Downloads are what grow Storage costs (each TV and manager reloads photos), so this keeps Site Streak inside the free 100 GB a month for longer. Storage rules and the Procore send (which keeps sending the full photo) need the same paths. Also consider WebP for the full photo on Android and computers (iPhones can't make WebP in the browser), which is about 25–35% smaller at the same quality.
    - **Watch (asked for 6 Nov 2026):** the daily usage count records how much is stored and how much was downloaded this month, and the back-of-house tool warns when storage nears the free 5 GB or downloads near the free 100 GB a month. That's the point to decide whether to move photos to Cloudflare R2 (10 GB free, downloads always free). Moving means replacing the Storage rules with a Cloud Function that gives out short-lived upload and download links, and adding R2 to the privacy policy.
 10. **Admin tidy-up, and admins who also do the work (asked for 6 Nov 2026).**
+   - **Built 6 Nov:**
+     - the Company screen lists projects by name only, opening each for its zones, Procore match and editable details, with the dashboard card below;
+     - the Tasks tab has New form and New lesson side by side at the top, with a Forms / Lessons switch;
+     - the admin's Me tab is now **Settings**, grouped as Company, Leaderboards, XP shop prices, Connections, Dashboard and office TVs, Help, and Your account. It has no character or costume pickers, and the old Settings page under Company is gone.
+   - **Two roles and Clip built 6 Nov** (as designed below):
+     - **Claims and data:** `UserClaims.admin` and `admin` on the user doc; `isCompanyAdmin()` in `packages/shared/src/roles.ts`.
+     - **Rules:** `isAdmin()` and `isManager()` count the tick.
+     - **Functions:** `requireAdmin`, assigning, lessons and deleting forms count the tick too.
+     - **People:** the "Also company admin" tick is set by `updateMember`, and nobody can untick themselves.
+     - **App:** the "My work / Admin" switch (`shell/ModeSwitch.tsx`) sits at the top of both apps, and in the admin's side menu on a computer. It's remembered on the device.
+     - **Assign:** in Admin it assigns as the admin.
+     - **Clip (`ui/Clip.tsx`):** shown on Settings and People for admin-only accounts. Admins with a work role show their own character.
+     - **Local seed:** the construction manager (Chris) has the tick, to try it.
+     - **Not done:** invites can't carry the tick yet. Tick it on People once the person has joined.
+   - **Design for two roles (agreed 6 Nov):**
+     - An account keeps one `role`, the work it does (e.g. construction manager), plus an `admin: true` flag for running the company. Someone who only runs the company keeps role `admin`.
+     - The rules treat the flag like the admin role.
+     - One user doc, so one character, XP, streak and leaderboard place.
+     - The app opens on "My work" (their path), with a switch to "Admin" (the admin app) in the header and side menu, remembered on the device.
+     - Reviews, assigning and leaderboards follow their work role like anyone else's. In Admin they can still assign to everyone.
+     - On People, an admin can tick "Also company admin" for anyone, but the company must always keep at least one admin.
+     - An admin-only account (no work role) gets its own admin character, **Clip the clipboard** (chosen 6 Nov): a clipboard with a pencil behind its ear and a little hard hat, in original art in Brix's style.
    - **Two roles in one account.** An admin can also be a construction manager, project manager or any other role. Today an admin signs in to the admin app only: they can assign tasks but have no path, streak or XP. Give the account a work role as well, with a simple switch (e.g. "Admin" and "My work"), so one sign-in does both, not two separate accounts. Their character, costume, XP and streak are the same in both. The claims and rules will need to allow an admin role plus a work role; decide how reviews and leaderboards count them.
    - **Company screen order.** The dashboard card is the first thing on the Company screen. It should go below Projects.
    - **Projects show just their names.** On the Company screen, a saved project shows only its name. Opening it shows its details (address, time zone, zones, Procore match), where they can be edited.

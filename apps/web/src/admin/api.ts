@@ -11,7 +11,7 @@ export const createCompany = httpsCallable<{ companyName: string; yourName: stri
 export const claimInvite = httpsCallable<void, { orgId: string; already: boolean }>(functions, 'claimInvite');
 export const inviteMember = httpsCallable<{ email: string; name: string; role: Role } & Places, { email: string }>(functions, 'inviteMember');
 export const cancelInvite = httpsCallable<{ email: string }, { email: string }>(functions, 'cancelInvite');
-export const updateMember = httpsCallable<{ uid: string; role: Role } & Places, { uid: string }>(functions, 'updateMember');
+export const updateMember = httpsCallable<{ uid: string; role: Role; admin?: boolean } & Places, { uid: string }>(functions, 'updateMember');
 export const removeMember = httpsCallable<{ uid: string }, { uid: string }>(functions, 'removeMember');
 export const updateProject = httpsCallable<
   { projectId: string; name: string; address: string; timezone: string; lunchTime: string; knockOffTime: string },

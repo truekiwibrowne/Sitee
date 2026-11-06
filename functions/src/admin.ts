@@ -11,6 +11,7 @@ import {
   paths,
   type Role,
   type UserDoc,
+  isCompanyAdmin,
 } from '@site-streak/shared';
 
 // Companies and their people. Roles live in Auth custom claims, which only the Admin SDK
@@ -19,7 +20,7 @@ import {
 /** New companies per day (UTC), so a bot can't fill the database. */
 const DAILY_COMPANY_CAP = 50;
 
-type Claims = { orgId?: string; role?: Role };
+type Claims = { orgId?: string; role?: Role; admin?: boolean };
 
 function signedInWithEmail(request: CallableRequest) {
   const auth = request.auth;
@@ -34,7 +35,7 @@ function signedInWithEmail(request: CallableRequest) {
 
 export function requireAdmin(request: CallableRequest): { uid: string; orgId: string } {
   const claims = request.auth?.token as Claims | undefined;
-  if (!request.auth || !claims?.orgId || claims.role !== 'admin') {
+  if (!request.auth || !claims?.orgId || !isCompanyAdmin(claims)) {
     throw new HttpsError('permission-denied', 'Only your company admin can do this.');
   }
   return { uid: request.auth.uid, orgId: claims.orgId };
@@ -231,22 +232,27 @@ export const claimInvite = onCall(async (request) => {
   return { orgId: joined.orgId, already: false };
 });
 
-/** Admin: change someone's role, projects or zones. */
-export const updateMember = onCall(async (request) => {
-  const admin = requireAdmin(request);
-  const data = (request.data ?? {}) as Record<string, unknown>;
+/**
+ * Admin: change someone's role, projects or zones, and whether they're also company admin
+ * (`admin`, only with a work role: role 'admin' already runs the company). Nobody can take
+ * away their own admin rights, so a company always keeps at least one admin.
+ */
+export async function updateMemberFor(admin: { uid: string; orgId: string }, data: Record<string, unknown>) {
   const uid = typeof data.uid === 'string' ? data.uid : '';
   if (!isRole(data.role)) throw new HttpsError('invalid-argument', 'Pick a role.');
-  if (uid === admin.uid && data.role !== 'admin') {
-    throw new HttpsError('failed-precondition', 'You can’t remove your own admin role. Make someone else admin first.');
+  const alsoAdmin = data.role !== 'admin' && data.admin === true;
+  if (uid === admin.uid && data.role !== 'admin' && !alsoAdmin) {
+    throw new HttpsError('failed-precondition', 'You can’t take away your own admin rights. Make someone else admin first.');
   }
   const places = await checkPlaces(admin.orgId, data.projectIds, data.zoneIds);
   const ref = getFirestore().doc(`${paths.users(admin.orgId)}/${uid}`);
   if (!(await ref.get()).exists) throw new HttpsError('not-found', 'That person isn’t in your company.');
-  await ref.update({ role: data.role, ...places });
-  await getAuth().setCustomUserClaims(uid, { orgId: admin.orgId, role: data.role });
+  await ref.update({ role: data.role, admin: alsoAdmin, ...places });
+  await getAuth().setCustomUserClaims(uid, { orgId: admin.orgId, role: data.role, ...(alsoAdmin ? { admin: true } : {}) });
   return { uid };
-});
+}
+
+export const updateMember = onCall(async (request) => updateMemberFor(requireAdmin(request), (request.data ?? {}) as Record<string, unknown>));
 
 /** Admin: remove someone from the company. Their past reports stay. */
 export const removeMember = onCall(async (request) => {
