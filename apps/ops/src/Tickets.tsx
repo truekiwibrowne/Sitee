@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { collection, limit, onSnapshot, orderBy, query } from 'firebase/firestore';
+import { collection, limit, onSnapshot, orderBy, query, where } from 'firebase/firestore';
 import { getDownloadURL, ref } from 'firebase/storage';
 import { httpsCallable } from 'firebase/functions';
 import {
+  mailLogSchema,
   paths,
   ROLE_LABEL,
   STATUS_LABEL,
@@ -10,6 +11,7 @@ import {
   SUPPORT_SEVERITIES,
   SUPPORT_STATUSES,
   supportTicketSchema,
+  type MailLog,
   type StaffTicketInput,
   type SupportSeverity,
   type SupportStatus,
@@ -256,8 +258,34 @@ function Screenshot({ path }: { path: string }) {
   );
 }
 
+/** Emails tried for one ticket's replies (ops/mail/log), oldest first. */
+function useMailLog(ticketId: string) {
+  const [log, setLog] = useState<(MailLog & { id: string })[]>([]);
+  useEffect(
+    () =>
+      onSnapshot(
+        query(collection(db, paths.mailLog), where('ticketId', '==', ticketId)),
+        (snap) =>
+          setLog(
+            snap.docs
+              .flatMap((d) => {
+                const parsed = mailLogSchema.safeParse(d.data());
+                return parsed.success ? [{ ...parsed.data, id: d.id }] : [];
+              })
+              .sort((a, b) => a.at.toMillis() - b.at.toMillis()),
+          ),
+        () => setLog([]),
+      ),
+    [ticketId],
+  );
+  return log;
+}
+
+const MAIL_STATUS = { sent: 'Emailed', failed: 'Email failed', skipped: 'Not emailed' } as const;
+
 function TicketDetail({ ticket, tickets, go }: { ticket: Ticket; tickets: Ticket[]; go: (to: string) => void }) {
   const { run, busy, error } = useStaffTicket();
+  const mailLog = useMailLog(ticket.id);
   const mainId = ticket.linkedTo ?? ticket.id;
   const group = tickets.filter((t) => t.id === mainId || t.linkedTo === mainId);
   const others = group.filter((t) => t.id !== ticket.id);
@@ -363,7 +391,18 @@ function TicketDetail({ ticket, tickets, go }: { ticket: Ticket; tickets: Ticket
           ))}
         </ul>
       )}
-      {ticket.unread && <p className="mt-1 text-muted">Not seen yet by {ticket.name || 'them'}.</p>}
+      {mailLog.length > 0 && (
+        <ul className="mt-1 text-muted">
+          {mailLog.map((m) => (
+            <li key={m.id} className={m.status === 'failed' ? 'text-bad' : ''}>
+              {when(m.at.toMillis())} · {MAIL_STATUS[m.status]}
+              {m.to && ` to ${m.to}`}
+              {m.status !== 'sent' && m.detail && `: ${m.detail}`}
+            </li>
+          ))}
+        </ul>
+      )}
+      {ticket.unread && <p className="mt-1 text-muted">Not seen in the app yet by {ticket.name || 'them'}.</p>}
       <div className="mt-2 flex flex-col gap-2">
         <textarea
           rows={4}
@@ -372,7 +411,7 @@ function TicketDetail({ ticket, tickets, go }: { ticket: Ticket; tickets: Ticket
           value={reply}
           onChange={(e) => setReply(e.target.value)}
           aria-label="Reply"
-          placeholder="Write a reply. They’ll see it in the app, on Me → Help."
+          placeholder="Write a reply. They’ll see it in the app, on Me → Help, and by email."
         />
         {others.length > 0 && (
           <label className="flex items-center gap-1.5">
@@ -384,7 +423,7 @@ function TicketDetail({ ticket, tickets, go }: { ticket: Ticket; tickets: Ticket
           <button type="button" className={primary} disabled={busy || !reply.trim()} onClick={() => void send()}>
             {busy ? 'Sending…' : 'Send reply'}
           </button>
-          <span className="text-muted">In the app only for now. Email comes in build step 3.</span>
+          <span className="text-muted">They’ll see it in the app and {ticket.email ? `by email at ${ticket.email}` : 'not by email (no address on this ticket)'}.</span>
         </div>
       </div>
     </section>

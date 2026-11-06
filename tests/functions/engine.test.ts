@@ -53,6 +53,7 @@ import { buildDashboard, openDashboardFor, queueDashboardRefresh } from '../../f
 import { cleanupTvPairings, pairTvFor, startTvPairingFor, unpairTvFor } from '../../functions/src/tv.js';
 import { handleChartWrite } from '../../functions/src/charts.js';
 import { claimStaffFor, staffTicketFor } from '../../functions/src/ops.js';
+import { ticketReplyEmail, type Mail, type Mailer } from '../../functions/src/mail.js';
 import { claimInvite, createCompany, inviteBulk, inviteMember, removeMember, updateMember } from '../../functions/src/admin.js';
 
 beforeAll(() => {
@@ -1436,13 +1437,21 @@ describe('back of house: staff', () => {
     await Promise.all(
       ids.map((id, i) =>
         db.doc(`${paths.supportTickets}/${id}`).set({
-          uid: `u${i}`, orgId: null, role: null, name: 'Grace', email: 'g@x.test', message: `Problem ${i}`, severity: 'annoying',
+          uid: `u${i}`, orgId: null, role: null, name: 'Grace Foreman', email: i === 1 ? '' : `g${i}@x.test`, message: `Problem ${i}`, severity: 'annoying',
           screenshotPath: null, context, status: 'new', createdAt: Timestamp.fromMillis(1_000_000 + i * 1000),
         }),
       ),
     );
     const get = async (id: string) => (await db.doc(`${paths.supportTickets}/${id}`).get()).data()!;
     const [a, b, c, d] = ids;
+    // A pretend email service: the first address works, the next one bounces.
+    const mails: Mail[] = [];
+    const mailer: Mailer = async (mail) => {
+      mails.push(mail);
+      return mail.to === 'g0@x.test' ? { status: 'sent', detail: 'Resend id 1' } : { status: 'failed', detail: '422: invalid address' };
+    };
+    const mailLog = async (id: string) =>
+      (await db.collection(paths.mailLog).where('ticketId', '==', id).get()).docs.map((m) => [m.data().status, m.data().to, m.data().detail]);
 
     // Linking b and c, then a with c: the oldest (a) leads all three.
     expect(await staffTicketFor('staff-1', { action: 'link', ids: [c, b] })).toEqual({ mainId: b, count: 2 });
@@ -1450,7 +1459,14 @@ describe('back of house: staff', () => {
     expect([(await get(a)).linkedTo ?? null, (await get(b)).linkedTo, (await get(c)).linkedTo]).toEqual([null, a, a]);
 
     // A reply to all: each sender gets it, with the dot, and "new" becomes "looking into it".
-    await staffTicketFor('staff-1', { action: 'reply', id: c, text: 'On it.', toAll: true });
+    expect(await staffTicketFor('staff-1', { action: 'reply', id: c, text: 'On it.', toAll: true }, mailer)).toEqual({ changed: 3, emailed: 1 });
+    // Emailed to each sender with an address, once each; every try is logged for the tool.
+    expect(mails.map((m) => m.to).sort()).toEqual(['g0@x.test', 'g2@x.test']);
+    expect(new Set(mails.map((m) => m.idempotencyKey)).size).toBe(2);
+    expect(mails[0]!.text).toContain('Hi Grace,\n\nOn it.');
+    expect(await mailLog(a)).toEqual([['sent', 'g0@x.test', 'Resend id 1']]);
+    expect(await mailLog(b)).toEqual([['skipped', '', 'No email address on the ticket.']]);
+    expect(await mailLog(c)).toEqual([['failed', 'g2@x.test', '422: invalid address']]);
     for (const id of [a, b, c]) {
       const t = await get(id);
       expect(t.replies.map((r: { text: string; by: string }) => [r.text, r.by])).toEqual([['On it.', 'staff-1']]);
@@ -1458,7 +1474,7 @@ describe('back of house: staff', () => {
     }
     expect((await get(d)).replies).toBeUndefined();
     // Just one: the others don't get it.
-    await staffTicketFor('staff-1', { action: 'reply', id: b, text: 'Can you send a screenshot?', toAll: false });
+    await staffTicketFor('staff-1', { action: 'reply', id: b, text: 'Can you send a screenshot?', toAll: false }, mailer);
     expect((await get(b)).replies).toHaveLength(2);
     expect((await get(c)).replies).toHaveLength(1);
 
@@ -1475,5 +1491,14 @@ describe('back of house: staff', () => {
     expect((await get(c)).linkedTo).toBeNull();
 
     await expect(staffTicketFor('staff-1', { action: 'status', id: `${run}-missing`, status: 'fixed' })).rejects.toThrow(/No ticket/);
+  });
+
+  it('writes a plain reply email: first name, the reply, and a short reminder of what they reported', () => {
+    const { subject, text } = ticketReplyEmail({ name: '  Moses Okello ', message: 'x'.repeat(400) }, 'Fixed tonight.');
+    expect(subject).toMatch(/reply about the problem you reported/);
+    expect(text.startsWith('Hi Moses,\n\nFixed tonight.\n\nThe Site Streak team')).toBe(true);
+    expect(text).toContain(`“${'x'.repeat(300)}…”`);
+    expect(text).toContain('Me → Help');
+    expect(ticketReplyEmail({ name: '', message: 'Hi' }, 'Ok').text.startsWith('Hi there,')).toBe(true);
   });
 });

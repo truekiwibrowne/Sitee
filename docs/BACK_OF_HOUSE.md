@@ -72,7 +72,13 @@ A tool for the Site Streak team only (today: you), never for companies. It answe
    - **Rules:** staff read every ticket and screenshot. The sender can only clear the "new reply" mark. Nobody else changes a ticket.
    - **New tickets carry the company's name** (`orgName`), so the tool can show it without opening the company. Older tickets show the company id.
    - **The seed adds 7 tickets:** three linked (one from another company), replies, every status, and an unseen reply for Grace, so the dot shows.
-3. **Email for replies:** once you've picked the email service and set its key.
+3. **Email for replies:** once you've picked the email service and set its key. **Built 6 Nov (Resend):**
+   - Each reply is saved first, then emailed to every sender in the reply (one, or the whole group). `functions/src/mail.ts` calls Resend's web API with plain `fetch`. A slow or failed email never loses the reply.
+   - The email is plain text: "Hi {first name}", the reply, "The Site Streak team", a short reminder of what they reported, and a pointer to Me → Help.
+   - Each email has an idempotency key, so a retry can't send it twice.
+   - Every try is logged in `ops/mail/log` (sent, failed, or not sent and why: no address, email not set up, or the emulators). The ticket page in the tool shows these lines under the replies.
+   - Switched on by `MAIL_FROM` in `functions/.env.sitee-eeac7` plus the `RESEND_API_KEY` secret. Until both are there, the functions deploy without the secret and replies stay in the app. `MAIL_REPLY_TO` is optional.
+   - **The emulators never send.**
 4. **Device check-ins:** check-ins from the app, plus the versions and devices page.
 5. **Usage numbers:** the daily count in the hourly job, plus the numbers page.
 6. **Companies (read-only):** the companies page, with the look log.
@@ -85,5 +91,9 @@ A tool for the Site Streak team only (today: you), never for companies. It answe
   3. Deploy `claimStaff`, the rules and the site.
   4. In the Firebase console, go to Authentication → Settings → Authorized domains and add `sitee-ops.web.app`, so Google sign-in works there.
 - **Step 2 deploy** (with step 1's, or after it): the functions `staffTicket` (new) and `claimStaff`, one at a time; the Firestore and Storage rules; the web app (dot and replies); and the ops site.
-- **Step 3:** make an account with the email service and set its key.
+- **Step 3 (email):**
+  1. **Verify a domain in Resend** (Domains → Add domain, then add the DNS records it shows at your domain's registrar). Until then, Resend's test sender `onboarding@resend.dev` only delivers to the email on your Resend account, so customers wouldn't get replies.
+  2. In `functions/.env.sitee-eeac7`, add `MAIL_FROM="Site Streak <help@yourdomain.com>"` (an address on the verified domain). Optionally add `MAIL_REPLY_TO=` with where people's email replies should land.
+  3. `npx firebase functions:secrets:set RESEND_API_KEY --project sitee-eeac7`, and paste the key when it asks.
+  4. Deploy `staffTicket`.
 - **Step 4:** add the device check-in to the privacy policy.

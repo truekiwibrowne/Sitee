@@ -105,3 +105,18 @@ export const staffTicketInputSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('reply'), id, text: z.string().trim().min(1).max(SUPPORT_REPLY_MAX), toAll: z.boolean() }),
 ]);
 export type StaffTicketInput = z.infer<typeof staffTicketInputSchema>;
+
+/**
+ * ops/mail/log/{id}: one line per email we tried to send, written by Cloud Functions so the
+ * back-of-house tool can show whether a reply also went by email.
+ */
+export const mailLogSchema = z.object({
+  kind: z.literal('ticketReply'),
+  ticketId: z.string(),
+  to: z.string(),
+  /** sent; failed (the email service said no); skipped (no address, email not set up, or the emulators). */
+  status: z.enum(['sent', 'failed', 'skipped']),
+  detail: z.string().nullable(),
+  at: timestamp,
+});
+export type MailLog = z.infer<typeof mailLogSchema>;

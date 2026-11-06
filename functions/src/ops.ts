@@ -1,6 +1,7 @@
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore, Timestamp, type DocumentReference, type Transaction } from 'firebase-admin/firestore';
+import { resendMailer, ticketReplyEmail, withMail, type Mailer } from './mail.js';
 import { paths, staffEmails, staffTicketInputSchema, SUPPORT_REPLIES_MAX, supportTicketSchema, type StaffTicketInput, type SupportTicket } from '@site-streak/shared';
 
 // The back-of-house tool's door (docs/BACK_OF_HOUSE.md). Staff get a `staff: true` claim,
@@ -57,7 +58,53 @@ async function linkedTo(tx: Transaction, mainId: string): Promise<Ticket[]> {
 
 const oldestFirst = (a: Ticket, b: Ticket) => a.createdAt.toMillis() - b.createdAt.toMillis() || a.ref.id.localeCompare(b.ref.id);
 
-export async function staffTicketFor(staffUid: string, input: StaffTicketInput) {
+/** Emails a reply to each ticket's sender, and logs every try in ops/mail/log. Returns how many went. */
+async function mailReply(tickets: Ticket[], text: string, at: Timestamp, mailer: Mailer) {
+  const db = getFirestore();
+  let sent = 0;
+  await Promise.all(
+    tickets.map(async (t) => {
+      const to = t.email.trim();
+      const result = /^[^\s@]+@[^\s@]+$/.test(to)
+        ? await mailer({ to, ...ticketReplyEmail(t, text), idempotencyKey: `reply-${t.ref.id}-${at.toMillis()}` })
+        : ({ status: 'skipped', detail: 'No email address on the ticket.' } as const);
+      if (result.status === 'sent') sent += 1;
+      await db.collection(paths.mailLog).add({ kind: 'ticketReply', ticketId: t.ref.id, to, status: result.status, detail: result.detail, at: Timestamp.now() });
+    }),
+  );
+  return sent;
+}
+
+export async function staffTicketFor(staffUid: string, input: StaffTicketInput, mailer: Mailer = resendMailer) {
+  if (input.action === 'reply') {
+    // The reply is saved first; email follows, so a slow or failed email never loses it.
+    const { group, reply } = await replyTo(staffUid, input);
+    const emailed = await mailReply(group, reply.text, reply.at, mailer);
+    return { changed: group.length, emailed };
+  }
+  return changeTicket(input);
+}
+
+/** A reply: on this ticket, or on every ticket in its group. */
+async function replyTo(staffUid: string, input: Extract<StaffTicketInput, { action: 'reply' }>) {
+  return getFirestore().runTransaction(async (tx) => {
+    const ticket = await getTicket(tx, input.id);
+    let group = [ticket];
+    if (input.toAll) {
+      const mainId = ticket.linkedTo ?? ticket.ref.id;
+      const main = mainId === ticket.ref.id ? ticket : await getTicket(tx, mainId);
+      group = [main, ...(await linkedTo(tx, mainId))];
+    }
+    if (group.some((t) => t.replies.length >= SUPPORT_REPLIES_MAX)) throw new HttpsError('failed-precondition', `A ticket can hold ${SUPPORT_REPLIES_MAX} replies.`);
+    const reply = { text: input.text, by: staffUid, at: Timestamp.now() };
+    for (const t of group) {
+      tx.update(t.ref, { replies: FieldValue.arrayUnion(reply), unread: true, ...(t.status === 'new' ? { status: 'seen' } : {}) });
+    }
+    return { group, reply };
+  });
+}
+
+async function changeTicket(input: Exclude<StaffTicketInput, { action: 'reply' }>) {
   const db = getFirestore();
   return db.runTransaction(async (tx) => {
     if (input.action === 'status') {
@@ -81,38 +128,22 @@ export async function staffTicketFor(staffUid: string, input: StaffTicketInput) 
       return { mainId: main.ref.id, count: all.length };
     }
 
-    if (input.action === 'unlink') {
-      const ticket = await getTicket(tx, input.id);
-      if (ticket.linkedTo) {
-        tx.update(ticket.ref, { linkedTo: null });
-        return { changed: 1 };
-      }
-      // Taking the main ticket out: the oldest of the rest leads the group.
-      const [next, ...rest] = (await linkedTo(tx, ticket.ref.id)).sort(oldestFirst);
-      if (!next) return { changed: 0 };
-      tx.update(next.ref, { linkedTo: null });
-      for (const t of rest) tx.update(t.ref, { linkedTo: next.ref.id });
-      return { changed: rest.length + 1 };
-    }
-
-    // A reply: on this ticket, or on every ticket in its group.
+    // Unlink.
     const ticket = await getTicket(tx, input.id);
-    let group = [ticket];
-    if (input.toAll) {
-      const mainId = ticket.linkedTo ?? ticket.ref.id;
-      const main = mainId === ticket.ref.id ? ticket : await getTicket(tx, mainId);
-      group = [main, ...(await linkedTo(tx, mainId))];
+    if (ticket.linkedTo) {
+      tx.update(ticket.ref, { linkedTo: null });
+      return { changed: 1 };
     }
-    if (group.some((t) => t.replies.length >= SUPPORT_REPLIES_MAX)) throw new HttpsError('failed-precondition', `A ticket can hold ${SUPPORT_REPLIES_MAX} replies.`);
-    const reply = { text: input.text, by: staffUid, at: Timestamp.now() };
-    for (const t of group) {
-      tx.update(t.ref, { replies: FieldValue.arrayUnion(reply), unread: true, ...(t.status === 'new' ? { status: 'seen' } : {}) });
-    }
-    return { changed: group.length };
+    // Taking the main ticket out: the oldest of the rest leads the group.
+    const [next, ...rest] = (await linkedTo(tx, ticket.ref.id)).sort(oldestFirst);
+    if (!next) return { changed: 0 };
+    tx.update(next.ref, { linkedTo: null });
+    for (const t of rest) tx.update(t.ref, { linkedTo: next.ref.id });
+    return { changed: rest.length + 1 };
   });
 }
 
-export const staffTicket = onCall(async (request) => {
+export const staffTicket = onCall(withMail, async (request) => {
   if (request.auth?.token.staff !== true) throw new HttpsError('permission-denied', 'Staff only.');
   const input = staffTicketInputSchema.safeParse(request.data);
   if (!input.success) throw new HttpsError('invalid-argument', 'That isn’t a ticket change.');
