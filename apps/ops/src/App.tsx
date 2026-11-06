@@ -3,6 +3,7 @@ import { GoogleAuthProvider, onAuthStateChanged, signInWithEmailAndPassword, sig
 import { httpsCallable } from 'firebase/functions';
 import { DEMO_PEOPLE, STAFF_DEV_EMAIL } from '@site-streak/shared';
 import { auth, functions, usingEmulators } from './firebase';
+import { CompaniesPage } from './Companies';
 import { DevicesPage } from './Devices';
 import { TicketsPage } from './Tickets';
 import { StorageWarnings, UsagePage, useUsageDays } from './Usage';
@@ -83,7 +84,7 @@ const PAGES = [
   { path: '/tickets', label: 'Support tickets', step: 2, built: true, about: 'Every ticket from the app: filter, link the same problem, set status, and reply in the app and by email.' },
   { path: '/usage', label: 'Usage', step: 5, built: true, about: 'Active people and companies, reports sent, sign-ups and retention, counted once a day.' },
   { path: '/devices', label: 'Versions & devices', step: 4, built: true, about: 'App versions in use, iPhone, Android and computers, and time zones and countries.' },
-  { path: '/companies', label: 'Companies', step: 6, built: false, about: 'Every company, read-only, with each look logged.' },
+  { path: '/companies', label: 'Companies', step: 6, built: true, about: 'Every company, read-only, with each look logged.' },
 ] as const;
 type Page = (typeof PAGES)[number];
 
@@ -177,6 +178,8 @@ function Shell({ user }: { user: User }) {
           <DevicesPage />
         ) : page.path === '/usage' ? (
           <UsagePage />
+        ) : page.path === '/companies' ? (
+          <CompaniesPage path={path} go={go} />
         ) : page.step ? (
           <Soon page={page} />
         ) : (

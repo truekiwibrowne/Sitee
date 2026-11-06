@@ -52,6 +52,7 @@ import {
 import { buildDashboard, openDashboardFor, queueDashboardRefresh } from '../../functions/src/dashboard.js';
 import { cleanupTvPairings, pairTvFor, startTvPairingFor, unpairTvFor } from '../../functions/src/tv.js';
 import { handleChartWrite } from '../../functions/src/charts.js';
+import { staffCompaniesFor, staffCompanyFor } from '../../functions/src/companies.js';
 import { claimStaffFor, cleanupOldDevices, countUsageFor, countUsageIfDue, staffTicketFor } from '../../functions/src/ops.js';
 import { ticketReplyEmail, type Mail, type Mailer } from '../../functions/src/mail.js';
 import { claimInvite, createCompany, inviteBulk, inviteMember, removeMember, updateMember } from '../../functions/src/admin.js';
@@ -1552,5 +1553,39 @@ describe('back of house: staff', () => {
       await db.doc(`${paths.usageDays}/${date}`).delete();
       await getAuth().deleteUser(uid).catch(() => undefined);
     }
+  });
+
+  it('lists companies, and opens one read-only: the look is logged, and reports show only form, date, zone and author', async () => {
+    const { orgId, uid } = await seedOrg();
+    const staff = { uid: 'staff-1', email: 'staff@sitestreak.test' };
+    await db().doc(`${paths.submissions(orgId)}/look-test`).set({
+      taskId: 't1', templateId: 'daily-site-report', authorId: uid('foreman'), zoneId: 'zone-a',
+      answers: { notes: 'Private site notes' }, syncedAt: Timestamp.fromMillis(Date.now() + 60_000),
+    });
+
+    const list = await staffCompaniesFor();
+    expect(list.companies.find((c) => c.id === orgId)).toMatchObject({ name: 'Demo Construction Ltd', people: DEMO_PEOPLE.length, dashboardOn: false, procore: null });
+    // Demo sandboxes (orgs/demo-{uid}) are only counted, not listed.
+    const sandbox = await seedOrg({ sandbox: true });
+    const again = await staffCompaniesFor();
+    expect(again.companies.some((c) => c.id === sandbox.orgId)).toBe(false);
+    expect(again.demoSandboxes).toBeGreaterThanOrEqual(1);
+    // Listing isn't a look.
+    expect((await db().collection(paths.looks).where('orgId', '==', orgId).get()).size).toBe(0);
+
+    const detail = await staffCompanyFor(staff, orgId);
+    const looks = (await db().collection(paths.looks).where('orgId', '==', orgId).get()).docs.map((d) => d.data());
+    expect(looks).toEqual([expect.objectContaining({ staffUid: 'staff-1', staffEmail: staff.email, orgName: 'Demo Construction Ltd' })]);
+    expect(detail.people.map((p) => p.name).sort()).toEqual(DEMO_PEOPLE.map((p) => p.name).sort());
+    expect(Object.keys(detail.people[0]!).sort()).toEqual(['id', 'lastActiveAt', 'name', 'role']); // No emails.
+    expect(detail.projects.length).toBeGreaterThan(0);
+    expect(detail.forms.length).toBeGreaterThan(0);
+    const newest = detail.reports[0]!;
+    expect(newest).toMatchObject({ id: 'look-test', by: 'Grace Foreman' });
+    expect(newest.form).not.toBe('Task');
+    expect(JSON.stringify(detail.reports)).not.toMatch(/Private site notes|answers/);
+    for (const r of detail.reports) expect(Object.keys(r).sort()).toEqual(['at', 'by', 'form', 'id', 'zone']);
+
+    await expect(staffCompanyFor(staff, `${orgId}-missing`)).rejects.toThrow(/No such company/);
   });
 });

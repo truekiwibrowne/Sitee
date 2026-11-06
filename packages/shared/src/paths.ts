@@ -32,6 +32,8 @@ export const paths = {
   mailLog: 'ops/mail/log',
   /** Daily usage numbers (packages/shared/src/usage.ts), written by the hourly job. Staff read them. */
   usageDays: 'ops/metrics/days',
+  /** Who opened which company in the back-of-house tool (packages/shared/src/ops.ts). Staff read it. */
+  looks: 'ops/looks/log',
   /** App installs checking in once a day (packages/shared/src/devices.ts). Staff read them. */
   devices: 'devices',
   leagueMembers: (orgId: string, weekId: string) => `${org(orgId)}/leagues/${weekId}/members`,

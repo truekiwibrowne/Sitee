@@ -20,6 +20,7 @@ export { openDashboard } from './dashboard.js';
 export { onChartWrite } from './charts.js';
 export { pairTv, startTvPairing, unpairTv } from './tv.js';
 export { claimStaff, staffTicket } from './ops.js';
+export { staffCompanies, staffCompany } from './companies.js';
 export {
   chooseProcoreCompany,
   disconnectProcore,

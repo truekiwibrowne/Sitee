@@ -30,6 +30,6 @@ The structure was informed by Procore's privacy notice, user terms and API terms
 | Demo sandboxes are deleted after 24 hours | `cleanupExpiredDemos` |
 | Other companies see only first name, character and costume, and league standing, and only with open leagues on | `openLeague.ts`, `OPEN_MEMBER_FIELDS` |
 | Only our servers change XP, streaks and leagues | `firestore.rules` |
-| Staff opening a company's details is logged | Back-of-house step 6 (not built yet; staff can't open companies until then) |
+| Staff opening a company's details is logged | `staffCompany` in `functions/src/companies.ts` writes `ops/looks/log` first |
 | No analytics, ads or trackers | Nothing of the kind in `apps/web` |
 | Support replies may be emailed (Resend) | `functions/src/mail.ts`, off until `MAIL_FROM` is set |

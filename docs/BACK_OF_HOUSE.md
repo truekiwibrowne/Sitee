@@ -108,7 +108,21 @@ A tool for the Site Streak team only (today: you), never for companies. It answe
      Demo visitors and office TVs sign in anonymously and are left out. The counting is `peopleUsage` in `packages/shared/src/usage.ts`, with tests.
    - **Reports and lessons, as count queries per real company:** reports that reached us that day (`syncedAt`), lessons and training passed (`xpEvents` with source `training`; this needs the new `source + createdAt` index in `firestore.indexes.json`), and new companies.
    - **The page** (`/usage`) shows the latest day with 7- and 30-day totals, the totals, retention, and six plain bar charts for the last 12 weeks. It's read once when opened. The emulator seed adds 12 weeks of made-up numbers.
-6. **Companies (read-only):** the companies page, with the look log.
+6. **Companies (read-only):** the companies page, with the look log. **Built 6 Nov:**
+   - **Staff never read a company directly.** The rules give the staff claim no company. Two staff-only Cloud Functions return what the tool shows (`functions/src/companies.ts`).
+   - **`staffCompanies` (the list, `/companies`):** every real company, with:
+     - name, when it was created, people, projects;
+     - last active, from its people's sign-in accounts;
+     - whether the dashboard and open leagues are on, and the Procore company it's linked to.
+
+     Demo sandboxes are counted, not listed. The list has a search box. Listing isn't logged: it's names and counts only.
+   - **`staffCompany` (one company, `/companies/{id}`):** writes the look to `ops/looks/log` (who, their email, which company, when) before reading anything. Then it returns:
+     - projects and their zones;
+     - people: name, role and last active (no emails);
+     - forms and lessons: name, type, role, how often, on or off;
+     - the 20 newest reports: which form, when, which zone and by whom, never the answers or photos.
+   - **The look log is visible** at the bottom of the companies list (the 20 most recent) and on each company (its own). Only Cloud Functions write it. Nobody can change or delete it.
+   - **Tests:** sandboxes aren't listed, listing isn't logged, opening is logged once, and reports carry no answers. In development, one open is one logged look, even though React runs effects twice.
 
 ## What you'll need to do (when we get there)
 
@@ -123,7 +137,9 @@ A tool for the Site Streak team only (today: you), never for companies. It answe
   2. In `functions/.env.sitee-eeac7`, add `MAIL_FROM="Site Streak <help@yourdomain.com>"` (an address on the verified domain). Optionally add `MAIL_REPLY_TO=` with where people's email replies should land.
   3. `npx firebase functions:secrets:set RESEND_API_KEY --project sitee-eeac7`, and paste the key when it asks.
   4. Deploy `staffTicket`.
+- **Step 6 deploy:** the functions `staffCompanies` and `staffCompany` (new), then the ops site.
 - **Step 5 deploy:** `deploy:rules` (it also deploys the new index; give it a few minutes to build), then `hourlyTick`, then the ops site. The first numbers appear after the next midnight UTC.
+- **Step 6 deploy:** the functions `staffCompanies` and `staffCompany` (new), then the ops site.
 - **Step 5 deploy:** the Firestore indexes (`npm run deploy:rules` deploys them) before `hourlyTick`, then the ops site. The first numbers appear after the next midnight UTC. If "Not available" shows for storage, the functions' service account needs the Monitoring Viewer role (Google Cloud console → IAM).
 - **Also (optional, free):** a Google Cloud budget alert as a backstop. Billing → Budgets & alerts → Create budget, for the project, US$1. It emails you if anything starts costing money.
 - **Step 4:** when there's a privacy policy (there isn't one yet; the stores need one), say that once a day the app records its version, device type, browser, time zone and language with the person's account, to find bugs and know which versions are in use, and keeps it for 90 days. **Deploy:** the Firestore rules, then `hourlyTick`, the web app and the ops site.

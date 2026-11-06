@@ -1,3 +1,8 @@
+import { z } from 'zod';
+import { id, timestamp } from './common.js';
+import type { Role } from './roles.js';
+import type { FormCategory } from './templates.js';
+
 // The back-of-house tool (docs/BACK_OF_HOUSE.md), for the Site Streak team only. Staff have a
 // `staff: true` custom claim, which only the claimStaff Cloud Function gives, and only to
 // signed-in accounts with a verified email on the staff list (STAFF_EMAILS on the server).
@@ -12,3 +17,44 @@ export function staffEmails(list: string | undefined): string[] {
     .map((e) => e.trim().toLowerCase())
     .filter((e) => e.includes('@'));
 }
+
+// Companies, read-only (docs/BACK_OF_HOUSE.md, part 4). Staff never read a company directly:
+// the staffCompanies and staffCompany Cloud Functions return what the tool shows, and opening
+// a company first logs the look in ops/looks/log, which every staff member can see.
+
+export const staffCompanyInputSchema = z.object({ orgId: id });
+
+/** ops/looks/log/{id}: who opened which company's details, and when. */
+export const lookLogSchema = z.object({
+  staffUid: z.string(),
+  staffEmail: z.string(),
+  orgId: z.string(),
+  orgName: z.string(),
+  at: timestamp,
+});
+export type LookLog = z.infer<typeof lookLogSchema>;
+
+/** A row in the companies list. Times are milliseconds. */
+export type CompanyRow = {
+  id: string;
+  name: string;
+  createdAt: number;
+  people: number;
+  projects: number;
+  /** The most recent time anyone in it had the app open, from their sign-in accounts. */
+  lastActiveAt: number | null;
+  dashboardOn: boolean;
+  openLeague: boolean;
+  /** The linked Procore company's name, if connected. */
+  procore: string | null;
+};
+export type CompaniesList = { companies: CompanyRow[]; demoSandboxes: number };
+
+/** One company, opened read-only. Reports are listed by form and date only, never their contents. */
+export type CompanyDetail = {
+  company: CompanyRow & { dailyXpCap: number };
+  projects: { id: string; name: string; timezone: string; zones: string[] }[];
+  people: { id: string; name: string; role: Role; lastActiveAt: number | null }[];
+  forms: { id: string; name: string; category: FormCategory; role: Role; frequency: string; active: boolean }[];
+  reports: { id: string; form: string; zone: string | null; by: string; at: number }[];
+};
