@@ -30,6 +30,8 @@ export const paths = {
   supportTickets: 'supportTickets',
   /** Every email sent (or not) by Cloud Functions, for the back-of-house tool. Staff read it. */
   mailLog: 'ops/mail/log',
+  /** Daily usage numbers (packages/shared/src/usage.ts), written by the hourly job. Staff read them. */
+  usageDays: 'ops/metrics/days',
   /** App installs checking in once a day (packages/shared/src/devices.ts). Staff read them. */
   devices: 'devices',
   leagueMembers: (orgId: string, weekId: string) => `${org(orgId)}/leagues/${weekId}/members`,

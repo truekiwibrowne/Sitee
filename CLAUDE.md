@@ -30,6 +30,7 @@ Forms (task templates) are built by the admin (Tasks tab, which also holds lesso
 - Streaks, every role: a day is kept when everything due on your path that day is done by its end (project timezone; nothing due = no effect). A missed day uses a streak freeze (shown in the app as a "rain day") or resets the streak. Milestones 7/30/100 give a gold lunchbox. Rules in `packages/shared/src/streak.ts`.
 - Offline-first: queue submissions and photos; compress photos to ~300 KB; in-app camera with GPS + time.
 - Photos go to Firebase Storage, never the repo.
+- The privacy policy and terms (`apps/web/src/legal/content.ts`, docs/LEGAL.md) must stay true: when what the app collects, shows or shares changes, update them in the same change.
 
 ## App Store and Google Play (later)
 The PWA will be wrapped with Capacitor for both stores. Build so that's a wrap, not a rewrite:

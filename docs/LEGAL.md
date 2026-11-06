@@ -1,0 +1,35 @@
+# Privacy policy and terms of use (draft, 6 Nov 2026)
+
+The text lives in `apps/web/src/legal/content.ts`. It's shown at `/privacy` and `/terms`, open to everyone without signing in. The sign-in screen says "By continuing you agree to…" with links to both, and Me links to both.
+
+The structure was informed by Procore's privacy notice, user terms and API terms. The wording is our own, in plain English, and says only what Site Streak actually does. **When the app changes what it collects or shares, change the policy in the same commit.**
+
+## Before launch
+
+- **Fill in the placeholders** in `content.ts`:
+  - `CONTACT`: a privacy and legal email, once there's a domain;
+  - `LAW`: the governing law country.
+  - The owner is "Caleb Brown, trading as Site Streak". Change `OWNER` if a company is formed.
+- **Have a lawyer read both.** This is a careful draft, not legal advice. In particular:
+  - whether being a "processor" for companies needs a separate data processing agreement with each company;
+  - the African data protection laws the pilot sites fall under (Uganda, Kenya, South Africa), including whether Site Streak must register with a data protection office (Uganda's Personal Data Protection Office registers many organisations that collect personal data);
+  - sending data to the United States;
+  - the liability cap.
+- **App stores:** both need the privacy policy's web address in the listing (`https://<site>/privacy`). Both also need in-app account deletion, which isn't built yet. Until then, the policy says people can email to have their account deleted.
+- **Procore:** if Site Streak is ever charged for (including freemium), Procore's API terms require a partner agreement with Procore before the Procore connection can be offered (section 5.1). They also require us to:
+  - keep a user agreement and a privacy policy where users access the app (done, once live);
+  - say which country the data is stored in (done: the United States);
+  - say that we, not Procore, are responsible for it (done);
+  - email security@procore.com within 24 hours of any security incident affecting Procore data.
+
+## Keep in step with the code
+
+| The policy says | Where it's true |
+| --- | --- |
+| Device check-ins are deleted 90 days after the device was last seen | `cleanupOldDevices` in the hourly job |
+| Demo sandboxes are deleted after 24 hours | `cleanupExpiredDemos` |
+| Other companies see only first name, character and costume, and league standing, and only with open leagues on | `openLeague.ts`, `OPEN_MEMBER_FIELDS` |
+| Only our servers change XP, streaks and leagues | `firestore.rules` |
+| Staff opening a company's details is logged | Back-of-house step 6 (not built yet; staff can't open companies until then) |
+| No analytics, ads or trackers | Nothing of the kind in `apps/web` |
+| Support replies may be emailed (Resend) | `functions/src/mail.ts`, off until `MAIL_FROM` is set |

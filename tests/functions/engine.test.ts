@@ -52,7 +52,7 @@ import {
 import { buildDashboard, openDashboardFor, queueDashboardRefresh } from '../../functions/src/dashboard.js';
 import { cleanupTvPairings, pairTvFor, startTvPairingFor, unpairTvFor } from '../../functions/src/tv.js';
 import { handleChartWrite } from '../../functions/src/charts.js';
-import { claimStaffFor, cleanupOldDevices, staffTicketFor } from '../../functions/src/ops.js';
+import { claimStaffFor, cleanupOldDevices, countUsageFor, countUsageIfDue, staffTicketFor } from '../../functions/src/ops.js';
 import { ticketReplyEmail, type Mail, type Mailer } from '../../functions/src/mail.js';
 import { claimInvite, createCompany, inviteBulk, inviteMember, removeMember, updateMember } from '../../functions/src/admin.js';
 
@@ -979,6 +979,8 @@ describe('open leagues', () => {
     const week = isoWeekId(today());
     const midweek = new Date(`${addDays(isoWeekStart(week), 2)}T12:00:00Z`);
     await db().doc(paths.openLeagueState).delete();
+    // This week's table from an earlier run would share Grace's group.
+    await db().recursiveDelete(db().collection(paths.openLeagueMembers(week)));
     // Only these two companies play (others may be left on from earlier tests).
     for (const o of (await db().collection('orgs').where('openLeague', '==', true).get()).docs) {
       if (o.id !== a.orgId && o.id !== b.orgId) await o.ref.update({ openLeague: false });
@@ -1513,5 +1515,42 @@ describe('back of house: staff', () => {
     expect(await cleanupOldDevices(now)).toBeGreaterThanOrEqual(1);
     expect((await db.doc(`${paths.devices}/${run}-old`).get()).exists).toBe(false);
     expect((await db.doc(`${paths.devices}/${run}-recent`).get()).exists).toBe(true);
+  });
+
+  it('counts a day’s usage: reports, lessons passed and new companies in real companies only, plus people from sign-in accounts', async () => {
+    const db = getFirestore();
+    // A past day of its own for each run (by the minute), so earlier runs' companies don't count.
+    const date = new Date(Date.UTC(1990, 0, 1) + (Math.floor(Date.now() / 60_000) % 3000) * 86_400_000).toISOString().slice(0, 10);
+    const at = (h: number) => Timestamp.fromMillis(Date.parse(`${date}T00:00:00Z`) + h * 3_600_000);
+    const real = `usage-real-${Date.now()}`;
+    const demo = `demo-usage-${Date.now()}`;
+    const uid = `usage-person-${Date.now()}`;
+    try {
+      for (const [orgId, isDemo] of [[real, false], [demo, true]] as const) {
+        await db.doc(paths.org(orgId)).set({ name: 'Usage test', demo: isDemo, createdAt: at(9) });
+        await db.doc(`${paths.submissions(orgId)}/s1`).set({ syncedAt: at(10) });
+        await db.doc(`${paths.submissions(orgId)}/s2`).set({ syncedAt: at(30) }); // The next day.
+        await db.doc(`${paths.xpEvents(orgId)}/e1`).set({ source: 'training', createdAt: at(11) });
+        await db.doc(`${paths.xpEvents(orgId)}/e2`).set({ source: 'review', createdAt: at(11) });
+      }
+      await getAuth().createUser({ uid, email: `${uid}@example.com`, password: 'site-streak-dev' });
+      await getAuth().setCustomUserClaims(uid, { orgId: real, role: 'foreman' });
+      await db.doc(`${paths.usageDays}/${date}`).delete();
+
+      const day = await countUsageFor(date);
+      // Other tests' companies were made today, so on that day only this one counts.
+      expect(day).toMatchObject({ date, reports: 1, lessons: 1, newCompanies: 1 });
+      expect(day.people).toBeGreaterThanOrEqual(1); // At least the account above.
+      expect((await db.doc(`${paths.usageDays}/${date}`).get()).data()).toMatchObject({ reports: 1, lessons: 1 });
+
+      // The hourly job counts yesterday once, then leaves it.
+      const now = new Date(Date.parse(`${date}T00:00:00Z`) + 25 * 3_600_000);
+      expect(await countUsageIfDue(now)).toBeNull();
+    } finally {
+      // These bare companies would trip up the hourly job in other tests.
+      for (const orgId of [real, demo]) await db.recursiveDelete(db.doc(paths.org(orgId)));
+      await db.doc(`${paths.usageDays}/${date}`).delete();
+      await getAuth().deleteUser(uid).catch(() => undefined);
+    }
   });
 });

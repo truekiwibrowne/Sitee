@@ -89,7 +89,25 @@ A tool for the Site Streak team only (today: you), never for companies. It answe
      - the 50 most recent check-ins.
    - **The hourly job** deletes devices not seen for 90 days (`cleanupOldDevices`).
    - **Rules:** your own record only, exact fields and limits, the right company and role, and the server's time. Only staff read them.
-5. **Usage numbers:** the daily count in the hourly job, plus the numbers page.
+5. **Usage numbers:** the daily count in the hourly job, plus the numbers page. **Built 6 Nov:**
+   - **When:** once a day, the scheduled `hourlyTick` counts the UTC day just finished (`countUsageIfDue`, in the scheduled wrapper, not in `runHourlyTick`). It writes `ops/metrics/days/{date}` (`packages/shared/src/usage.ts`).
+   - **People:** come from Firebase Auth (free to read, no Firestore reads). "Seen" means the app refreshed its sign-in, which happens about hourly while it's open. It counts real companies only: no demo visitors, office TVs or anonymous accounts. That gives people and companies seen in 1, 7 and 30 days; people in companies; people signed up but not in a company yet; new people; and retention (of those who signed up 4 to 5 weeks before, how many were seen in the last 7 days).
+   - **Reports and lessons:** count queries per real company (submissions by `syncedAt`; training XP events). This needs the new `xpEvents` index (source, createdAt). It also counts new companies.
+   - **Photo storage watch (asked for 6 Nov):** reads the bucket's size (`storage/v2/total_bytes`, measured by Google once a day) and this month's downloads (`network/sent_bytes_count`) from Cloud Monitoring, as a plain REST call with the functions' own credentials. At 80% of the free 5 GB stored, or downloads at or on track for 80% of the free 100 GB a month, the tool shows a red warning on the Overview and Usage pages: time to decide on Cloudflare R2 (PLAN backlog 9). It shows "Not available" if Monitoring can't be read, and always on the emulators.
+   - **The page** (`/usage`): the latest day, 7 and 30 days, totals, retention and photo storage, plus daily bar charts for 12 weeks.
+   - **The seed adds 12 weeks of made-up numbers**, with storage past the warning line. **Built 6 Nov:**
+   - **When:** the scheduled hourly job counts the UTC day just finished, once, in its first run after midnight, into `ops/metrics/days/{date}` (`countUsageIfDue`, `countUsageFor` in `functions/src/ops.ts`). It costs one read an hour to check, plus one count query per company per number. It lives in the scheduled wrapper, not `runHourlyTick`, so the tick's tests don't count the whole emulator.
+   - **People, from Firebase Auth** (no database reads), counting real companies only:
+     - seen in the last day, 7 days and 30 days, using each account's last sign-in refresh, which updates about hourly while the app is open;
+     - companies with someone seen;
+     - all people in companies;
+     - signed up but not in a company;
+     - new people;
+     - retention: of those who signed up 4 to 5 weeks earlier, how many were seen in the last 7 days.
+
+     Demo visitors and office TVs sign in anonymously and are left out. The counting is `peopleUsage` in `packages/shared/src/usage.ts`, with tests.
+   - **Reports and lessons, as count queries per real company:** reports that reached us that day (`syncedAt`), lessons and training passed (`xpEvents` with source `training`; this needs the new `source + createdAt` index in `firestore.indexes.json`), and new companies.
+   - **The page** (`/usage`) shows the latest day with 7- and 30-day totals, the totals, retention, and six plain bar charts for the last 12 weeks. It's read once when opened. The emulator seed adds 12 weeks of made-up numbers.
 6. **Companies (read-only):** the companies page, with the look log.
 
 ## What you'll need to do (when we get there)
@@ -105,4 +123,7 @@ A tool for the Site Streak team only (today: you), never for companies. It answe
   2. In `functions/.env.sitee-eeac7`, add `MAIL_FROM="Site Streak <help@yourdomain.com>"` (an address on the verified domain). Optionally add `MAIL_REPLY_TO=` with where people's email replies should land.
   3. `npx firebase functions:secrets:set RESEND_API_KEY --project sitee-eeac7`, and paste the key when it asks.
   4. Deploy `staffTicket`.
+- **Step 5 deploy:** `deploy:rules` (it also deploys the new index; give it a few minutes to build), then `hourlyTick`, then the ops site. The first numbers appear after the next midnight UTC.
+- **Step 5 deploy:** the Firestore indexes (`npm run deploy:rules` deploys them) before `hourlyTick`, then the ops site. The first numbers appear after the next midnight UTC. If "Not available" shows for storage, the functions' service account needs the Monitoring Viewer role (Google Cloud console → IAM).
+- **Also (optional, free):** a Google Cloud budget alert as a backstop. Billing → Budgets & alerts → Create budget, for the project, US$1. It emails you if anything starts costing money.
 - **Step 4:** when there's a privacy policy (there isn't one yet; the stores need one), say that once a day the app records its version, device type, browser, time zone and language with the person's account, to find bugs and know which versions are in use, and keeps it for 90 days. **Deploy:** the Firestore rules, then `hourlyTick`, the web app and the ops site.

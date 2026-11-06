@@ -5,6 +5,7 @@ import { DEMO_PEOPLE, STAFF_DEV_EMAIL } from '@site-streak/shared';
 import { auth, functions, usingEmulators } from './firebase';
 import { DevicesPage } from './Devices';
 import { TicketsPage } from './Tickets';
+import { StorageWarnings, UsagePage, useUsageDays } from './Usage';
 import { ghost, primary } from './ui';
 
 // The back-of-house tool (docs/BACK_OF_HOUSE.md). Only people with the `staff` claim get past
@@ -80,7 +81,7 @@ function SignIn() {
 const PAGES = [
   { path: '/', label: 'Overview', step: 0, built: true, about: '' },
   { path: '/tickets', label: 'Support tickets', step: 2, built: true, about: 'Every ticket from the app: filter, link the same problem, set status, and reply in the app and by email.' },
-  { path: '/usage', label: 'Usage', step: 5, built: false, about: 'Active people and companies, reports sent, sign-ups and retention, counted once a day.' },
+  { path: '/usage', label: 'Usage', step: 5, built: true, about: 'Active people and companies, reports sent, sign-ups and retention, counted once a day.' },
   { path: '/devices', label: 'Versions & devices', step: 4, built: true, about: 'App versions in use, iPhone, Android and computers, and time zones and countries.' },
   { path: '/companies', label: 'Companies', step: 6, built: false, about: 'Every company, read-only, with each look logged.' },
 ] as const;
@@ -111,8 +112,10 @@ function Soon({ page }: { page: Page }) {
 }
 
 function Overview({ user, go }: { user: User; go: (to: string) => void }) {
+  const { days } = useUsageDays(1);
   return (
     <section>
+      <StorageWarnings day={days[0]} />
       <h2 className="text-base font-semibold">Overview</h2>
       <p className="mt-1 text-muted">Signed in as {user.email} (staff).</p>
       <table className="mt-4 w-full max-w-3xl border-collapse">
@@ -172,6 +175,8 @@ function Shell({ user }: { user: User }) {
           <TicketsPage path={path} go={go} />
         ) : page.path === '/devices' ? (
           <DevicesPage />
+        ) : page.path === '/usage' ? (
+          <UsagePage />
         ) : page.step ? (
           <Soon page={page} />
         ) : (

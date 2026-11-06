@@ -9,7 +9,7 @@
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
-import { buildDemoOrg, DEMO_PEOPLE, deviceSchema, paths, STAFF_DEV_EMAIL, supportTicketSchema, type DemoPerson, type Device, type SupportContext } from '@site-streak/shared';
+import { buildDemoOrg, DEMO_PEOPLE, deviceSchema, paths, STAFF_DEV_EMAIL, supportTicketSchema, usageDaySchema, type DemoPerson, type Device, type SupportContext } from '@site-streak/shared';
 
 // Never let this script reach a real project.
 process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080';
@@ -154,6 +154,48 @@ async function seedDevices() {
   return rows.length;
 }
 
+/** 12 weeks of made-up daily usage numbers for the back-of-house usage page, growing slowly. */
+async function seedUsage() {
+  const batch = db.batch();
+  const days = 84;
+  for (let i = days; i >= 1; i--) {
+    const date = new Date(Date.now() - i * 86_400_000).toISOString().slice(0, 10);
+    const growth = (days - i) / days; // 0 → 1 over the 12 weeks.
+    const weekend = [0, 6].includes(new Date(`${date}T12:00:00Z`).getUTCDay());
+    const people = Math.round(20 + 140 * growth);
+    const activeDay = Math.round(people * (weekend ? 0.25 : 0.7) * (0.9 + ((i * 7) % 10) / 50));
+    const companies = Math.round(2 + 10 * growth);
+    const cohort = Math.round(3 + 8 * growth);
+    batch.set(
+      db.doc(`${paths.usageDays}/${date}`),
+      usageDaySchema.parse({
+        date,
+        activeDay,
+        active7: Math.round(people * 0.85),
+        active30: Math.round(people * 0.95),
+        companiesDay: Math.max(1, Math.round(companies * (weekend ? 0.4 : 0.9))),
+        companies7: companies,
+        companies30: companies,
+        people,
+        companies,
+        noCompany: Math.round(3 + 4 * growth),
+        newPeople: weekend ? 0 : Math.round(1 + 3 * growth + (i % 3)),
+        newCompanies: i % 9 === 0 ? 1 : 0,
+        reports: Math.round(activeDay * 1.6),
+        lessons: weekend ? 0 : Math.round(activeDay * 0.2),
+        cohort,
+        retained: Math.round(cohort * (0.55 + 0.2 * growth)),
+        // Storage growing to about 4.2 GB (past the 80% warning), and downloads restarting each month.
+        storageBytes: Math.round((0.3 + 3.9 * growth) * 1024 ** 3),
+        downloadBytesMonth: Math.round(Number(date.slice(8, 10)) * (0.4 + 1.2 * growth) * 1024 ** 3),
+        countedAt: Timestamp.fromMillis(Date.parse(`${date}T00:00:00Z`) + 86_400_000 + 5 * 60_000),
+      }),
+    );
+  }
+  await batch.commit();
+  return days;
+}
+
 async function seed() {
   const docs = buildDemoOrg({ orgId: ORG_ID, now: Timestamp.now(), uidFor: seedUid, toTimestamp: (ms) => Timestamp.fromMillis(ms), planMonth: true });
   const batch = db.batch();
@@ -164,8 +206,9 @@ async function seed() {
   await upsertStaffUser();
   const tickets = await seedTickets();
   const devices = await seedDevices();
+  await seedUsage();
 
-  console.log(`Seeded org ${ORG_ID}: ${docs.length} documents, ${DEMO_PEOPLE.length} sign-in accounts, plus ${STAFF_DEV_EMAIL} (staff), ${tickets} support tickets and ${devices} devices.`);
+  console.log(`Seeded org ${ORG_ID}: ${docs.length} documents, ${DEMO_PEOPLE.length} sign-in accounts, plus ${STAFF_DEV_EMAIL} (staff), ${tickets} support tickets, ${devices} devices and 12 weeks of usage numbers.`);
 }
 
 seed().catch((err) => {

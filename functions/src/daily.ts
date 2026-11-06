@@ -23,7 +23,7 @@ import {
 import { buildDashboard } from './dashboard.js';
 import { cleanupExpiredDemos } from './demo.js';
 import { cleanupTvPairings } from './tv.js';
-import { cleanupOldDevices } from './ops.js';
+import { cleanupOldDevices, countUsageIfDue } from './ops.js';
 import { closeWeek, playsInLeague, refreshPar, rerankLeague, startWeek } from './league.js';
 import { runOpenLeague } from './openLeague.js';
 import { wakeDueSends } from './procore.js';
@@ -169,4 +169,9 @@ export async function runHourlyTick(now: Date = new Date()) {
   return { removedSandboxes, created, judged, movedInLeague, movedInOpenLeague: open.moved };
 }
 
-export const hourlyTick = onSchedule('every 1 hours', () => runHourlyTick().then(() => undefined));
+export const hourlyTick = onSchedule('every 1 hours', async () => {
+  await runHourlyTick();
+  // Yesterday's usage numbers for the back-of-house tool, once a day (docs/BACK_OF_HOUSE.md).
+  // Kept out of runHourlyTick so its tests, which run many days, don't count the whole emulator.
+  await countUsageIfDue().catch((err: unknown) => logger.error('Counting usage failed', { err: String(err) }));
+});

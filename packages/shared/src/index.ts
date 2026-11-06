@@ -14,6 +14,7 @@ export * from './peopleSheet.js';
 export * from './support.js';
 export * from './ops.js';
 export * from './devices.js';
+export * from './usage.js';
 export * from './dashboard.js';
 export * from './work.js';
 export * from './game.js';

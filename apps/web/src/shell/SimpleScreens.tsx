@@ -22,6 +22,7 @@ import { Brix } from '../ui/Brix';
 import { Button } from '../ui/Button';
 import { MyTickets } from '../support/MyTickets';
 import { useUnreadReply } from '../support/useMyTickets';
+import { LegalLinks } from '../legal/LegalPage';
 import { LockIcon } from '../ui/Icons';
 
 /** Placeholder for tabs that later steps fill in. */
@@ -153,6 +154,7 @@ export function MeScreen({ onOpenSubmission }: { onOpenSubmission?: (submissionI
       <Button variant="ghost" onClick={signOut}>
         Sign out
       </Button>
+      <LegalLinks />
     </div>
   );
 }

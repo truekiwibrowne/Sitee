@@ -80,6 +80,18 @@ export function SignIn() {
       <TryDemo onError={setError} />
 
       {useEmulators && <DevSignIn onError={setError} />}
+
+      <p className="text-center text-sm text-muted">
+        By continuing you agree to the{' '}
+        <a href="/terms" className="underline">
+          terms of use
+        </a>{' '}
+        and{' '}
+        <a href="/privacy" className="underline">
+          privacy policy
+        </a>
+        .
+      </p>
     </main>
   );
 }

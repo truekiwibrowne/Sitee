@@ -1,8 +1,11 @@
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { logger } from 'firebase-functions';
+import { applicationDefault } from 'firebase-admin/app';
+import { getStorage } from 'firebase-admin/storage';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore, Timestamp, type DocumentReference, type Transaction } from 'firebase-admin/firestore';
 import { resendMailer, ticketReplyEmail, withMail, type Mailer } from './mail.js';
-import { DEVICE_KEEP_DAYS, paths, staffEmails, staffTicketInputSchema, SUPPORT_REPLIES_MAX, supportTicketSchema, type StaffTicketInput, type SupportTicket } from '@site-streak/shared';
+import { DEVICE_KEEP_DAYS, paths, peopleUsage, staffEmails, utcDayStart, type UsageAccount, staffTicketInputSchema, SUPPORT_REPLIES_MAX, supportTicketSchema, type StaffTicketInput, type SupportTicket } from '@site-streak/shared';
 
 // The back-of-house tool's door (docs/BACK_OF_HOUSE.md). Staff get a `staff: true` claim,
 // which Firestore rules check. Only this function gives it, and only to an account whose
@@ -163,4 +166,107 @@ export async function cleanupOldDevices(now: Date = new Date()) {
   old.docs.forEach((d) => batch.delete(d.ref));
   await batch.commit();
   return old.size;
+}
+
+// Usage numbers (docs/BACK_OF_HOUSE.md, part 2): once a day, for the UTC day just finished.
+// People come from Firebase Auth (free to read, no Firestore reads); reports and lessons are
+// count queries, one per real company each.
+
+const DAY_MS = 86_400_000;
+const msOf = (time: string | undefined | null) => (time ? Date.parse(time) || 0 : 0);
+
+/** Every sign-in account, in pages of 1,000. */
+async function usageAccounts(): Promise<UsageAccount[]> {
+  const accounts: UsageAccount[] = [];
+  let pageToken: string | undefined;
+  do {
+    const page = await getAuth().listUsers(1000, pageToken);
+    for (const u of page.users) {
+      accounts.push({
+        createdAt: msOf(u.metadata.creationTime),
+        lastActiveAt: Math.max(msOf(u.metadata.lastRefreshTime), msOf(u.metadata.lastSignInTime)),
+        // Demo visitors and office TVs sign in anonymously: no providers.
+        anonymous: u.providerData.length === 0,
+        orgId: typeof u.customClaims?.orgId === 'string' ? u.customClaims.orgId : null,
+        demo: u.customClaims?.demo === true,
+      });
+    }
+    pageToken = page.pageToken;
+  } while (pageToken);
+  return accounts;
+}
+
+/**
+ * Cloud Storage use, from Cloud Monitoring (a plain REST call with the functions' own
+ * credentials): bytes stored (measured by Google once a day) and bytes downloaded in the calendar
+ * month up to `now` (the end of the day being counted). Null on the emulators, or if Monitoring can't be read; the tool then says so.
+ */
+export async function storageUsage(now: Date = new Date()): Promise<{ storageBytes: number | null; downloadBytesMonth: number | null }> {
+  const none = { storageBytes: null, downloadBytesMonth: null };
+  if (process.env.FUNCTIONS_EMULATOR === 'true' || process.env.FIRESTORE_EMULATOR_HOST) return none;
+  const project = process.env.GCLOUD_PROJECT;
+  if (!project) return none;
+  try {
+    const bucket = getStorage().bucket().name;
+    const { access_token } = await applicationDefault().getAccessToken();
+    /** The sum across the bucket's series of one metric, aligned over the whole window. */
+    const read = async (metric: string, start: Date) => {
+      const seconds = Math.max(60, Math.round((now.getTime() - start.getTime()) / 1000));
+      const params = new URLSearchParams({
+        filter: `metric.type="${metric}" AND resource.type="gcs_bucket" AND resource.label.bucket_name="${bucket}"`,
+        'interval.startTime': start.toISOString(),
+        'interval.endTime': now.toISOString(),
+        'aggregation.alignmentPeriod': `${seconds}s`,
+        'aggregation.perSeriesAligner': metric.endsWith('total_bytes') ? 'ALIGN_MAX' : 'ALIGN_SUM',
+        'aggregation.crossSeriesReducer': 'REDUCE_SUM',
+      });
+      const res = await fetch(`https://monitoring.googleapis.com/v3/projects/${project}/timeSeries?${params}`, { headers: { Authorization: `Bearer ${access_token}` } });
+      if (!res.ok) throw new Error(`Monitoring ${res.status}: ${(await res.text()).slice(0, 200)}`);
+      const body = (await res.json()) as { timeSeries?: { points?: { value: { int64Value?: string; doubleValue?: number } }[] }[] };
+      const point = body.timeSeries?.[0]?.points?.[0]?.value;
+      // No series yet means nothing stored or downloaded in the window.
+      return point ? Number(point.int64Value ?? point.doubleValue ?? 0) : 0;
+    };
+    const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    const [storageBytes, downloadBytesMonth] = await Promise.all([
+      // Measured once a day, so look back two days for the latest.
+      read('storage.googleapis.com/storage/v2/total_bytes', new Date(now.getTime() - 2 * DAY_MS)),
+      read('storage.googleapis.com/network/sent_bytes_count', monthStart),
+    ]);
+    return { storageBytes, downloadBytesMonth };
+  } catch (err) {
+    logger.warn('Couldn’t read Cloud Storage use from Monitoring', { err: String(err) });
+    return none;
+  }
+}
+
+/** Counts the UTC day `date` (YYYY-MM-DD) into ops/metrics/days/{date}. */
+export async function countUsageFor(date: string) {
+  const db = getFirestore();
+  const start = Timestamp.fromMillis(utcDayStart(date));
+  const end = Timestamp.fromMillis(utcDayStart(date) + DAY_MS);
+  const orgs = await db.collection('orgs').where('demo', '==', false).get();
+  let reports = 0;
+  let lessons = 0;
+  let newCompanies = 0;
+  for (const org of orgs.docs) {
+    const [sent, passed] = await Promise.all([
+      db.collection(paths.submissions(org.id)).where('syncedAt', '>=', start).where('syncedAt', '<', end).count().get(),
+      db.collection(paths.xpEvents(org.id)).where('source', '==', 'training').where('createdAt', '>=', start).where('createdAt', '<', end).count().get(),
+    ]);
+    reports += sent.data().count;
+    lessons += passed.data().count;
+    const created = org.get('createdAt') as Timestamp | undefined;
+    if (created && created.toMillis() >= start.toMillis() && created.toMillis() < end.toMillis()) newCompanies += 1;
+  }
+  const day = { date, ...peopleUsage(await usageAccounts(), date), companies: orgs.size, newCompanies, reports, lessons, ...(await storageUsage(new Date(Math.min(Date.now(), utcDayStart(date) + DAY_MS)))), countedAt: Timestamp.now() };
+  await db.doc(`${paths.usageDays}/${date}`).set(day);
+  return day;
+}
+
+/** In the hourly job: counts yesterday (UTC) once, in the first run after midnight. */
+export async function countUsageIfDue(now: Date = new Date()) {
+  const yesterday = new Date(now.getTime() - DAY_MS).toISOString().slice(0, 10);
+  if ((await getFirestore().doc(`${paths.usageDays}/${yesterday}`).get()).exists) return null;
+  return countUsageFor(yesterday);
 }
