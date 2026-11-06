@@ -30,6 +30,7 @@ Forms (task templates) are built by the admin (Tasks tab, which also holds lesso
 - Streaks, every role: a day is kept when everything due on your path that day is done by its end (project timezone; nothing due = no effect). A missed day uses a streak freeze (shown in the app as a "rain day") or resets the streak. Milestones 7/30/100 give a gold lunchbox. Rules in `packages/shared/src/streak.ts`.
 - Offline-first: queue submissions and photos; compress photos to ~300 KB; in-app camera with GPS + time.
 - Photos go to Firebase Storage, never the repo.
+- The app map (`/map` in the back-of-house tool; the list is `apps/ops/src/mapScreens.ts`: screens, who sees them, buttons and where they go) must stay true: when a screen or button is added, moved or removed, update the list in the same change.
 - The privacy policy and terms (`apps/web/src/legal/content.ts`, docs/LEGAL.md) must stay true: when what the app collects, shows or shares changes, update them in the same change.
 
 ## App Store and Google Play (later)

@@ -1,0 +1,196 @@
+// The app map (docs/BACK_OF_HOUSE.md): every screen in the Site Streak app, who sees it, and
+// what each button does. Shown at /map. Keep it true to the app: when a screen or button is
+// added, moved or removed, update this list in the same change (CLAUDE.md).
+
+export type Button = { label: string; /** The screen it opens. */ to?: string; /** What happens, when it isn't just opening a screen. */ does?: string };
+export type Area = { id: string; name: string; about: string };
+export type Screen = { id: string; area: string; name: string; who: Who[]; what: string; buttons: Button[]; /** Not built yet: where it's planned. */ planned?: string };
+
+/** When this list was last checked against the app. */
+export const MAP_UPDATED = '6 Nov 2026';
+
+// Who can see a screen. Workers are everyone who does the work; managers assign it.
+export const ROLES = {
+  anyone: 'Anyone, signed in or not',
+  newcomer: 'Signed in, not in a company yet',
+  foreman: 'Foreman',
+  siteManager: 'Site manager',
+  projectManager: 'Project manager',
+  constructionManager: 'Construction manager',
+  admin: 'Company admin',
+  visitor: 'Demo visitor (any role, 24 hours)',
+  tv: 'Office TV',
+  staff: 'Site Streak team (back of house)',
+} as const;
+export type Who = keyof typeof ROLES;
+
+const WORKERS: Who[] = ['foreman', 'siteManager', 'projectManager', 'constructionManager', 'visitor'];
+const ASSIGNERS: Who[] = ['siteManager', 'projectManager', 'constructionManager', 'visitor'];
+const SIGNED_IN: Who[] = [...WORKERS, 'admin'];
+
+export const AREAS: Area[] = [
+  { id: 'start', name: 'Getting in', about: 'Everyone starts here: sign in, try the demo, or set up a company.' },
+  { id: 'worker', name: 'The app for people doing the work', about: 'Foremen, site managers, project and construction managers. Tabs: Today, Assign (not foremen), Leaderboard, Me.' },
+  { id: 'admin', name: 'The admin app', about: 'The company admin. A menu down the left on a computer, tabs on a phone: Company, Tasks, Assign, People, Me.' },
+  { id: 'dashboard', name: 'Company dashboard and office TVs', about: 'The admin’s wide-screen dashboard (/dashboard), and TVs paired to show it (/tv).' },
+  { id: 'everywhere', name: 'Everywhere in the app', about: 'Small things on every main screen.' },
+  { id: 'ops', name: 'Back of house', about: 'sitee-ops.web.app: the Site Streak team only. Plain on purpose.' },
+];
+
+// Each screen: id, area, name, who sees it, what it's for, and its buttons.
+// A button's `to` is the screen it opens; `does` says what happens instead.
+export const SCREENS: Screen[] = [
+  // Getting in
+  { id: 'splash', area: 'start', name: 'Splash', who: ['anyone'], what: 'Brix doing flips with a loading bar, at least 4 seconds, only on a cold start.',
+    buttons: [{ label: '(nothing to tap)', to: 'signin', does: 'Moves on by itself: to Sign in, or straight into the app if already signed in.' }] },
+  { id: 'signin', area: 'start', name: 'Sign in', who: ['anyone'], what: 'Sign in with Google, or with an email and password.',
+    buttons: [
+      { label: 'Continue with Google', to: 'welcome', does: 'Signs in. Someone already in a company goes straight to their app.' },
+      { label: 'Use email instead', does: 'Shows the email and password form (sign in, or create an account).' },
+      { label: 'Just looking? Try the demo', to: 'today', does: 'Pick a role; a private copy of the demo company is made for you and deleted after 24 hours.' },
+      { label: 'Terms of use / privacy policy', to: 'legal' },
+    ] },
+  { id: 'welcome', area: 'start', name: 'Welcome', who: ['newcomer'], what: 'For someone signed in who isn’t in a company yet.',
+    buttons: [
+      { label: 'Create my company', to: 'company', does: 'Company name and your name; you become its admin.' },
+      { label: 'Joining your team? (after being invited)', to: 'today', does: 'Joins the company that invited this email, with the role and sites the admin chose.' },
+    ] },
+  { id: 'legal', area: 'start', name: 'Privacy policy and terms', who: ['anyone'], what: '/privacy and /terms. Drafts: placeholders for the contact email and governing law.',
+    buttons: [{ label: '← Site Streak', to: 'signin' }] },
+  { id: 'agree', area: 'start', name: 'Before you start (agree)', who: ['newcomer', 'visitor'], planned: 'Backlog item 7',
+    what: 'An “I agree” screen with the privacy policy and terms, before creating or joining a company or starting the demo. Records who agreed to which version.',
+    buttons: [{ label: 'I agree', to: 'welcome' }] },
+
+  // Worker app
+  { id: 'today', area: 'worker', name: 'Today (the path)', who: WORKERS,
+    what: 'One path for the whole month. Each stop is a task, lesson or review; two lunchboxes a day. Brix says what’s next. Top bar: streak, XP, league.',
+    buttons: [
+      { label: 'A task: Start', to: 'report' },
+      { label: 'A lesson: Start', to: 'lesson' },
+      { label: 'A review stop', to: 'review' },
+      { label: 'A finished task', to: 'submission' },
+      { label: 'A lunchbox (when earned)', to: 'lunchbox' },
+      { label: 'Streak (flame)', to: 'streak' },
+      { label: 'XP (gem)', to: 'xp' },
+      { label: 'League badge', to: 'league' },
+    ] },
+  { id: 'report', area: 'worker', name: 'Report form', who: WORKERS,
+    what: 'The form’s questions, and photos from the in-app camera (time and GPS). Works offline: it sends when there’s signal.',
+    buttons: [{ label: 'Send', to: 'today', does: 'Confetti; the reviewer gets a review stop. XP comes once it’s checked (or straight away if nobody checks it).' }, { label: 'Back', to: 'today', does: 'The draft is kept on the phone.' }] },
+  { id: 'lesson', area: 'worker', name: 'Lesson', who: WORKERS,
+    what: 'A short lesson and a quiz.',
+    buttons: [{ label: 'Check my answers', does: 'Pass: XP and the stop is done. Fail: try again another day, or buy a retry with XP.' }, { label: 'Back to today', to: 'today' }] },
+  { id: 'review', area: 'worker', name: 'Review', who: ['siteManager', 'projectManager', 'constructionManager', 'visitor'],
+    what: 'Check a report from the level below: do the photos match the work? Give 1–3 stars, which set their XP.',
+    buttons: [{ label: 'Stars and send', to: 'today', does: 'They get their XP; you get XP for checking.' }, { label: 'Reject', to: 'today', does: 'Sent back to be done again.' }] },
+  { id: 'submission', area: 'worker', name: 'A past report', who: SIGNED_IN, what: 'A report as sent: answers, photos with time and place, and its review.',
+    buttons: [{ label: 'Back', to: 'today' }] },
+  { id: 'lunchbox', area: 'worker', name: 'Lunchbox', who: WORKERS, what: 'Gold, silver or bronze by how soon after lunch or knock-off the half-day was done. Prizes: characters, costumes, rain days, XP.',
+    buttons: [{ label: 'Open it', to: 'today' }] },
+  { id: 'streak', area: 'worker', name: 'Streak', who: WORKERS, what: 'Your streak, milestones at 7, 30 and 100 days (each a gold lunchbox), and rain days (streak freezes).',
+    buttons: [{ label: 'Buy a rain day (XP)', does: 'From the XP shop, at the price the admin set.' }, { label: 'Back', to: 'today' }] },
+  { id: 'xp', area: 'worker', name: 'XP', who: WORKERS, what: 'How XP works, and everything earned and spent this month.',
+    buttons: [{ label: 'Back', to: 'today' }] },
+  { id: 'assign', area: 'worker', name: 'Assign', who: ASSIGNERS,
+    what: 'Give a task or lesson to someone below you: who, where, which day, due by. Also repeating jobs, and Excel for lots at once.',
+    buttons: [
+      { label: 'Assign', does: 'It appears on their path.' },
+      { label: 'Repeating jobs: Cancel this job', does: 'Stops future tasks from that job.' },
+      { label: 'Lots of tasks? Use Excel', does: 'Download the sheet, fill it in, upload it.' },
+      { label: 'Your lessons (construction managers)', to: 'lessonEditor' },
+    ] },
+  { id: 'lessonEditor', area: 'worker', name: 'Lesson editor', who: ['constructionManager', 'admin'], what: 'Write a lesson and its quiz, and who it’s for.',
+    buttons: [{ label: 'Save', to: 'assign' }] },
+  { id: 'league', area: 'worker', name: 'Leaderboard', who: WORKERS,
+    what: 'This week’s table and your points; the open leaderboard against other companies, if the admin switched it on (first name, character and standing only); trophies and the monthly Diamond final.',
+    buttons: [{ label: 'My company / Open', does: 'Switches table.' }, { label: 'Open it (a trophy’s lunchbox)', to: 'lunchbox' }] },
+  { id: 'me', area: 'worker', name: 'Me', who: SIGNED_IN,
+    what: 'Your name and role, Help, your character and costumes, your past reports, sign out. A coral dot on the Me tab means a reply from the Site Streak team.',
+    buttons: [
+      { label: 'Report a problem', to: 'reportProblem' },
+      { label: 'Your tickets and our replies', does: 'Moves to the top while there’s a new reply; opening clears the dot.' },
+      { label: 'Pick a character / costume', does: 'Shown on leaderboards and the dashboard.' },
+      { label: 'My reports', to: 'submission' },
+      { label: 'Demo: Create a real account', to: 'signin' },
+      { label: 'Delete my account', to: 'deleteAccount' },
+      { label: 'Sign out', to: 'signin' },
+      { label: 'Privacy policy / Terms of use', to: 'legal' },
+    ] },
+  { id: 'deleteAccount', area: 'worker', name: 'Delete my account', who: SIGNED_IN, planned: 'Backlog item 8 (needed for the app stores)',
+    what: 'Confirm, then the account is deleted; the company keeps the work records.', buttons: [{ label: 'Delete', to: 'signin' }] },
+
+  // Admin app
+  { id: 'company', area: 'admin', name: 'Company', who: ['admin'],
+    what: 'The company’s name (fixed once made), projects and zones, settings, and connections.',
+    buttons: [
+      { label: 'Ask to change the name', to: 'reportProblem', does: 'Opens Report a problem, filled in.' },
+      { label: 'Add a project / zone', does: 'Name, address and time zone; zones are areas inside it.' },
+      { label: 'Lunch and knock-off times', does: 'When the two lunchboxes are judged.' },
+      { label: 'XP shop prices', does: 'Quiz retry and rain day, in XP.' },
+      { label: 'Open leaderboards on/off', does: 'Lets your people play against other companies.' },
+      { label: 'Connections: Procore', to: 'procore' },
+      { label: 'Company dashboard', to: 'dashboard' },
+    ] },
+  { id: 'procore', area: 'admin', name: 'Procore connection', who: ['admin'],
+    what: 'Send reports to the company’s Procore daily log. Not for demo visitors.',
+    buttons: [
+      { label: 'Connect', does: 'Signs in with Procore, then back here; pick the company if there are several. Procore’s admin must have installed Site Streak.' },
+      { label: 'Match / import projects', does: 'Links each Site Streak project to a Procore one, or brings them in.' },
+      { label: 'Per form: Send it', does: 'When the report arrives, or once it’s reviewed.' },
+      { label: 'Retry a failed send', does: 'From the send log.' },
+      { label: 'Disconnect' },
+    ] },
+  { id: 'tasks', area: 'admin', name: 'Tasks (forms and lessons)', who: ['admin'],
+    what: 'Every form (task template) and lesson: who it’s for, on which projects, how often, and who checks it.',
+    buttons: [{ label: 'New form', to: 'formEditor', does: 'Start from the library (ISO-aligned starters) or blank.' }, { label: 'New lesson', to: 'lessonEditor' }, { label: 'A form', to: 'formEditor' }] },
+  { id: 'formEditor', area: 'admin', name: 'Form editor', who: ['admin'],
+    what: 'Type, ISO reference, projects, role, schedule and due times, XP, who checks it, questions, unlock rules, Procore sending.',
+    buttons: [{ label: 'Save', to: 'tasks', does: 'The hourly job makes the tasks on everyone’s paths.' }, { label: 'Delete', to: 'tasks', does: 'Hidden and off; past reports keep their questions.' }] },
+  { id: 'adminAssign', area: 'admin', name: 'Assign (admin)', who: ['admin'], what: 'The same Assign screen, for anyone in the company.',
+    buttons: [{ label: 'Assign / Use Excel', does: 'As on the workers’ Assign.' }] },
+  { id: 'people', area: 'admin', name: 'People', who: ['admin'],
+    what: 'The team, people invited but not joined yet, and Excel for lots of people.',
+    buttons: [
+      { label: 'Invite someone', does: 'Name, email, role, projects and zones; they join from Welcome.' },
+      { label: 'A person: change role, sites or remove', does: 'Removing ends their access; their reports stay with the company.' },
+      { label: 'Waiting to join: cancel', does: 'Withdraws the invite.' },
+      { label: 'Lots of people? Use Excel', does: 'Download the sheet, fill it in, upload it.' },
+    ] },
+  { id: 'adminMe', area: 'admin', name: 'Me (admin)', who: ['admin'], what: 'Like Me for workers, without past reports.',
+    buttons: [{ label: 'Report a problem', to: 'reportProblem' }, { label: 'Sign out', to: 'signin' }] },
+
+  // Dashboard and TVs
+  { id: 'dashboard', area: 'dashboard', name: 'Company dashboard', who: ['admin'],
+    what: 'Live on a computer: leaderboard and podium, today’s progress, safety, streaks, a project spotlight, the “just now” feed. Cheer cards pop up for streak milestones and cup winners.',
+    buttons: [
+      { label: 'Layout: All tiles / Grid + rotating / Slides' },
+      { label: 'Full screen', does: 'Press Escape to leave.' },
+      { label: 'Your charts', to: 'charts' },
+      { label: 'TVs', to: 'tvs' },
+    ] },
+  { id: 'charts', area: 'dashboard', name: 'Your charts', who: ['admin'], what: 'The admin’s own charts from their forms: pick a form, a question and an answer, a chart type, a colour and projects.',
+    buttons: [{ label: 'Add / remove a chart', to: 'dashboard' }] },
+  { id: 'tvs', area: 'dashboard', name: 'TVs', who: ['admin'], what: 'Pair office TVs and choose what each shows. Help for a TV stick, the TV’s browser, casting or a computer.',
+    buttons: [{ label: 'Add a TV', to: 'tv', does: 'Type the code the TV is showing.' }, { label: 'Layout / show or hide tiles', does: 'Per TV.' }, { label: 'Unpair' }] },
+  { id: 'tv', area: 'dashboard', name: 'Office TV', who: ['tv'], what: '/tv on the TV’s browser: shows a pairing code; once paired, the dashboard full screen, updating live. No personal account.',
+    buttons: [{ label: '(nothing to tap)', does: 'Waits to be paired, then shows the dashboard.' }] },
+
+  // Everywhere
+  { id: 'helpButton', area: 'everywhere', name: 'The “?” help button', who: SIGNED_IN, what: 'A small see-through button above the tab bar on main screens.',
+    buttons: [{ label: '?', to: 'reportProblem' }] },
+  { id: 'reportProblem', area: 'everywhere', name: 'Report a problem', who: SIGNED_IN,
+    what: 'What happened, how bad, an optional screenshot. The app adds the version, device, screen and recent errors. Works offline.',
+    buttons: [{ label: 'Send', to: 'opsTickets', does: 'Becomes a support ticket in the back of house. Replies come back on Me → Help.' }] },
+
+  // Back of house
+  { id: 'opsSignIn', area: 'ops', name: 'Back-of-house sign-in', who: ['staff'], what: 'Google sign-in; only addresses on the staff list get in.',
+    buttons: [{ label: 'Sign in with Google', to: 'opsTickets' }] },
+  { id: 'opsTickets', area: 'ops', name: 'Support tickets', who: ['staff'],
+    what: 'Every ticket: filter by status, how bad and company; link the same problem; set status; reply to one or the whole group (in the app; by email once there’s a domain).',
+    buttons: [{ label: 'Reply', to: 'me', does: 'They see it on Me → Help, with a dot on Me.' }, { label: 'Link as the same problem' }, { label: 'Status' }] },
+  { id: 'opsUsage', area: 'ops', name: 'Usage', who: ['staff'], what: 'People and companies seen, reports, lessons, sign-ups and retention, counted daily; 12-week charts; storage warnings.', buttons: [] },
+  { id: 'opsDevices', area: 'ops', name: 'Versions & devices', who: ['staff'], what: 'Which app versions are in use and how many are behind; phones, browsers, countries, time zones.', buttons: [] },
+  { id: 'opsCompanies', area: 'ops', name: 'Companies', who: ['staff'], what: 'Every company, read-only. Opening one is logged for everyone to see; reports show only form, date, zone and author.',
+    buttons: [{ label: 'Open a company', does: 'Logs the look, then shows projects, people, forms and recent reports.' }] },
+  { id: 'opsMap', area: 'ops', name: 'App map (this page)', who: ['staff'], what: 'This map: every screen, who sees it, and what each button does. Kept up to date as screens change.', buttons: [] },
+];

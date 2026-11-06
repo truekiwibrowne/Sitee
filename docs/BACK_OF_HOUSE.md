@@ -124,6 +124,17 @@ A tool for the Site Streak team only (today: you), never for companies. It answe
    - **The look log is visible** at the bottom of the companies list (the 20 most recent) and on each company (its own). Only Cloud Functions write it. Nobody can change or delete it.
    - **Tests:** sandboxes aren't listed, listing isn't logged, opening is logged once, and reports carry no answers. In development, one open is one logged look, even though React runs effects twice.
 
+## App map (built 6 Nov)
+
+`/map` in this tool is a clickable map of every screen in the app.
+- **Each screen** shows who sees it, what each button does, and where it goes.
+- **Clicking a screen** draws arrows to the screens its buttons open, and lists the screens that lead to it.
+- **Filters:** "Show what this person sees" for one role (foreman, admin, demo visitor and so on), and search.
+- **Planned screens** (not built yet) have dashed boxes.
+- **The link follows what's selected** (e.g. `/map#company`), so you can share one screen.
+
+The list of screens is `apps/ops/src/mapScreens.ts`. It must change whenever a screen or button does (CLAUDE.md).
+
 ## What you'll need to do (when we get there)
 
 - **Step 1 deploy:**
