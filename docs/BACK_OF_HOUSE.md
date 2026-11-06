@@ -79,7 +79,16 @@ A tool for the Site Streak team only (today: you), never for companies. It answe
    - Every try is logged in `ops/mail/log` (sent, failed, or not sent and why: no address, email not set up, or the emulators). The ticket page in the tool shows these lines under the replies.
    - Switched on by `MAIL_FROM` in `functions/.env.sitee-eeac7` plus the `RESEND_API_KEY` secret. Until both are there, the functions deploy without the secret and replies stay in the app. `MAIL_REPLY_TO` is optional.
    - **The emulators never send.**
-4. **Device check-ins:** check-ins from the app, plus the versions and devices page.
+4. **Device check-ins:** check-ins from the app, plus the versions and devices page. **Built 6 Nov:**
+   - **The check-in:** the app writes `devices/{installId}` once signed in. The install id is random and kept on the device. It writes at most once every 20 hours per person: sooner only when someone else signs in on that device, and the rules enforce the same limit.
+   - **What it records:** app version, device kind (iPhone/iPad, Android, computer), installed app or which browser, time zone, language, and the country from the language setting's region (en-UG → UG). It also records who: their id, company, role and whether they're a demo visitor.
+   - **What it doesn't record:** names, IP addresses or exact location. Office TVs don't check in. Helpers and tests are in `packages/shared/src/devices.ts`.
+   - **The page** (`/devices`) is read once when opened (not live): the newest 2,000 devices. It has a period filter (day, 7, 30 or 90 days), and demo visitors are left out unless ticked. It shows:
+     - the newest version and how many devices are behind;
+     - counts of versions, devices, installed app or browser, countries, time zones and roles;
+     - the 50 most recent check-ins.
+   - **The hourly job** deletes devices not seen for 90 days (`cleanupOldDevices`).
+   - **Rules:** your own record only, exact fields and limits, the right company and role, and the server's time. Only staff read them.
 5. **Usage numbers:** the daily count in the hourly job, plus the numbers page.
 6. **Companies (read-only):** the companies page, with the look log.
 
@@ -96,4 +105,4 @@ A tool for the Site Streak team only (today: you), never for companies. It answe
   2. In `functions/.env.sitee-eeac7`, add `MAIL_FROM="Site Streak <help@yourdomain.com>"` (an address on the verified domain). Optionally add `MAIL_REPLY_TO=` with where people's email replies should land.
   3. `npx firebase functions:secrets:set RESEND_API_KEY --project sitee-eeac7`, and paste the key when it asks.
   4. Deploy `staffTicket`.
-- **Step 4:** add the device check-in to the privacy policy.
+- **Step 4:** when there's a privacy policy (there isn't one yet; the stores need one), say that once a day the app records its version, device type, browser, time zone and language with the person's account, to find bugs and know which versions are in use, and keeps it for 90 days. **Deploy:** the Firestore rules, then `hourlyTick`, the web app and the ops site.

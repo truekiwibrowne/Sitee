@@ -30,6 +30,8 @@ export const paths = {
   supportTickets: 'supportTickets',
   /** Every email sent (or not) by Cloud Functions, for the back-of-house tool. Staff read it. */
   mailLog: 'ops/mail/log',
+  /** App installs checking in once a day (packages/shared/src/devices.ts). Staff read them. */
+  devices: 'devices',
   leagueMembers: (orgId: string, weekId: string) => `${org(orgId)}/leagues/${weekId}/members`,
   /** Open leagues, between companies: first name, character and standing only. Outside every org. */
   openLeagueMembers: (weekId: string) => `openLeagues/${weekId}/members`,

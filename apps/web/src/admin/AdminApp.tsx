@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { orgSchema, paths } from '@site-streak/shared';
 import { useDocData } from '../data/useFirestore';
-import { BottomNav, NewDot, type NavTab } from '../shell/BottomNav';
+import { BottomNav, NewDot, NewDotLabel, type NavTab } from '../shell/BottomNav';
 import { useUnreadReply } from '../support/useMyTickets';
 import { MeScreen } from '../shell/SimpleScreens';
 import { AssignScreen } from '../foreman/AssignScreen';
@@ -50,6 +50,7 @@ function SideNav({ orgId, tabs, active, onChange }: { orgId: string; tabs: NavTa
               {t.dot && <NewDot className="-top-0.5 -right-1" />}
             </span>
             {t.label}
+            {t.dot && <NewDotLabel />}
           </button>
         );
       })}

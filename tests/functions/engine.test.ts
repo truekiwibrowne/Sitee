@@ -52,7 +52,7 @@ import {
 import { buildDashboard, openDashboardFor, queueDashboardRefresh } from '../../functions/src/dashboard.js';
 import { cleanupTvPairings, pairTvFor, startTvPairingFor, unpairTvFor } from '../../functions/src/tv.js';
 import { handleChartWrite } from '../../functions/src/charts.js';
-import { claimStaffFor, staffTicketFor } from '../../functions/src/ops.js';
+import { claimStaffFor, cleanupOldDevices, staffTicketFor } from '../../functions/src/ops.js';
 import { ticketReplyEmail, type Mail, type Mailer } from '../../functions/src/mail.js';
 import { claimInvite, createCompany, inviteBulk, inviteMember, removeMember, updateMember } from '../../functions/src/admin.js';
 
@@ -816,7 +816,7 @@ describe('sending reports to Procore', () => {
         const auth = req.headers.authorization;
         if (path === '/rest/v1.0/companies' && auth === 'Bearer user-token') return send(200, [{ id: 111, name: 'Demo Construction Ltd' }]);
         if (path === '/rest/v1.0/companies' && auth === 'Bearer user-token-2') return send(200, [{ id: 111, name: 'Demo Construction Ltd' }, { id: 222, name: 'Other Builders' }]);
-        if (path === '/rest/v1.0/projects?company_id=222') return send(403, {}); // Hasn't installed Site Streak.
+        if (path === '/rest/v1.0/projects?company_id=222') return send(401, {}); // Hasn't installed Site Streak (Procore's sandbox answers 401).
         if (auth !== 'Bearer app-token') return send(401, {});
         if (path === '/rest/v1.0/projects?company_id=111') return send(200, [{ id: 900, name: 'Riverside Apartments', active: true }, { id: 901, name: 'Harbour Tower', active: true }]);
         if (path === '/rest/v1.0/projects/901?company_id=111') return send(200, procore.harbour);
@@ -1500,5 +1500,18 @@ describe('back of house: staff', () => {
     expect(text).toContain(`“${'x'.repeat(300)}…”`);
     expect(text).toContain('Me → Help');
     expect(ticketReplyEmail({ name: '', message: 'Hi' }, 'Ok').text.startsWith('Hi there,')).toBe(true);
+  });
+
+  it('deletes devices not seen for 90 days, keeping the rest', async () => {
+    const db = getFirestore();
+    const now = new Date();
+    const day = 86_400_000;
+    const run = `dev${Date.now()}`;
+    const base = { appVersion: 'abc', platform: 'ios', runtime: 'safari', timezone: 'Africa/Kampala', language: 'en-UG', country: 'UG', uid: 'u1', orgId: null, role: null, demo: false };
+    await db.doc(`${paths.devices}/${run}-old`).set({ ...base, lastSeen: Timestamp.fromMillis(now.getTime() - 91 * day) });
+    await db.doc(`${paths.devices}/${run}-recent`).set({ ...base, lastSeen: Timestamp.fromMillis(now.getTime() - 89 * day) });
+    expect(await cleanupOldDevices(now)).toBeGreaterThanOrEqual(1);
+    expect((await db.doc(`${paths.devices}/${run}-old`).get()).exists).toBe(false);
+    expect((await db.doc(`${paths.devices}/${run}-recent`).get()).exists).toBe(true);
   });
 });

@@ -2,7 +2,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore, Timestamp, type DocumentReference, type Transaction } from 'firebase-admin/firestore';
 import { resendMailer, ticketReplyEmail, withMail, type Mailer } from './mail.js';
-import { paths, staffEmails, staffTicketInputSchema, SUPPORT_REPLIES_MAX, supportTicketSchema, type StaffTicketInput, type SupportTicket } from '@site-streak/shared';
+import { DEVICE_KEEP_DAYS, paths, staffEmails, staffTicketInputSchema, SUPPORT_REPLIES_MAX, supportTicketSchema, type StaffTicketInput, type SupportTicket } from '@site-streak/shared';
 
 // The back-of-house tool's door (docs/BACK_OF_HOUSE.md). Staff get a `staff: true` claim,
 // which Firestore rules check. Only this function gives it, and only to an account whose
@@ -149,3 +149,18 @@ export const staffTicket = onCall(withMail, async (request) => {
   if (!input.success) throw new HttpsError('invalid-argument', 'That isn’t a ticket change.');
   return staffTicketFor(request.auth.uid, input.data);
 });
+
+/** Devices not seen for DEVICE_KEEP_DAYS, deleted by the hourly job (up to 400 a run). */
+export async function cleanupOldDevices(now: Date = new Date()) {
+  const db = getFirestore();
+  const old = await db
+    .collection(paths.devices)
+    .where('lastSeen', '<', Timestamp.fromMillis(now.getTime() - DEVICE_KEEP_DAYS * 86_400_000))
+    .limit(400)
+    .get();
+  if (old.empty) return 0;
+  const batch = db.batch();
+  old.docs.forEach((d) => batch.delete(d.ref));
+  await batch.commit();
+  return old.size;
+}

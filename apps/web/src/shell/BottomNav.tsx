@@ -1,15 +1,12 @@
 /** `dot`: something new there (a reply to a support ticket, on Me). */
 export type NavTab<T extends string> = { id: T; label: string; icon: string; dot?: boolean };
 
-/** The small coral dot on a tab with something new. */
+/** The small coral dot on a tab with something new. Put `NewDotLabel` after the tab's name. */
 export function NewDot({ className = '' }: { className?: string }) {
-  return (
-    <>
-      <span aria-hidden="true" className={`absolute size-2.5 rounded-full border-2 border-white bg-coral ${className}`} />
-      <span className="sr-only">, new reply</span>
-    </>
-  );
+  return <span aria-hidden="true" className={`absolute size-2.5 rounded-full border-2 border-white bg-coral ${className}`} />;
 }
+/** What the dot means, for screen readers: "Me, new reply". */
+export const NewDotLabel = () => <span className="sr-only">, new reply</span>;
 
 export type ForemanTab = 'today' | 'assign' | 'league' | 'me';
 
@@ -47,6 +44,7 @@ export function BottomNav<T extends string>({ tabs, active, onChange }: { tabs: 
               {t.dot && <NewDot className="-top-0.5 -right-1" />}
             </span>
             {t.label}
+            {t.dot && <NewDotLabel />}
           </button>
         );
       })}

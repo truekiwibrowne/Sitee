@@ -23,6 +23,7 @@ import {
 import { buildDashboard } from './dashboard.js';
 import { cleanupExpiredDemos } from './demo.js';
 import { cleanupTvPairings } from './tv.js';
+import { cleanupOldDevices } from './ops.js';
 import { closeWeek, playsInLeague, refreshPar, rerankLeague, startWeek } from './league.js';
 import { runOpenLeague } from './openLeague.js';
 import { wakeDueSends } from './procore.js';
@@ -70,6 +71,8 @@ export async function runHourlyTick(now: Date = new Date()) {
   const removedSandboxes = await cleanupExpiredDemos(now);
   // TV pairing codes that ran out an hour ago or more.
   await cleanupTvPairings(now);
+  // Device check-ins not seen for 90 days (docs/BACK_OF_HOUSE.md).
+  await cleanupOldDevices(now);
   let created = 0;
   let judged = 0;
   let movedInLeague = 0;

@@ -421,6 +421,42 @@ describe('setup collections', () => {
     await assertFails(env.unauthenticatedContext().firestore().collection('supportTickets').doc('t4').set(ticket({ uid: 'anon' })));
   });
 
+  it('devices: each install checks in as its signed-in person, at most once every 20 hours; only staff read them', async () => {
+    const { serverTimestamp: now } = firebase.firestore.FieldValue;
+    const device = (over: Record<string, unknown> = {}) => ({
+      appVersion: 'abc · 2026-11-06', platform: 'android', runtime: 'installed', timezone: 'Africa/Kampala', language: 'en-UG', country: 'UG',
+      uid: 'f1', orgId: ORG, role: 'foreman', demo: false, lastSeen: now(), ...over,
+    });
+    const id = 'install-abcdefgh1234';
+    const devices = (db: ReturnType<typeof foreman>) => db.collection('devices');
+    await assertSucceeds(devices(foreman()).doc(id).set(device()));
+    // Again within 20 hours: no. Someone else signing in on the same device: yes.
+    await assertFails(devices(foreman()).doc(id).set(device()));
+    await assertSucceeds(devices(otherForeman()).doc(id).set(device({ uid: 'f2' })));
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc(`devices/${id}`).set({ ...device(), lastSeen: firebase.firestore.Timestamp.fromMillis(Date.now() - 21 * 3_600_000) });
+    });
+    await assertSucceeds(devices(foreman()).doc(id).set(device()));
+    // As someone else, another company or role, not really demo, a made-up time, extra fields, a bad id or values.
+    const fresh = 'install-zzzzzzzz9999';
+    await assertFails(devices(foreman()).doc(fresh).set(device({ uid: 'f2' })));
+    await assertFails(devices(foreman()).doc(fresh).set(device({ orgId: OTHER_ORG })));
+    await assertFails(devices(foreman()).doc(fresh).set(device({ role: 'admin' })));
+    await assertFails(devices(foreman()).doc(fresh).set(device({ demo: true })));
+    await assertFails(devices(foreman()).doc(fresh).set(device({ lastSeen: firebase.firestore.Timestamp.fromMillis(Date.now()) })));
+    await assertFails(devices(foreman()).doc(fresh).set(device({ ip: '1.2.3.4' })));
+    await assertFails(devices(foreman()).doc('short').set(device()));
+    await assertFails(devices(foreman()).doc(fresh).set(device({ runtime: 'netscape' })));
+    await assertFails(devices(foreman()).doc(fresh).set(device({ country: 'Uganda' })));
+    await assertFails(env.unauthenticatedContext().firestore().doc(`devices/${fresh}`).set(device({ uid: 'anon' })));
+    // Someone with no company yet checks in with no company.
+    await assertSucceeds(env.authenticatedContext('newbie', {}).firestore().doc('devices/install-newbie000000').set(device({ uid: 'newbie', orgId: null, role: null })));
+    // Reading: staff only.
+    await assertFails(devices(foreman()).doc(id).get());
+    await assertFails(admin().collection('devices').get());
+    await assertSucceeds(env.authenticatedContext('staff-1', { staff: true }).firestore().collection('devices').orderBy('lastSeen', 'desc').limit(10).get());
+  });
+
   it('back of house: only staff read ops data, nobody writes it, and staff get nothing else from it', async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
       await ctx.firestore().doc('ops/metrics/days/2026-11-05').set({ activePeople: 3 });

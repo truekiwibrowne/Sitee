@@ -87,6 +87,35 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time;
     }
 
+    // Device check-ins (packages/shared/src/devices.ts): each install records its app version,
+    // device and settings, as the person signed in, at most once every 20 hours (sooner only
+    // when someone else signs in on it). Only staff read them; the hourly job deletes old ones.
+    match /devices/{installId} {
+      allow read: if isStaff();
+      allow create: if validDevice(installId);
+      allow update: if validDevice(installId)
+        && (resource.data.uid != uid() || request.time > resource.data.lastSeen + duration.value(20, 'h'));
+
+      function validDevice(installId) {
+        let d = request.resource.data;
+        return signedIn()
+          && installId.matches('[A-Za-z0-9_-]{16,40}')
+          && d.keys().hasOnly(['appVersion', 'platform', 'runtime', 'timezone', 'language', 'country', 'uid', 'orgId', 'role', 'demo', 'lastSeen'])
+          && d.keys().hasAll(['appVersion', 'platform', 'runtime', 'timezone', 'language', 'country', 'uid', 'orgId', 'role', 'demo', 'lastSeen'])
+          && d.uid == uid()
+          && d.orgId == request.auth.token.get('orgId', null)
+          && d.role == request.auth.token.get('role', null)
+          && d.demo == (request.auth.token.get('demo', false) == true)
+          && d.lastSeen == request.time
+          && d.appVersion is string && d.appVersion.size() <= 60
+          && d.platform in ['ios', 'android', 'desktop', 'other']
+          && d.runtime in ['installed', 'safari', 'chrome', 'firefox', 'edge', 'samsung', 'other']
+          && d.timezone is string && d.timezone.size() <= 60
+          && d.language is string && d.language.size() <= 20
+          && (d.country == null || (d.country is string && d.country.size() == 2));
+      }
+    }
+
     // Pending invites, keyed by email. Created and claimed only by Cloud Functions;
     // admins can list their own company's.
     match /invites/{email} {

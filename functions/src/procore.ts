@@ -61,6 +61,8 @@ export class ProcoreError extends Error {
   constructor(
     message: string,
     readonly retry: boolean,
+    /** Procore's HTTP status, when it answered. */
+    readonly status?: number,
   ) {
     super(message);
   }
@@ -77,7 +79,7 @@ async function procoreAppToken(cfg: ProcoreConfig): Promise<string> {
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ grant_type: 'client_credentials', client_id: cfg.clientId, client_secret: cfg.clientSecret }),
   });
-  if (!res.ok) throw new ProcoreError(`Procore sign-in failed (${res.status}).`, res.status >= 500);
+  if (!res.ok) throw new ProcoreError(`Procore sign-in failed (${res.status}).`, res.status >= 500, res.status);
   const body = (await res.json()) as { access_token: string; expires_in?: number };
   appToken = { key, token: body.access_token, expiresAt: Date.now() + (body.expires_in ?? 3600) * 1000 };
   return body.access_token;
@@ -100,7 +102,7 @@ async function procoreFetch<T>(cfg: ProcoreConfig, token: string, path: string, 
     : res.status === 404 ? 'Not found in Procore. Check the project match in Company → Connections.'
     : res.status === 422 ? `Procore didn’t accept it: ${detail.slice(0, 200)}`
     : `Procore answered ${res.status}.`;
-  throw new ProcoreError(why, res.status === 401 || res.status === 429 || res.status >= 500);
+  throw new ProcoreError(why, res.status === 401 || res.status === 429 || res.status >= 500, res.status);
 }
 
 // ---- Linking a company -----------------------------------------------------------------
@@ -128,7 +130,9 @@ async function linkCompany(cfg: ProcoreConfig, orgId: string, uid: string, compa
   try {
     await procoreFetch(cfg, await procoreAppToken(cfg), `/rest/v1.0/projects?company_id=${company.id}`, { companyId: company.id });
   } catch (err) {
-    if (err instanceof ProcoreError && !err.retry) {
+    // 401/403 with the app's own login: the company hasn't installed the app, so its
+    // service account can't see the company yet.
+    if (err instanceof ProcoreError && (!err.retry || err.status === 401 || err.status === 403)) {
       throw new ProcoreError(`Site Streak isn’t installed in ${company.name}’s Procore yet. Ask your Procore admin to install it (Company Admin → App Management → Install Custom App), then connect again.`, false);
     }
     throw err;
@@ -324,7 +328,9 @@ export async function refreshFromProcoreFor(admin: { uid: string; orgId: string 
     try {
       p = await procoreProjectWithLocations(cfg, token, conn.companyId, procoreId);
     } catch (err) {
-      if (err instanceof ProcoreError && !err.retry) {
+      // 401/403 with the app's own login: the company hasn't installed the app, so its
+    // service account can't see the company yet.
+    if (err instanceof ProcoreError && (!err.retry || err.status === 401 || err.status === 403)) {
         summary.missing.push(project.get('name') as string);
         continue;
       }
@@ -505,7 +511,12 @@ export async function retrySendFor(admin: { orgId: string }, id: string) {
 // ---- Cloud Functions -------------------------------------------------------------------
 
 const withSecret = procoreClientSecret ? { secrets: [procoreClientSecret] } : {};
-const asAdmin = (request: CallableRequest) => requireAdmin(request);
+/** The company admin, in a real company: demo sandboxes can't link a real Procore company. */
+const asAdmin = (request: CallableRequest) => {
+  const admin = requireAdmin(request);
+  if (request.auth?.token.demo === true) throw new HttpsError('permission-denied', 'Procore isn’t available in the demo. Create your company to connect it.');
+  return admin;
+};
 
 export const startProcoreLink = onCall(withSecret, (request) => startProcoreLinkFor(asAdmin(request)));
 

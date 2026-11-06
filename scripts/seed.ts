@@ -9,7 +9,7 @@
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
-import { buildDemoOrg, DEMO_PEOPLE, paths, STAFF_DEV_EMAIL, supportTicketSchema, type DemoPerson, type SupportContext } from '@site-streak/shared';
+import { buildDemoOrg, DEMO_PEOPLE, deviceSchema, paths, STAFF_DEV_EMAIL, supportTicketSchema, type DemoPerson, type Device, type SupportContext } from '@site-streak/shared';
 
 // Never let this script reach a real project.
 process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080';
@@ -117,6 +117,43 @@ async function seedTickets() {
   return Object.keys(tickets).length;
 }
 
+/** Device check-ins for the back-of-house versions and devices page: a mix of versions, phones and places. */
+async function seedDevices() {
+  const hoursAgo = (h: number) => Timestamp.fromMillis(Date.now() - h * 3_600_000);
+  const v = { new: 'c41d9e0 · 2026-11-06', mid: 'b08f042 · 2026-11-05', old: '5c0ac9b · 2026-11-02' };
+  type Row = [string, Device['platform'], Device['runtime'], string, string, DemoPerson['key'] | null, number, boolean?];
+  const rows: Row[] = [
+    [v.new, 'android', 'installed', 'Africa/Kampala', 'en-UG', 'foreman', 2],
+    [v.new, 'android', 'chrome', 'Africa/Kampala', 'en-UG', 'siteManager', 5],
+    [v.new, 'desktop', 'chrome', 'Africa/Kampala', 'en-GB', 'admin', 1],
+    [v.new, 'ios', 'installed', 'Africa/Nairobi', 'en-KE', 'projectManager', 9],
+    [v.new, 'android', 'samsung', 'Africa/Kampala', 'en-US', 'foreman', 20],
+    [v.mid, 'android', 'installed', 'Africa/Kampala', 'en-UG', 'foreman', 30],
+    [v.mid, 'ios', 'safari', 'Europe/London', 'en-GB', 'constructionManager', 50],
+    [v.mid, 'desktop', 'edge', 'Africa/Kampala', 'en', 'admin', 70],
+    [v.old, 'android', 'chrome', 'Africa/Dar_es_Salaam', 'sw-TZ', 'foreman', 24 * 5],
+    [v.old, 'ios', 'installed', 'Africa/Kampala', 'en-UG', 'siteManager', 24 * 12],
+    [v.new, 'android', 'chrome', 'Africa/Kampala', 'en-UG', null, 3, true],
+    [v.new, 'desktop', 'firefox', 'America/New_York', 'en-US', null, 6],
+  ];
+  const batch = db.batch();
+  rows.forEach(([appVersion, platform, runtime, timezone, language, key, h, demo], i) => {
+    const person = key ? DEMO_PEOPLE.find((p) => p.key === key)! : null;
+    const data = deviceSchema.parse({
+      appVersion, platform, runtime, timezone, language,
+      country: language.split('-')[1] ?? null,
+      uid: person ? seedUid(person) : `visitor-${i}`,
+      orgId: demo ? `demo-visitor-${i}` : person ? ORG_ID : null,
+      role: demo ? 'foreman' : (person?.role ?? null),
+      demo: demo === true,
+      lastSeen: hoursAgo(h),
+    });
+    batch.set(db.doc(`${paths.devices}/seed-device-${String(i + 1).padStart(2, '0')}`), data);
+  });
+  await batch.commit();
+  return rows.length;
+}
+
 async function seed() {
   const docs = buildDemoOrg({ orgId: ORG_ID, now: Timestamp.now(), uidFor: seedUid, toTimestamp: (ms) => Timestamp.fromMillis(ms), planMonth: true });
   const batch = db.batch();
@@ -126,8 +163,9 @@ async function seed() {
   for (const p of DEMO_PEOPLE) await upsertAuthUser(p);
   await upsertStaffUser();
   const tickets = await seedTickets();
+  const devices = await seedDevices();
 
-  console.log(`Seeded org ${ORG_ID}: ${docs.length} documents, ${DEMO_PEOPLE.length} sign-in accounts, plus ${STAFF_DEV_EMAIL} (staff) and ${tickets} support tickets.`);
+  console.log(`Seeded org ${ORG_ID}: ${docs.length} documents, ${DEMO_PEOPLE.length} sign-in accounts, plus ${STAFF_DEV_EMAIL} (staff), ${tickets} support tickets and ${devices} devices.`);
 }
 
 seed().catch((err) => {

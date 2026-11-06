@@ -6,6 +6,7 @@ import { SignIn } from './auth/SignIn';
 import { Welcome } from './auth/Welcome';
 import { WorkerApp } from './foreman/WorkerApp';
 import { Splash, useSplash } from './shell/Splash';
+import { useDeviceCheckIn } from './support/deviceCheckIn';
 
 // The office TV page has its own sign-in (an anonymous one), so it loads only on /tv.
 const TvApp = lazy(() => import('./tv/TvApp').then((m) => ({ default: m.TvApp })));
@@ -14,6 +15,9 @@ const isTvPath = () => window.location.pathname.replace(/\/+$/, '') === '/tv';
 export function App() {
   const { loading, user, claims } = useAuth();
   const showSplash = useSplash(loading);
+  // Once a day, which version and device this is (docs/BACK_OF_HOUSE.md). Not office TVs, and
+  // not a demo visitor still waiting for their sandbox.
+  useDeviceCheckIn(isTvPath() || (user?.isAnonymous && !claims) ? null : (user?.uid ?? null), claims);
 
   if (isTvPath()) {
     return (
