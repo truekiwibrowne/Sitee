@@ -42,7 +42,7 @@ export const PRIVACY: LegalDoc = {
           'photos you take or add. Photos taken with the in-app camera record the time and, if you allow it, the location (GPS) where they were taken. Reports can record location too;',
           'tasks given to you or by you, reviews of your work and the stars given, lessons, quiz answers and training sign-offs;',
           'when each task was opened, finished and reviewed, which is used to work out XP;',
-          'project plans, if your company uses earned value: each project’s work packages with their budgets and planned dates, and the % complete reported each week and by whom. Only your company’s admins, construction managers and that project’s project managers can see the money.',
+          'project plans, if your company uses earned value: each project’s work packages with their budgets and planned dates, and the % complete reported each week and by whom. Only your company’s admins, construction managers and that project’s project managers can see the money. The company dashboard and its office TVs show progress as percentages only.',
         ],
         'Game progress: XP, streaks and rain days, lunchboxes and what was in them, characters and costumes you have won, and your place in leagues.',
         'When you ask for help: what you write in "Report a problem", a screenshot if you add one, and details the app adds so we can find the problem: the app version, the type of device and browser, the screen you were on, your language and time zone, and the last few errors the app hit. Our replies are stored with your ticket and may also be sent to your email address.',

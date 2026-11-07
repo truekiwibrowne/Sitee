@@ -9,7 +9,6 @@ import {
   localDateIn,
   paths,
   plannedCurve,
-  plannedValue,
   planSpan,
   type EvSnapshot,
   type WorkPackage,
@@ -19,6 +18,7 @@ import { useDocData, useQueryData } from '../data/useFirestore';
 import { Button } from '../ui/Button';
 import { EvPlanEditor } from './EvPlanEditor';
 import { scheduleWords } from './EvAnswerView';
+import { EvLegend, EvLines } from './EvLines';
 
 // A project's earned value at a glance (docs/EARNED_VALUE.md, step 3): where it stands at the
 // last report, the plan line against the reports over time, a rough forecast finish, and each
@@ -36,7 +36,6 @@ function shortMoney(amount: number, currency: string) {
 
 const pctOf = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
 const niceDate = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-const shortDate = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 function Card({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: 'good' | 'bad' }) {
   return (
@@ -50,79 +49,17 @@ function Card({ label, value, sub, tone }: { label: string; value: string; sub?:
 
 /** The plan line (planned value) and each report's earned value, as % of the budget over time. */
 function EvChart({ packages, snapshots, today, currency }: { packages: WorkPackage[]; snapshots: EvSnapshot[]; today: string; currency: string }) {
-  const curve = plannedCurve(packages);
   const bac = packages.reduce((s, p) => s + p.budget, 0);
-  if (curve.length === 0 || bac <= 0) return null;
-  const first = [curve[0]!.date, ...snapshots.map((s) => s.date)].sort()[0]!;
-  const last = [curve.at(-1)!.date, today, ...snapshots.map((s) => s.date)].sort().at(-1)!;
-  const span = Math.max(1, daysBetween(first, last));
-
-  const W = 360;
-  const H = 190;
-  const left = 34;
-  const right = 10;
-  const top = 12;
-  const bottom = 26;
-  const x = (date: string) => left + (daysBetween(first, date) / span) * (W - left - right);
-  // Earned value can't pass the budget, but a reshuffled plan can leave old reports above it.
-  const yMax = Math.max(1, ...snapshots.map((s) => s.ev / bac));
-  const y = (share: number) => top + (1 - share / yMax) * (H - top - bottom);
-  const planPath = curve.map((c, i) => `${i ? 'L' : 'M'}${x(c.date).toFixed(1)} ${y(c.pv / bac).toFixed(1)}`).join('');
-  const evPoints = snapshots.map((s) => ({ date: s.date, x: x(s.date), y: y(s.ev / bac), share: s.ev / bac }));
-  const evPath = evPoints.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('');
-  const todayX = x(today);
-  const lastPoint = evPoints.at(-1);
-  const label = `Plan line from ${niceDate(curve[0]!.date)} to ${niceDate(curve.at(-1)!.date)}. ${
-    lastPoint ? `Last report ${niceDate(lastPoint.date)}: ${Math.round(lastPoint.share * 100)}% earned, against ${pctOf(plannedValue(packages, lastPoint.date), bac)}% planned.` : 'No reports yet.'
-  }`;
-
+  if (bac <= 0) return null;
+  const plan = plannedCurve(packages).map((c) => ({ date: c.date, pct: (c.pv / bac) * 100 }));
+  const reports = snapshots.map((s) => ({ date: s.date, pct: s.bac > 0 ? (s.ev / s.bac) * 100 : 0 }));
   return (
     <figure className="flex flex-col gap-2 rounded-card border-2 border-card-line bg-white p-4">
-      <figcaption className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-bold text-muted">
-        <span className="flex items-center gap-1.5">
-          <svg width="22" height="8" aria-hidden="true">
-            <path d="M1 4H21" stroke="#5A6478" strokeWidth="2.5" strokeDasharray="5 4" />
-          </svg>
-          Planned
-        </span>
-        <span className="flex items-center gap-1.5">
-          <svg width="22" height="10" aria-hidden="true">
-            <path d="M1 5H21" stroke="#2BB3A3" strokeWidth="3" />
-            <circle cx="11" cy="5" r="4" fill="#2BB3A3" stroke="#17766C" strokeWidth="1.5" />
-          </svg>
-          Earned (each report)
-        </span>
-        <span className="ml-auto">100% = {shortMoney(bac, currency)}</span>
+      <figcaption className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+        <EvLegend />
+        <span className="ml-auto font-bold text-muted">100% = {shortMoney(bac, currency)}</span>
       </figcaption>
-      <svg viewBox={`0 0 ${W} ${H}`} className="max-h-72 w-full" role="img" aria-label={label}>
-        {[0, 0.5, 1].map((share) => (
-          <g key={share}>
-            <path d={`M${left} ${y(share)}H${W - right}`} stroke="#E6E1D6" strokeWidth="1.5" />
-            <text x={left - 6} y={y(share) + 4} textAnchor="end" fontSize="11" fontWeight="800" fill="#5A6478">
-              {share * 100}%
-            </text>
-          </g>
-        ))}
-        {today >= first && today <= last && (
-          <g>
-            <path d={`M${todayX} ${top}V${H - bottom}`} stroke="#FFC93C" strokeWidth="2" strokeDasharray="3 3" />
-            <text x={todayX} y={H - 8} textAnchor="middle" fontSize="11" fontWeight="900" fill="#24324A">
-              Today
-            </text>
-          </g>
-        )}
-        <text x={left} y={H - 8} fontSize="11" fontWeight="800" fill="#5A6478">
-          {shortDate(first)}
-        </text>
-        <text x={W - right} y={H - 8} textAnchor="end" fontSize="11" fontWeight="800" fill="#5A6478">
-          {shortDate(last)}
-        </text>
-        <path d={planPath} fill="none" stroke="#5A6478" strokeWidth="2.5" strokeDasharray="6 5" strokeLinejoin="round" />
-        {evPoints.length > 1 && <path d={evPath} fill="none" stroke="#2BB3A3" strokeWidth="3" strokeLinejoin="round" />}
-        {evPoints.map((p) => (
-          <circle key={p.date} cx={p.x} cy={p.y} r="4.5" fill="#2BB3A3" stroke="#17766C" strokeWidth="1.5" />
-        ))}
-      </svg>
+      <EvLines plan={plan} reports={reports} today={today} className="max-h-72 w-full" />
     </figure>
   );
 }

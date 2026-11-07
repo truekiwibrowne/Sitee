@@ -276,3 +276,53 @@ export function forecastFinish(span: { start: string; finish: string } | null, s
 
 /** Days between two dates: positive when `b` is later. */
 export const daysBetween = (a: string, b: string) => dayNumber(b) - dayNumber(a);
+
+// ---- The company dashboard (step 3b) ----------------------------------------------------------
+// orgs/{orgId}/dashboard/earnedValue: each project's plan line and reports as % of its budget,
+// kept by Cloud Functions. No money: paired office TVs read it too.
+
+export const EV_DASHBOARD_REPORTS = 52;
+
+const pctPoint = z.object({ date: localDate, pct: z.number() });
+export const evDashboardProjectSchema = z.object({
+  /** The plan line, % of the budget planned by each date. */
+  plan: z.array(pctPoint),
+  /** Each report's earned value as % of the budget, oldest first (the last year). */
+  reports: z.array(pctPoint),
+  start: localDate,
+  finish: localDate,
+  /** As at the last report (or today, before any): % done, % planned, SPI, forecast finish. */
+  asOf: localDate,
+  donePct: z.number(),
+  plannedPct: z.number(),
+  spi: z.number().nullable(),
+  forecast: localDate.nullable(),
+  updatedAt: timestamp,
+});
+export type EvDashboardProject = z.infer<typeof evDashboardProjectSchema>;
+export const evDashboardSchema = z.object({ projects: z.record(z.string(), evDashboardProjectSchema).default({}) });
+export type EvDashboard = z.infer<typeof evDashboardSchema>;
+
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
+/** A project's dashboard entry from its plan and reports (oldest first), or null with no packages. */
+export function evDashboardEntry(plan: Pick<EvPlan, 'packages'>, reports: Pick<EvSnapshot, 'date' | 'packages' | 'ev' | 'bac'>[], today: string): Omit<EvDashboardProject, 'updatedAt'> | null {
+  const span = planSpan(plan.packages);
+  const bac = totalBudget(plan.packages);
+  if (!span || bac <= 0) return null;
+  const last = reports.at(-1) ?? null;
+  const asOf = last?.date ?? today;
+  const status = evStatus(plan, last, asOf);
+  return {
+    plan: plannedCurve(plan.packages).map((c) => ({ date: c.date, pct: round1((c.pv / bac) * 100) })),
+    reports: reports.slice(-EV_DASHBOARD_REPORTS).map((r) => ({ date: r.date, pct: round1(r.bac > 0 ? (r.ev / r.bac) * 100 : 0) })),
+    start: span.start,
+    finish: span.finish,
+    asOf,
+    // Exact, so the dashboard rounds the same way as the Progress screen.
+    donePct: (status.ev / bac) * 100,
+    plannedPct: (status.pv / bac) * 100,
+    spi: status.spi === null ? null : Math.round(status.spi * 1000) / 1000,
+    forecast: forecastFinish(span, status.spi),
+  };
+}

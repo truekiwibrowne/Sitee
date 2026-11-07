@@ -53,7 +53,7 @@ import { buildDashboard, openDashboardFor, queueDashboardRefresh } from '../../f
 import { cleanupTvPairings, pairTvFor, startTvPairingFor, unpairTvFor } from '../../functions/src/tv.js';
 import { handleChartWrite } from '../../functions/src/charts.js';
 import { staffCompaniesFor, staffCompanyFor } from '../../functions/src/companies.js';
-import { saveEvPlanFor } from '../../functions/src/earnedValue.js';
+import { refreshEvDashboard, saveEvPlanFor } from '../../functions/src/earnedValue.js';
 import { claimStaffFor, cleanupOldDevices, countUsageFor, countUsageIfDue, staffTicketFor } from '../../functions/src/ops.js';
 import { ticketReplyEmail, type Mail, type Mailer } from '../../functions/src/mail.js';
 import { claimInvite, createCompany, inviteBulk, inviteMember, removeMember, updateMember } from '../../functions/src/admin.js';
@@ -1677,5 +1677,24 @@ describe('earned value plans', () => {
     expect(snap.spi).toBeCloseTo(snap.ev / snap.pv);
     // Sent five minutes after opening it, but earned value reports get no speed bonus.
     expect((await get(`${paths.xpEvents(orgId)}/auto_${taskId}`)).breakdown).toMatchObject({ speed: 1 });
+    // The company dashboard gets the project's line, as % of budget and no money.
+    const board = (await get(`${paths.dashboard(orgId)}/earnedValue`)).projects.riverside;
+    expect(board.reports.at(-1)).toEqual({ date: snap.date, pct: Math.round((snap.ev / snap.bac) * 1000) / 10 });
+    expect(board).toMatchObject({ asOf: snap.date, start: day(-20), finish: day(5) });
+    expect(JSON.stringify(board)).not.toMatch(/budget|"ev"|"pv"/);
+  });
+
+  it('a plan with no packages, or a deleted project, leaves the dashboard', async () => {
+    const { orgId, uid } = await seedOrg();
+    const admin = { uid: uid('admin'), orgId, role: 'admin' as const, admin: false };
+    const pkg = { id: 'p1', code: '1.1', name: 'Foundations', budget: 1000, start: '2026-11-01', finish: '2026-11-30', zoneId: null };
+    await saveEvPlanFor(admin, { projectId: 'riverside', currency: 'UGX', packages: [pkg] });
+    expect((await get(`${paths.dashboard(orgId)}/earnedValue`)).projects.riverside).toMatchObject({ donePct: 0, reports: [], finish: '2026-11-30' });
+    await saveEvPlanFor(admin, { projectId: 'riverside', currency: 'UGX', packages: [] });
+    expect((await get(`${paths.dashboard(orgId)}/earnedValue`)).projects.riverside).toBeUndefined();
+    await saveEvPlanFor(admin, { projectId: 'riverside', currency: 'UGX', packages: [pkg] });
+    await db().doc(`${paths.projects(orgId)}/riverside`).delete();
+    await refreshEvDashboard(orgId, 'riverside');
+    expect((await get(`${paths.dashboard(orgId)}/earnedValue`)).projects.riverside).toBeUndefined();
   });
 });

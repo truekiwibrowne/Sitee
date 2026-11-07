@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildEvSnapshot, daysBetween, evMissingNotes, evStatus, forecastFinish, plannedCurve, evPlanFromSheet, evPlanInputSchema, plannedShare, plannedValue, planSpan, sheetDate, sheetMoney, totalBudget, withPackageIds } from './earnedValue.js';
+import { buildEvSnapshot, daysBetween, evDashboardEntry, evMissingNotes, evStatus, forecastFinish, plannedCurve, evPlanFromSheet, evPlanInputSchema, plannedShare, plannedValue, planSpan, sheetDate, sheetMoney, totalBudget, withPackageIds } from './earnedValue.js';
 
 const pkg = (over = {}) => ({ id: 'p1', code: '1.1', name: 'Foundations', budget: 1000, start: '2026-11-01', finish: '2026-11-10', zoneId: null, ...over });
 
@@ -132,5 +132,24 @@ describe('earned value progress', () => {
     expect(forecastFinish(span, null)).toBeNull();
     expect(forecastFinish(span, 0.05)).toBeNull();
     expect(daysBetween('2026-11-10', '2026-11-20')).toBe(10);
+  });
+});
+
+describe('earned value on the company dashboard', () => {
+  it('sums a project up as % of its budget, with no money', () => {
+    const plan = { packages: [pkg(), pkg({ id: 'p2', code: '1.2', budget: 3000, start: '2026-11-06', finish: '2026-11-15' })] };
+    const report = (date: string, p1: number, p2: number) => ({ ...buildEvSnapshot(plan, { p1: { pct: p1 }, p2: { pct: p2 } }, {}, date), date });
+    const entry = evDashboardEntry(plan, [report('2026-11-05', 40, 0), report('2026-11-10', 100, 20)], '2026-11-12')!;
+    expect(entry.reports).toEqual([
+      { date: '2026-11-05', pct: 10 },
+      { date: '2026-11-10', pct: 40 },
+    ]);
+    expect(entry).toMatchObject({ start: '2026-11-01', finish: '2026-11-15', asOf: '2026-11-10', donePct: 40, plannedPct: 62.5, spi: 0.64 });
+    expect(evDashboardEntry(plan, [report('2026-11-10', 100, 23)], '2026-11-12')!.donePct).toBeCloseTo(42.25); // Not rounded twice.
+    expect(entry.plan.at(-1)).toEqual({ date: '2026-11-15', pct: 100 });
+    expect(JSON.stringify(entry)).not.toMatch(/budget|"ev"|"pv"/);
+    // Before any report: valued today at 0% done.
+    expect(evDashboardEntry(plan, [], '2026-11-05')).toMatchObject({ asOf: '2026-11-05', donePct: 0, reports: [] });
+    expect(evDashboardEntry({ packages: [] }, [], '2026-11-05')).toBeNull();
   });
 });

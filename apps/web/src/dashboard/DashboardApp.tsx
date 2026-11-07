@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { httpsCallable } from 'firebase/functions';
-import { dashboardLiveSchema, dashChartSchema, orgSchema, paths, type DashboardLive } from '@site-streak/shared';
+import { dashboardLiveSchema, dashChartSchema, evDashboardSchema, orgSchema, paths, type DashboardLive, type EvDashboardProject } from '@site-streak/shared';
 import { functions } from '../lib/firebase';
 import { collection } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -16,6 +16,7 @@ import { FullScreenIcon } from '../ui/Icons';
 import { TvsPanel } from './TvsPanel';
 import { ChartsPanel } from './ChartsPanel';
 import { ChartTile, type ChartDoc } from './ChartTile';
+import { EvTile, evProjects } from './EvTile';
 
 // The company dashboard for admins, at /dashboard (docs/DASHBOARD.md). On a computer it's the
 // TV picture: a 16:9 canvas that fits the window without scrolling, in the view the admin
@@ -80,7 +81,7 @@ function useFullScreen() {
   return { ref, on, toggle, supported: Boolean(document.fullscreenEnabled) };
 }
 
-function PhoneLayout({ live, now, charts }: { live: DashboardLive; now: Date; charts: ChartDoc[] }) {
+function PhoneLayout({ live, now, charts, ev }: { live: DashboardLive; now: Date; charts: ChartDoc[]; ev: Record<string, EvDashboardProject> }) {
   return (
     <div className="flex flex-col gap-4 px-4 py-4">
       <LeaderboardTile live={live} />
@@ -90,6 +91,9 @@ function PhoneLayout({ live, now, charts }: { live: DashboardLive; now: Date; ch
       <LessonsTile live={live} />
       <FeedTile live={live} now={now.getTime()} />
       <ProjectsTile live={live} />
+      {evProjects(live.projects, ev).map(({ project, ev: e }) => (
+        <EvTile key={project.id} project={project} ev={e} compact className="min-h-96" />
+      ))}
       {charts.map((c) => (
         <ChartTile key={c.id} chart={c} now={now} className="min-h-80" />
       ))}
@@ -100,6 +104,8 @@ function PhoneLayout({ live, now, charts }: { live: DashboardLive; now: Date; ch
 export function DashboardApp({ orgId, uid }: { orgId: string; uid: string }) {
   const { data: org } = useDocData(paths.org(orgId), orgSchema);
   const { data: live, loading } = useDocData(`${paths.dashboard(orgId)}/live`, dashboardLiveSchema);
+  const { data: evBoard } = useDocData(`${paths.dashboard(orgId)}/earnedValue`, evDashboardSchema);
+  const ev = evBoard?.projects ?? {};
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<DashboardView>(savedView);
   const [panel, setPanel] = useState<'tvs' | 'charts' | null>(null);
@@ -184,12 +190,12 @@ export function DashboardApp({ orgId, uid }: { orgId: string; uid: string }) {
         </div>
       ) : narrow ? (
         <div className="flex-1 overflow-y-auto">
-          <PhoneLayout live={live} now={now} charts={charts} />
+          <PhoneLayout live={live} now={now} charts={charts} ev={ev} />
         </div>
       ) : (
         <div ref={fullRef} className="flex min-h-0 flex-1 bg-cream">
           <Stage className="flex-1">
-            <DashboardPicture view={view} name={org?.name ?? ''} live={live} now={now} charts={charts} />
+            <DashboardPicture view={view} name={org?.name ?? ''} live={live} now={now} charts={charts} ev={ev} />
           </Stage>
           {fullOn && <span className="sr-only">Full screen. Press Escape to leave.</span>}
         </div>

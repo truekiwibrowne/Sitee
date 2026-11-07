@@ -179,7 +179,7 @@ export const SCREENS: Screen[] = [
 
   // Dashboard and TVs
   { id: 'dashboard', area: 'dashboard', name: 'Company dashboard', who: ['admin'],
-    what: 'Live on a computer: leaderboard and podium, today’s progress, safety, streaks, a project spotlight, the “just now” feed. Cheer cards pop up for streak milestones and cup winners.',
+    what: 'Live on a computer: leaderboard and podium, today’s progress, safety, streaks, a project spotlight, earned value per project (plan line against the weekly reports, % done, schedule, forecast finish; % only, no money), the “just now” feed. Cheer cards pop up for streak milestones and cup winners.',
     buttons: [
       { label: 'Layout: All tiles / Grid + rotating / Slides' },
       { label: 'Full screen', does: 'Press Escape to leave.' },

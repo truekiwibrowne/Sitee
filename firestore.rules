@@ -284,11 +284,12 @@ service cloud.firestore {
       match /leagues/{weekId}/members/{memberId} {
         allow read: if inOrg(orgId);
       }
-      // The company dashboard's summary, written only by Cloud Functions (functions/src/dashboard.ts).
+      // The company dashboard's summary (live, functions/src/dashboard.ts) and each project's earned
+      // value as % of budget, no money (earnedValue, functions/src/earnedValue.ts). Functions only write them.
       // Admins and the company's paired TVs can read it; nobody reads the throttle state.
       // A TV also needs its record under displays: unpairing deletes it, which cuts the TV off at once.
       match /dashboard/{docId} {
-        allow read: if docId == 'live' && ((inOrg(orgId) && isAdmin())
+        allow read: if docId in ['live', 'earnedValue'] && ((inOrg(orgId) && isAdmin())
           || (isDisplayFor(orgId) && exists(/databases/$(database)/documents/orgs/$(orgId)/displays/$(uid()))));
       }
       // The admin's own dashboard charts (functions/src/charts.ts). Admins make, change and delete

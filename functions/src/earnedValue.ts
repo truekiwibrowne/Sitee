@@ -1,7 +1,7 @@
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions';
-import { getFirestore, Timestamp } from 'firebase-admin/firestore';
-import { buildEvSnapshot, evPlanInputSchema, evPlanSchema, isCompanyAdmin, paths, type EvAnswer, type Role } from '@site-streak/shared';
+import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore';
+import { buildEvSnapshot, EV_DASHBOARD_REPORTS, evDashboardEntry, evPlanInputSchema, evPlanSchema, evSnapshotSchema, isCompanyAdmin, localDateIn, paths, type EvAnswer, type Role } from '@site-streak/shared';
 
 // Earned value plans (docs/EARNED_VALUE.md). The plan holds budgets, so it's written only here,
 // after checking it, and read only by those who may see money (firestore.rules).
@@ -31,6 +31,7 @@ export async function saveEvPlanFor(who: Who, data: unknown) {
     if (zones.some((z) => !z.exists || z.get('projectId') !== projectId)) throw new HttpsError('invalid-argument', 'A package’s zone isn’t on this project.');
   }
   await db.doc(`${paths.evPlans(who.orgId)}/${projectId}`).set({ currency, packages, updatedAt: Timestamp.now(), updatedById: who.uid });
+  await refreshEvDashboard(who.orgId, projectId);
   return { packages: packages.length };
 }
 
@@ -59,5 +60,34 @@ export async function recordEvSnapshot(orgId: string, projectId: string, date: s
   );
   const snapshot = { ...buildEvSnapshot(plan.data, answer, previous, date), submissionId, authorId, currency: plan.data.currency, createdAt: Timestamp.now() };
   await snapshots.doc(date).set(snapshot);
+  await refreshEvDashboard(orgId, projectId);
   return snapshot;
+}
+
+const evDashboardPath = (orgId: string) => `${paths.dashboard(orgId)}/earnedValue`;
+
+/**
+ * Keeps the project's entry on the company dashboard (dashboard/earnedValue) up to date: its
+ * plan line and reports as % of the budget, no money. Removes it when the plan is empty or
+ * gone. A failure here is logged, never passed on: the report or plan is already saved.
+ */
+export async function refreshEvDashboard(orgId: string, projectId: string) {
+  const db = getFirestore();
+  try {
+    const [planSnap, projectSnap, reports] = await Promise.all([
+      db.doc(`${paths.evPlans(orgId)}/${projectId}`).get(),
+      db.doc(`${paths.projects(orgId)}/${projectId}`).get(),
+      db.collection(paths.evSnapshots(orgId, projectId)).orderBy('date', 'desc').limit(EV_DASHBOARD_REPORTS).get(),
+    ]);
+    const plan = planSnap.exists ? evPlanSchema.safeParse(planSnap.data()) : null;
+    const timezone = (projectSnap.get('timezone') as string | undefined) ?? 'UTC';
+    const parsed = reports.docs.flatMap((d) => {
+      const r = evSnapshotSchema.safeParse(d.data());
+      return r.success ? [r.data] : [];
+    });
+    const entry = plan?.success && projectSnap.exists ? evDashboardEntry(plan.data, parsed.reverse(), localDateIn(timezone)) : null;
+    await db.doc(evDashboardPath(orgId)).set({ projects: { [projectId]: entry ? { ...entry, updatedAt: Timestamp.now() } : FieldValue.delete() } }, { merge: true });
+  } catch (err) {
+    logger.error('Couldn’t update the earned value dashboard', { orgId, projectId, err });
+  }
 }

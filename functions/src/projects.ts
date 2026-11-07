@@ -10,6 +10,7 @@ import {
   zonedTimeToUtc,
 } from '@site-streak/shared';
 import { requireAdmin } from './admin.js';
+import { refreshEvDashboard } from './earnedValue.js';
 
 // Admin changes to projects and forms that reach tasks, which are server-only: a new time
 // zone moves the due times of tasks still to do; deleting a project or form clears its
@@ -107,6 +108,8 @@ export const deleteProject = onCall(async (request) => {
   }
   await writer.close();
   await deleteAll([...toDo.map((t) => t.ref), ...zones.docs.map((z) => z.ref), ref]);
+  // Its earned value plan and reports stay as records; it just leaves the dashboard.
+  await refreshEvDashboard(org, projectId);
   return { tasksRemoved: toDo.length, zonesRemoved: zoneIds.length };
 });
 

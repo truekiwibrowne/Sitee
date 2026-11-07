@@ -55,8 +55,12 @@ Each project gets a simple earned value plan. The project manager reports progre
    - **Reports:** the last eight, with % done, the change since the one before and SPI, plus how many packages the last one flagged. The flags and notes themselves stay on the report, in reviews and history.
    - **Editing:** "Edit the plan" opens the same plan editor for project managers and construction managers. "Back to progress" shows only once nothing is unsaved.
    - **Local seed:** six weekly reports, ending last week and a little behind the plan.
+3b. **The company dashboard (built 7 Nov):**
+   - **Data:** `orgs/{orgId}/dashboard/earnedValue`, one entry per project: the plan line and the last 52 reports as % of the budget, % done and planned at the last report, SPI and forecast finish. No money, because paired TVs read it. `evDashboardEntry` in shared builds it.
+   - **Kept up to date** by `refreshEvDashboard` (functions/src/earnedValue.ts) after each report, each plan save and each deleted project. A plan with no packages leaves the dashboard.
+   - **Rules:** read by admins and the company's paired TVs, like `dashboard/live`; only functions write it.
+   - **The tile** (`apps/web/src/dashboard/EvTile.tsx`): one per project, taking turns with the spotlight and charts in the big tile, the slides and the All tiles cell; stacked on a phone. A TV can leave it out ("Earned value" in its tiles). The chart is shared with the Progress screen (`progress/EvLines.tsx`).
 4. **Later:**
-   - a dashboard tile;
    - actual cost (CPI, cost forecast);
    - site managers' or foremen's quantities feeding %;
    - S-curve plans instead of even spreading.

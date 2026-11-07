@@ -3,7 +3,7 @@ import { onIdTokenChanged, signInAnonymously, signOut, type User } from 'firebas
 import { collection, doc, onSnapshot, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { motion, useReducedMotion } from 'framer-motion';
-import { dashboardLiveSchema, dashChartSchema, displaySchema, paths, tvAwake, tvPairingSchema, type DashboardLive, type Display, type ZodType } from '@site-streak/shared';
+import { dashboardLiveSchema, dashChartSchema, displaySchema, evDashboardSchema, paths, tvAwake, tvPairingSchema, type DashboardLive, type Display, type ZodType } from '@site-streak/shared';
 import type { ChartDoc } from '../dashboard/ChartTile';
 import { useNow } from '../data/useNow';
 import { Brix } from '../ui/Brix';
@@ -174,6 +174,7 @@ function Paired({ user, orgId }: { user: User; orgId: string }) {
   // Asleep, it doesn't listen to the dashboard at all.
   const live = useTvDoc<DashboardLive>(awake ? `${paths.dashboard(orgId)}/live` : null, dashboardLiveSchema);
   const charts = useTvCharts(orgId, awake);
+  const evBoard = useTvDoc(awake ? `${paths.dashboard(orgId)}/earnedValue` : null, evDashboardSchema);
 
   // Unpaired (its record deleted, or its sign-in removed): start again with a new code.
   useEffect(() => {
@@ -193,7 +194,7 @@ function Paired({ user, orgId }: { user: User; orgId: string }) {
   if (!awake) return <Asleep display={display.data} now={now} />;
   if (!live.data) return <Waiting text="Adding up your numbers…" />;
   return (
-    <DashboardPicture view={display.data.view} seconds={display.data.seconds} hidden={display.data.hidden} charts={charts} name={live.data.orgName} live={live.data} now={now} />
+    <DashboardPicture view={display.data.view} seconds={display.data.seconds} hidden={display.data.hidden} charts={charts} ev={evBoard.data?.projects ?? {}} name={live.data.orgName} live={live.data} now={now} />
   );
 }
 

@@ -9,7 +9,7 @@
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
-import { buildDemoOrg, buildEvSnapshot, DEMO_PEOPLE, deviceSchema, paths, STAFF_DEV_EMAIL, supportTicketSchema, usageDaySchema, evPlanSchema, STARTER_FORMS, type DemoPerson, type Device, type SupportContext } from '@site-streak/shared';
+import { buildDemoOrg, buildEvSnapshot, evDashboardEntry, DEMO_PEOPLE, deviceSchema, paths, STAFF_DEV_EMAIL, supportTicketSchema, usageDaySchema, evPlanSchema, STARTER_FORMS, type DemoPerson, type Device, type SupportContext } from '@site-streak/shared';
 
 // Never let this script reach a real project.
 process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080';
@@ -227,11 +227,14 @@ async function seedEvPlan() {
   const old = await db.collection(paths.evSnapshots(ORG_ID, 'riverside')).get();
   await Promise.all(old.docs.map((d) => d.ref.delete()));
   let previous: Record<string, number> = {};
+  const reports: ReturnType<typeof buildEvSnapshot>[] = [];
   for (const [i, pcts] of weeks.entries()) {
     const date = day(-7 * (weeks.length - i));
     const answer = Object.fromEntries(Object.entries(pcts).map(([id, pct]) => [id, { pct }]));
+    const report = buildEvSnapshot({ packages }, answer, previous, date);
+    reports.push(report);
     await db.doc(`${paths.evSnapshots(ORG_ID, 'riverside')}/${date}`).set({
-      ...buildEvSnapshot({ packages }, answer, previous, date),
+      ...report,
       submissionId: `seed-ev-week-${i + 1}`,
       authorId: pm,
       currency: 'UGX',
@@ -239,6 +242,9 @@ async function seedEvPlan() {
     });
     previous = { ...previous, ...pcts };
   }
+  // The company dashboard's line for it (Cloud Functions keep this up to date after that).
+  const board = evDashboardEntry({ packages }, reports, day(0));
+  await db.doc(`${paths.dashboard(ORG_ID)}/earnedValue`).set({ projects: { riverside: { ...board, updatedAt: Timestamp.now() } } });
   // The Earned value report form, and one due today for the project manager to try.
   await db.doc(`${paths.taskTemplates(ORG_ID)}/earned-value-report`).set({ ...STARTER_FORMS['earned-value-report']!, createdAt: Timestamp.now() });
   return { packages: packages.length, pm };

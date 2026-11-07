@@ -535,6 +535,15 @@ describe('setup collections', () => {
     await assertFails(admin().doc(`${paths.dashboard(ORG)}/state`).get());
     await assertFails(admin().doc(live).set({ week: 'x' }));
     await assertFails(tv().doc(live).update({ week: 'x' }));
+    // Earned value as % of budget: the same readers, and only functions write it.
+    const ev = `${paths.dashboard(ORG)}/earnedValue`;
+    await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc(ev).set({ projects: {} }));
+    await assertSucceeds(admin().doc(ev).get());
+    await assertSucceeds(tv().doc(ev).get());
+    await assertFails(as('tv2', { displayOrgId: OTHER_ORG }).doc(ev).get());
+    await assertFails(as('pm1', { orgId: ORG, role: 'projectManager' }).doc(ev).get());
+    await assertFails(foreman().doc(ev).get());
+    await assertFails(admin().doc(ev).set({ projects: {} }));
   });
 
   it('TVs: admins change their settings; a TV reads only its own and says when it was on; codes are private', async () => {

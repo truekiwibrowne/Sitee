@@ -30,7 +30,7 @@ Concepts: `docs/mockups/dashboard-concepts.html` (open in a browser): the three 
   - Slides: one tile full-screen at a time.
   - All tiles: everything at once.
   - The admin also picks which tiles show, their order and the seconds per slide. It's saved on the TV's record, so changes show on the TV straight away.
-- **Earned value: later.** The tile is added when the earned value report is built (PLAN.md, "Earned value report").
+- **Earned value (built 7 Nov):** one rotating tile per project with a plan (docs/EARNED_VALUE.md, step 3b). Percentages only, never money, because TVs show it. Each TV can leave it out.
 - **Admin charts: 12 weeks of history.** When a chart is made, a one-off count goes back 12 weeks, and after that it updates as reports arrive.
 
 ## Tiles (first version)
@@ -42,6 +42,7 @@ Concepts: `docs/mockups/dashboard-concepts.html` (open in a browser): the three 
 | H&S | H&S forms done out of those due so far this week, per project ("on time" would need a new field on tasks; can come later) |
 | Lessons | Lessons passed this week |
 | Project spotlight | One project: today's progress, its top three, latest photo-free highlights |
+| Earned value | One project: the plan line against each weekly report (% of budget), % done against planned, schedule (SPI) and forecast finish. No money |
 | Admin charts | Built by the admin from their own forms (below) |
 
 ## Admin charts

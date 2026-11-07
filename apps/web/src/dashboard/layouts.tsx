@@ -1,9 +1,10 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import type { DashboardLive, DashboardViewId } from '@site-streak/shared';
+import type { DashboardLive, DashboardViewId, EvDashboardProject } from '@site-streak/shared';
 import { Zoomed } from './Stage';
 import { Celebrate } from './Celebrate';
 import { ChartTile, type ChartDoc } from './ChartTile';
+import { EvTile, evProjects } from './EvTile';
 import { FeedTile, FeedTicker, LeaderboardTile, LessonsTile, PodiumTile, SafetyTile, SpotlightTile, StreaksTile, TodayTile } from './tiles';
 
 // The three ways to show the dashboard on a 16:9 screen (docs/DASHBOARD.md), each drawn on
@@ -93,14 +94,21 @@ export function StageHeader({ name, live, now }: { name: string; live: Dashboard
 /** Tiles a TV can leave out (display.hidden), and the admin's charts. */
 export const OPTIONAL_TILES = [
   { key: 'spotlight', label: 'Project spotlight' },
+  { key: 'earnedValue', label: 'Earned value (plan against progress, no money)' },
   { key: 'safety', label: 'H&S forms done' },
   { key: 'lessons', label: 'Lessons passed' },
   { key: 'feed', label: 'Latest (the “Just now” strip)' },
 ] as const;
 export const chartTileKey = (id: string) => `chart:${id}`;
 
-type Extras = { live: DashboardLive; now: Date; charts: ChartDoc[]; hidden: string[] };
+type Extras = { live: DashboardLive; now: Date; charts: ChartDoc[]; hidden: string[]; ev: Record<string, EvDashboardProject> };
 const shows = (x: Extras, key: string) => !x.hidden.includes(key);
+
+/** Each project's earned value, as rotating panels, unless this screen leaves it out. */
+const evPanels = (x: Extras, compact = false): Panel[] =>
+  shows(x, 'earnedValue')
+    ? evProjects(x.live.projects, x.ev).map(({ project, ev }) => ({ key: `ev-${project.id}`, render: () => <EvTile project={project} ev={ev} compact={compact} /> }))
+    : [];
 
 /** The admin's charts this screen shows, as rotating panels. */
 const chartPanels = (x: Extras): Panel[] =>
@@ -110,6 +118,7 @@ function GridView(x: Extras) {
   const { live } = x;
   const chosen: Panel[] = [
     ...(shows(x, 'spotlight') ? spotlights(live) : []),
+    ...evPanels(x),
     ...(shows(x, 'safety') ? [{ key: 'safety', render: () => <SafetyTile live={live} /> }] : []),
     ...(shows(x, 'lessons') ? [{ key: 'lessons', render: () => <LessonsTile live={live} /> }] : []),
     ...chartPanels(x),
@@ -134,6 +143,7 @@ function SlidesView(x: Extras) {
     { key: 'leaders', render: () => <PodiumTile live={live} /> },
     { key: 'today', render: () => <TodayTile live={live} ring={220} /> },
     ...(shows(x, 'spotlight') ? spotlights(live) : []),
+    ...evPanels(x),
     { key: 'streaks', render: () => <StreaksTile live={live} /> },
     ...(shows(x, 'safety') ? [{ key: 'safety', render: () => <SafetyTile live={live} /> }] : []),
     ...(shows(x, 'lessons') ? [{ key: 'lessons', render: () => <LessonsTile live={live} /> }] : []),
@@ -151,7 +161,7 @@ function SlidesView(x: Extras) {
 
 function AllView(x: Extras) {
   const { live, now } = x;
-  const rotating = [...(shows(x, 'spotlight') ? spotlights(live, true) : []), ...chartPanels(x)];
+  const rotating = [...(shows(x, 'spotlight') ? spotlights(live, true) : []), ...evPanels(x, true), ...chartPanels(x)];
   return (
     <div className="grid min-h-0 flex-1 grid-cols-[380px_1fr_1fr_1fr] grid-rows-2 gap-5">
       <LeaderboardTile live={live} className="row-span-2" />
@@ -176,6 +186,7 @@ export function DashboardPicture({
   seconds = 15,
   charts = [],
   hidden = [],
+  ev = {},
 }: {
   view: DashboardView;
   name: string;
@@ -184,8 +195,10 @@ export function DashboardPicture({
   seconds?: number;
   charts?: ChartDoc[];
   hidden?: string[];
+  /** Each project's earned value (dashboard/earnedValue), by project id. */
+  ev?: Record<string, EvDashboardProject>;
 }) {
-  const x: Extras = { live, now, charts, hidden };
+  const x: Extras = { live, now, charts, hidden, ev };
   return (
     <RotateSeconds.Provider value={seconds}>
     <div className="relative flex h-full flex-col gap-5 bg-cream px-8 pt-6 pb-6 text-ink">
