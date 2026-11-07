@@ -136,23 +136,33 @@ export function EvPlanEditor({
     const { packages, problems } = await readEvPlan(f, zones);
     if (file.current) file.current.value = '';
     if (problems.length) return setProblems(problems);
+    // A whole sheet replaces the plan, so it waits for a look and "Save the plan".
     update({ ...current, packages: withPackageIds(packages, current.packages, newId) });
-    setNote(`Read ${packages.length} work packages. Check them, then Save the plan.`);
+    setNote(`Read ${packages.length} work packages from the sheet. Check them, then Save the plan: they aren’t saved yet.`);
   }
 
-  async function save() {
+  /**
+   * Saves the plan as it is in `next`. Each package added, changed or removed saves straight
+   * away, so nothing is lost by leaving. If saving fails, the change stays here with Save and
+   * Undo, rather than vanishing.
+   */
+  async function persist(next: Draft, done: string) {
+    setDraft(next);
+    setNote(null);
     setBusy(true);
     setProblems([]);
     try {
-      const { data } = await saveEvPlan({ projectId, currency: current.currency, packages: current.packages });
+      await saveEvPlan({ projectId, currency: next.currency, packages: next.packages });
       setDraft(null);
-      setNote(`Plan saved: ${data.packages} work ${data.packages === 1 ? 'package' : 'packages'}.`);
+      setNote(done);
     } catch (err) {
       setProblems([messageOf(err)]);
     } finally {
       setBusy(false);
     }
   }
+  const save = () => persist(current, `Plan saved: ${current.packages.length} work ${current.packages.length === 1 ? 'package' : 'packages'}.`);
+  const label = (p: WorkPackage) => `${p.code} ${p.name}`;
 
   const zoneName = (id: string | null) => zones.find((z) => z.id === id)?.name;
   const blank: WorkPackage = { id: newId(), code: '', name: '', budget: 0, start: today, finish: today, zoneId: null };
@@ -179,7 +189,7 @@ export function EvPlanEditor({
         </div>
         <label className="flex flex-col text-sm text-muted">
           Currency
-          <select className={`${inputClass} mt-0.5`} value={current.currency} onChange={(e) => update({ ...current, currency: e.target.value })}>
+          <select className={`${inputClass} mt-0.5`} value={current.currency} disabled={busy} onChange={(e) => void persist({ ...current, currency: e.target.value }, `Saved: amounts are in ${e.target.value}.`)}>
             {[...new Set([current.currency, ...COMMON_CURRENCIES])].map((c) => (
               <option key={c} value={c}>
                 {c}
@@ -189,6 +199,39 @@ export function EvPlanEditor({
         </label>
       </div>
 
+      {problems.length > 0 && (
+        <ErrorNote>
+          <span className="block font-black">{problems.length > 1 ? 'Fix these, then try again:' : 'That didn’t work:'}</span>
+          <span className="mt-1 flex flex-col gap-1">
+            {problems.map((p) => (
+              <span key={p}>• {p}</span>
+            ))}
+          </span>
+        </ErrorNote>
+      )}
+      {(note || busy) && (
+        <p role="status" className="rounded-card bg-white px-4 py-3 font-bold">
+          {busy ? 'Saving…' : note}
+        </p>
+      )}
+      {changed && !busy && (
+        <div className="flex gap-2">
+          <Button variant="ink" className="flex-1" disabled={busy} onClick={() => void save()}>
+            {busy ? 'Saving…' : 'Save the plan'}
+          </Button>
+          <Button
+            variant="ghost"
+            disabled={busy}
+            onClick={() => {
+              setDraft(null);
+              setNote(null);
+              setProblems([]);
+            }}
+          >
+            Undo changes
+          </Button>
+        </div>
+      )}
       {current.packages.length === 0 && editing !== 'new' && <p className="text-muted">No work packages yet. Add them one by one, or fill in the Excel template.</p>}
       <ul className="flex flex-col gap-2">
         {current.packages.map((p, i) =>
@@ -199,12 +242,12 @@ export function EvPlanEditor({
                 zones={zones}
                 onCancel={() => setEditing(null)}
                 onSave={(next) => {
-                  update({ ...current, packages: current.packages.map((q, j) => (j === i ? next : q)) });
                   setEditing(null);
+                  void persist({ ...current, packages: current.packages.map((q, j) => (j === i ? next : q)) }, `Saved ${label(next)}.`);
                 }}
                 onRemove={() => {
-                  update({ ...current, packages: current.packages.filter((_, j) => j !== i) });
                   setEditing(null);
+                  void persist({ ...current, packages: current.packages.filter((_, j) => j !== i) }, `Removed ${label(p)}.`);
                 }}
               />
             </li>
@@ -212,6 +255,7 @@ export function EvPlanEditor({
             <li key={p.id}>
               <button
                 type="button"
+                disabled={busy}
                 onClick={() => setEditing(p.id)}
                 className="press flex w-full flex-col gap-0.5 rounded-card border-2 border-card-line bg-white px-4 py-3 text-left shadow-chunky-locked"
               >
@@ -235,12 +279,12 @@ export function EvPlanEditor({
           zones={zones}
           onCancel={() => setEditing(null)}
           onSave={(p) => {
-            update({ ...current, packages: [...current.packages, p] });
             setEditing(null);
+            void persist({ ...current, packages: [...current.packages, p] }, `Added ${label(p)}.`);
           }}
         />
       ) : (
-        <Button variant="ghost" caps={false} onClick={() => setEditing('new')}>
+        <Button variant="ghost" caps={false} disabled={busy} onClick={() => setEditing('new')}>
           + Add a work package
         </Button>
       )}
@@ -255,39 +299,6 @@ export function EvPlanEditor({
         <input ref={file} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden" onChange={(e) => void upload(e.target.files?.[0])} />
       </div>
 
-      {problems.length > 0 && (
-        <ErrorNote>
-          <span className="block font-black">{problems.length > 1 ? 'Fix these, then try again:' : 'That didn’t work:'}</span>
-          <span className="mt-1 flex flex-col gap-1">
-            {problems.map((p) => (
-              <span key={p}>• {p}</span>
-            ))}
-          </span>
-        </ErrorNote>
-      )}
-      {note && (
-        <p role="status" className="rounded-card bg-white px-4 py-3 font-bold">
-          {note}
-        </p>
-      )}
-      {changed && (
-        <div className="flex gap-2">
-          <Button variant="ink" className="flex-1" disabled={busy} onClick={() => void save()}>
-            {busy ? 'Saving…' : 'Save the plan'}
-          </Button>
-          <Button
-            variant="ghost"
-            disabled={busy}
-            onClick={() => {
-              setDraft(null);
-              setNote(null);
-              setProblems([]);
-            }}
-          >
-            Undo changes
-          </Button>
-        </div>
-      )}
       {!changed && onDone && current.packages.length > 0 && (
         <Button variant="ghost" onClick={onDone}>
           Back to progress
