@@ -358,7 +358,7 @@ describe('setup collections', () => {
     await assertFails(admin().doc('system/openLeague').get());
   });
 
-  it('Procore connection: only the admin sees it and can only match projects; the send log is read-only', async () => {
+  it('Procore connection: the admin (and project and construction managers) see it; only the admin can match projects; the send log is read-only', async () => {
     const conn = `${paths.connections(ORG)}/procore`;
     const job = `${paths.outbox(ORG)}/r1_procore`;
     await env.withSecurityRulesDisabled(async (ctx) => {
@@ -370,6 +370,12 @@ describe('setup collections', () => {
     await assertFails(admin().doc(conn).update({ companyId: 222 }));
     await assertFails(admin().doc(`${paths.connections(ORG)}/smartsheet`).set({ projects: {} }));
     await assertFails(siteManager().doc(conn).get());
+    // Project and construction managers can see it (to bring a budget in from Procore), not change it.
+    const projectManager = () => as('pm1', { orgId: ORG, role: 'projectManager' });
+    await assertSucceeds(projectManager().doc(conn).get());
+    await assertSucceeds(as('cm1', { orgId: ORG, role: 'constructionManager' }).doc(conn).get());
+    await assertFails(projectManager().doc(conn).update({ projects: { riverside: 1 } }));
+    await assertFails(projectManager().doc(`${paths.connections(ORG)}/procoreChoices`).get());
     await assertFails(foreman().doc(conn).update({ projects: { riverside: 1 } }));
     await assertFails(outsider().doc(conn).get());
     await assertSucceeds(admin().doc(job).get());

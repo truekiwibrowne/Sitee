@@ -195,7 +195,10 @@ service cloud.firestore {
       // Connections to other programs (docs/INTEGRATIONS.md). Linked by Cloud Functions; the
       // admin can only match projects (Site Streak project id → Procore project id).
       match /connections/{connectionId} {
-        allow read: if inOrg(orgId) && isAdmin();
+        // Project and construction managers can see the Procore link (which projects are
+        // matched; no secrets in it), to bring a project's budget in for its earned value plan.
+        allow read: if inOrg(orgId) && (isAdmin()
+          || (connectionId == 'procore' && request.auth.token.role in ['projectManager', 'constructionManager']));
         allow update: if inOrg(orgId) && isAdmin()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['projects'])
           && request.resource.data.projects is map;

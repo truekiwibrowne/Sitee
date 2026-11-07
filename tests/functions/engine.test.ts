@@ -44,6 +44,7 @@ import {
   chooseProcoreCompanyFor,
   deliverProcore,
   importProcoreProjectsFor,
+  procoreBudgetFor,
   procoreCallbackFor,
   refreshFromProcoreFor,
   startProcoreLinkFor,
@@ -791,6 +792,18 @@ describe('sending reports to Procore', () => {
       { id: 12, name: 'Tower > Level 1', node_name: 'Level 1', parent_id: 11 },
       { id: 13, name: 'Podium', node_name: 'Podium', parent_id: null },
     ],
+    // Riverside's Budget: cost code 03-300 has two lines (labour and materials); 01-100 has nothing on it.
+    budgetRows: [
+      { id: 71, cost_code_id: 3, cost_code: '03-300 - Cast-in-Place Concrete', original_budget_amount: '100000.00', budget_modifications: '20000.00', currency_configuration: { currency_iso_code: 'USD' } },
+      { id: 72, cost_code_id: 3, cost_code: '03-300 - Cast-in-Place Concrete', original_budget_amount: 50000, budget_modifications: 0, revised_budget: '45000.50' },
+      { id: 73, cost_code_id: 9, cost_code: '09-900 - Painting', original_budget_amount: '30000', budget_modifications: null },
+      { id: 74, cost_code_id: 1, cost_code: '01-100 - General Requirements', original_budget_amount: '0.00', budget_modifications: '0.00' },
+    ] as Record<string, unknown>[],
+    /** Advanced Forecasting rows, or null when the company doesn't use it (Procore answers 404). */
+    forecasting: [
+      { budget_line_item_id: 71, start_date: '2026-12-01', end_date: '2027-01-15' },
+      { budget_line_item_id: 72, start_date: '2026-11-20', end_date: '2027-01-10' },
+    ] as Record<string, unknown>[] | null,
   };
   let server: Server;
   const env = ['PROCORE_CLIENT_ID', 'PROCORE_CLIENT_SECRET', 'PROCORE_LOGIN_BASE', 'PROCORE_API_BASE', 'PROCORE_REDIRECT_URI'];
@@ -823,6 +836,9 @@ describe('sending reports to Procore', () => {
         if (path === '/rest/v1.0/projects?company_id=111') return send(200, [{ id: 900, name: 'Riverside Apartments', active: true }, { id: 901, name: 'Harbour Tower', active: true }]);
         if (path === '/rest/v1.0/projects/901?company_id=111') return send(200, procore.harbour);
         if (path === '/rest/v1.0/projects/901/locations?page=1&per_page=100') return send(200, procore.harbourLocations);
+        if (path === '/rest/v1.0/budget_views?project_id=900') return send(200, [{ id: 40, name: 'Cost Report' }, { id: 41, name: 'Procore Standard Budget' }]);
+        if (path === '/rest/v1.0/budget_views/41/detail_rows?project_id=900&page=1&per_page=100') return send(200, procore.budgetRows);
+        if (path === '/rest/v2.0/companies/111/projects/900/advanced_forecastings/rows?budget_view_id=41' && procore.forecasting) return send(200, { data: procore.forecasting });
         if (path === '/rest/v1.0/projects/900/notes_logs' && req.method === 'POST') return send(201, { id: 5001 });
         if (path === '/rest/v1.0/projects/900/manpower_logs' && req.method === 'POST') return send(201, { id: 6001 });
         return send(404, {});
@@ -960,6 +976,39 @@ describe('sending reports to Procore', () => {
       manpower_log: { date: today(), num_workers: 14, notes: 'Daily site report · Block A (from Site Streak)' },
     });
     expect(await get(`${paths.outbox(orgId)}/${job}`)).toMatchObject({ status: 'sent', parts: { notes: 5001, manpower: 6001 }, lastError: null });
+  });
+
+  it('brings a matched project’s budget in as work packages: one per cost code, revised budget, forecasting dates', async () => {
+    const { orgId, uid, admin, state } = await connected();
+    await procoreCallbackFor({ code: 'good', state });
+    const pm = { uid: uid('projectManager'), orgId, role: 'projectManager' as const, admin: false };
+    await expect(procoreBudgetFor(pm, 'riverside')).rejects.toThrow(/isn’t matched to a Procore project yet/);
+    await db().doc(`${paths.connections(orgId)}/procore`).update({ projects: { riverside: 900 } });
+
+    expect(await procoreBudgetFor(pm, 'riverside')).toEqual({
+      currency: 'USD',
+      skipped: 1,
+      datesFromProcore: true,
+      packages: [
+        // 120,000 + 45,000.50, from the earliest line's start to the latest's finish.
+        { costCodeId: 3, code: '03-300', name: 'Cast-in-Place Concrete', budget: 165000.5, start: '2026-11-20', finish: '2027-01-15' },
+        // Its line has no forecasting dates: none.
+        { costCodeId: 9, code: '09-900', name: 'Painting', budget: 30000, start: null, finish: null },
+      ],
+    });
+    // Read with the standard budget view, for the company that installed Site Streak.
+    expect(seen.filter((r) => r.path.includes('budget')).every((r) => r.company === '111' && r.method === 'GET')).toBe(true);
+
+    // No Advanced Forecasting: the packages come without dates.
+    procore.forecasting = null;
+    const undated = await procoreBudgetFor({ ...admin, role: 'admin', admin: true }, 'riverside');
+    expect(undated.datesFromProcore).toBe(false);
+    expect(undated.packages.map((p) => p.start)).toEqual([null, null]);
+
+    // Only those who may see the money.
+    await expect(procoreBudgetFor({ uid: uid('siteManager'), orgId, role: 'siteManager', admin: false }, 'riverside')).rejects.toThrow(/Only admins, construction managers/);
+    await db().doc(`${paths.users(orgId)}/${uid('projectManager')}`).update({ projectIds: [] });
+    await expect(procoreBudgetFor(pm, 'riverside')).rejects.toThrow(/Only admins/);
   });
 
   it('forms not set to go to Procore, or set for after review, aren’t sent when the report arrives', async () => {

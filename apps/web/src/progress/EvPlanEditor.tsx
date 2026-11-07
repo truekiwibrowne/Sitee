@@ -4,13 +4,18 @@ import {
   COMMON_CURRENCIES,
   evPlanSchema,
   localDateIn,
+  mergeProcoreBudget,
+  needsDates,
   paths,
+  procoreConnectionSchema,
   plannedShare,
   plannedValue,
   planSpan,
   totalBudget,
   withPackageIds,
   type EvPlanInput,
+  type ProcoreBudget,
+  type ProcoreChange,
   type WorkPackage,
 } from '@site-streak/shared';
 import { functions } from '../lib/firebase';
@@ -21,11 +26,15 @@ import { ErrorNote, inputClass, TextField } from '../ui/Field';
 import { downloadEvPlan, readEvPlan } from './evPlanExcel';
 
 // A project's earned value plan (docs/EARNED_VALUE.md): its work packages, each with a budget
-// and planned dates. Edited here as a draft, then saved in one go by the saveEvPlan Cloud
-// Function, which checks it. Only admins, construction managers and the project's project
-// managers see this (it holds money).
+// and planned dates. Each change is saved by the saveEvPlan Cloud Function, which checks it; an
+// Excel upload or a Procore import is a draft until saved. Only admins, construction managers
+// and the project's project managers see this (it holds money).
 
 const saveEvPlan = httpsCallable<EvPlanInput, { packages: number }>(functions, 'saveEvPlan');
+const procoreBudget = httpsCallable<{ projectId: string }, ProcoreBudget>(functions, 'procoreBudget');
+
+/** What the last Procore import changed, to check before saving. */
+type FromProcore = { added: string[]; changed: ProcoreChange[]; gone: string[]; skipped: number; datesFromProcore: boolean; currency: string | null };
 
 const newId = () => `wp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 const pct = (share: number) => `${Math.round(share * 100)}%`;
@@ -117,18 +126,44 @@ export function EvPlanEditor({
   const [problems, setProblems] = useState<string[]>([]);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [fromProcore, setFromProcore] = useState<FromProcore | null>(null);
   const file = useRef<HTMLInputElement>(null);
+  // Only matched projects can bring their budget in from Procore.
+  const { data: procore } = useDocData(`${paths.connections(orgId)}/procore`, procoreConnectionSchema);
+  const onProcore = !!procore?.projects[projectId];
 
   if (loading) return <p className="text-muted">Loading the plan…</p>;
   const current: Draft = draft ?? { currency: saved?.currency ?? 'UGX', packages: saved?.packages ?? [] };
   const changed = draft !== null;
   const today = localDateIn(timezone);
   const budget = totalBudget(current.packages);
-  const span = planSpan(current.packages);
+  // Packages from Procore without dates count once they have them.
+  const dated = current.packages.filter((p) => !needsDates(p));
+  const undated = current.packages.filter(needsDates);
+  const span = planSpan(dated);
   const update = (next: Draft) => {
     setDraft(next);
     setNote(null);
+    setFromProcore(null);
   };
+
+  async function importFromProcore() {
+    setProblems([]);
+    setNote(null);
+    setBusy(true);
+    try {
+      const { data } = await procoreBudget({ projectId });
+      const merged = mergeProcoreBudget(current.packages, data.packages, newId);
+      const next = { currency: data.currency ?? current.currency, packages: merged.packages };
+      // Nothing new (not even a link to a cost code): no draft to save.
+      if (JSON.stringify(next) !== JSON.stringify(current)) update(next);
+      setFromProcore({ ...merged, skipped: data.skipped, datesFromProcore: data.datesFromProcore, currency: data.currency && data.currency !== current.currency ? data.currency : null });
+    } catch (err) {
+      setProblems([messageOf(err)]);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function upload(f: File | undefined) {
     if (!f) return;
@@ -149,8 +184,15 @@ export function EvPlanEditor({
   async function persist(next: Draft, done: string) {
     setDraft(next);
     setNote(null);
-    setBusy(true);
     setProblems([]);
+    const missing = next.packages.filter(needsDates);
+    if (missing.length) {
+      // It can't be saved yet; it stays here as a draft.
+      setNote(`${missing.length === 1 ? '1 package still needs' : `${missing.length} packages still need`} planned dates. The plan saves once every package has them.`);
+      return;
+    }
+    setFromProcore(null);
+    setBusy(true);
     try {
       await saveEvPlan({ projectId, currency: next.currency, packages: next.packages });
       setDraft(null);
@@ -165,7 +207,7 @@ export function EvPlanEditor({
   const label = (p: WorkPackage) => `${p.code} ${p.name}`;
 
   const zoneName = (id: string | null) => zones.find((z) => z.id === id)?.name;
-  const blank: WorkPackage = { id: newId(), code: '', name: '', budget: 0, start: today, finish: today, zoneId: null };
+  const blank: WorkPackage = { id: newId(), code: '', name: '', budget: 0, start: today, finish: today, zoneId: null, procoreCostCodeId: null };
 
   return (
     <div className="flex flex-col gap-3">
@@ -181,7 +223,7 @@ export function EvPlanEditor({
         </div>
         <div>
           <span className="block text-sm text-muted">Planned by today</span>
-          <span className="font-black">{budget ? pct(plannedValue(current.packages, today) / budget) : '–'}</span>
+          <span className="font-black">{budget && !undated.length ? pct(plannedValue(dated, today) / budget) : '–'}</span>
         </div>
         <div>
           <span className="block text-sm text-muted">Runs</span>
@@ -211,9 +253,10 @@ export function EvPlanEditor({
       )}
       {(note || busy) && (
         <p role="status" className="rounded-card bg-white px-4 py-3 font-bold">
-          {busy ? 'Saving…' : note}
+          {busy ? 'Working…' : note}
         </p>
       )}
+      {fromProcore && !busy && <ProcoreSummary from={fromProcore} undated={undated.length} currency={current.currency} />}
       {changed && !busy && (
         <div className="flex gap-2">
           <Button variant="ink" className="flex-1" disabled={busy} onClick={() => void save()}>
@@ -226,6 +269,7 @@ export function EvPlanEditor({
               setDraft(null);
               setNote(null);
               setProblems([]);
+              setFromProcore(null);
             }}
           >
             Undo changes
@@ -266,7 +310,13 @@ export function EvPlanEditor({
                   <span className="shrink-0 font-black">{money(p.budget, current.currency)}</span>
                 </span>
                 <span className="text-sm text-muted">
-                  {p.start} → {p.finish} · {pct(plannedShare(p, today))} planned by today{zoneName(p.zoneId) ? ` · ${zoneName(p.zoneId)}` : ''}
+                  {needsDates(p) ? (
+                    <span className="font-bold text-coral-shadow">Needs planned dates: tap to add them</span>
+                  ) : (
+                    `${p.start} → ${p.finish} · ${pct(plannedShare(p, today))} planned by today`
+                  )}
+                  {zoneName(p.zoneId) ? ` · ${zoneName(p.zoneId)}` : ''}
+                  {p.procoreCostCodeId ? ' · from Procore' : ''}
                 </span>
               </button>
             </li>
@@ -290,6 +340,11 @@ export function EvPlanEditor({
       )}
 
       <div className="flex flex-wrap gap-x-4">
+        {onProcore && (
+          <button type="button" disabled={busy} onClick={() => void importFromProcore()} className="min-h-11 text-sm font-bold text-muted underline">
+            {current.packages.some((p) => p.procoreCostCodeId) ? 'Update from Procore' : 'Import from Procore'}
+          </button>
+        )}
         <button type="button" onClick={() => void downloadEvPlan(projectName, current.currency, current.packages, zones)} className="min-h-11 text-sm font-bold text-muted underline">
           {current.packages.length ? 'Download as Excel' : 'Download the Excel template'}
         </button>
@@ -304,6 +359,33 @@ export function EvPlanEditor({
           Back to progress
         </Button>
       )}
+    </div>
+  );
+}
+
+/** What an import from Procore changed, as a draft to check before saving. */
+function ProcoreSummary({ from, undated, currency }: { from: FromProcore; undated: number; currency: string }) {
+  const nothing = !from.added.length && !from.changed.length && !from.currency;
+  return (
+    <div className="flex flex-col gap-1.5 rounded-card border-2 border-teal bg-white px-4 py-3 text-sm">
+      <span className="font-black">{nothing ? 'Already the same as Procore’s budget.' : 'From Procore’s budget. Check it, then Save the plan: it isn’t saved yet.'}</span>
+      {from.currency && <span>Amounts are in {from.currency}, as in Procore.</span>}
+      {from.added.length > 0 && <span>Added: {from.added.join(', ')}.</span>}
+      {from.changed.map((c) => (
+        <span key={c.id}>
+          {c.label}: {c.budget ? `${money(c.budget[0], currency)} → ${money(c.budget[1], currency)}` : ''}
+          {c.budget && c.dates ? '; ' : ''}
+          {c.dates ? `${c.dates[0]} becomes ${c.dates[1]}` : ''}.
+        </span>
+      ))}
+      {from.gone.length > 0 && <span>No longer in Procore’s budget (kept here; remove them if they’re finished with): {from.gone.join(', ')}.</span>}
+      {from.skipped > 0 && <span className="text-muted">{from.skipped === 1 ? '1 cost code has' : `${from.skipped} cost codes have`} no budget in Procore, so {from.skipped === 1 ? 'it was' : 'they were'} left out.</span>}
+      {undated > 0 && (
+        <span className="font-bold text-coral-shadow">
+          {undated === 1 ? '1 package needs' : `${undated} packages need`} planned dates{from.datesFromProcore ? '' : ' (Procore’s budget has no forecast dates for them)'}: tap each to add them.
+        </span>
+      )}
+      <span className="text-muted">Codes, names and zones you change here stay as you set them; budgets follow Procore each time you update.</span>
     </div>
   );
 }

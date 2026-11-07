@@ -1,4 +1,4 @@
-import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions';
 import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { buildEvSnapshot, EV_DASHBOARD_REPORTS, evDashboardEntry, evPlanInputSchema, evPlanSchema, evSnapshotSchema, isCompanyAdmin, localDateIn, paths, type EvAnswer, type Role } from '@site-streak/shared';
@@ -6,10 +6,10 @@ import { buildEvSnapshot, EV_DASHBOARD_REPORTS, evDashboardEntry, evPlanInputSch
 // Earned value plans (docs/EARNED_VALUE.md). The plan holds budgets, so it's written only here,
 // after checking it, and read only by those who may see money (firestore.rules).
 
-type Who = { uid: string; orgId: string; role: Role; admin: boolean };
+export type Who = { uid: string; orgId: string; role: Role; admin: boolean };
 
 /** Admins, construction managers, and project managers on that project. */
-async function canPlan(who: Who, projectId: string) {
+export async function canPlan(who: Who, projectId: string) {
   if (isCompanyAdmin(who) || who.role === 'constructionManager') return true;
   if (who.role !== 'projectManager') return false;
   const me = await getFirestore().doc(`${paths.users(who.orgId)}/${who.uid}`).get();
@@ -35,11 +35,14 @@ export async function saveEvPlanFor(who: Who, data: unknown) {
   return { packages: packages.length };
 }
 
-export const saveEvPlan = onCall(async (request) => {
+/** Who's calling, from their sign-in. */
+export function caller(request: CallableRequest): Who {
   const token = request.auth?.token as { orgId?: string; role?: Role; admin?: boolean } | undefined;
   if (!request.auth || !token?.orgId || !token.role) throw new HttpsError('unauthenticated', 'Sign in first.');
-  return saveEvPlanFor({ uid: request.auth.uid, orgId: token.orgId, role: token.role, admin: token.admin === true }, request.data);
-});
+  return { uid: request.auth.uid, orgId: token.orgId, role: token.role, admin: token.admin === true };
+}
+
+export const saveEvPlan = onCall(async (request) => saveEvPlanFor(caller(request), request.data));
 
 /**
  * After an earned value report arrives: works out its snapshot from the project's plan and the

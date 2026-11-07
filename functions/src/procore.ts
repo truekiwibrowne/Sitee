@@ -7,6 +7,7 @@ import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import {
   dailyLogEntries,
+  EV_MAX_PACKAGES,
   outboxSchema,
   paths,
   procoreConnectionSchema,
@@ -17,9 +18,12 @@ import {
   taskTemplateSchema,
   userSchema,
   zoneSchema,
+  type ProcoreBudget,
+  type ProcoreBudgetPackage,
   type ProcoreConnection,
 } from '@site-streak/shared';
 import { requireAdmin } from './admin.js';
+import { caller, canPlan, type Who } from './earnedValue.js';
 
 // Sending reports on to Procore (docs/INTEGRATIONS.md). Site Streak is one Procore "data
 // connection" app; each company's Procore admin installs it, which gives it a service account
@@ -365,6 +369,136 @@ export async function refreshFromProcoreFor(admin: { uid: string; orgId: string 
   return summary;
 }
 
+// ---- An earned value plan from Procore's Budget ------------------------------------------
+// docs/EARNED_VALUE.md, "From Procore". Read-only: one package per cost code (its budget lines,
+// e.g. labour and materials, added together), the revised budget, and dates from Procore's
+// Advanced Forecasting where it's set up. The person checks it as a draft and saves it as usual.
+
+type BudgetView = { id: number; name?: string | null };
+type DetailRow = {
+  id?: number | null;
+  cost_code_id?: number | null;
+  cost_code?: string | null;
+  original_budget_amount?: string | number | null;
+  budget_modifications?: string | number | null;
+  approved_cos?: string | number | null;
+  revised_budget?: string | number | null;
+  currency_configuration?: { currency_iso_code?: string | null } | null;
+};
+type ForecastRow = { budget_line_item_id?: number | null; start_date?: string | null; end_date?: string | null };
+
+/** Procore sends amounts as numbers or strings ("20000.00"). */
+function amount(value: unknown): number | null {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value !== 'string' || !value.trim()) return null;
+  const n = Number(value.replace(/[^\d.-]/g, ''));
+  return Number.isFinite(n) ? n : null;
+}
+
+/** The revised budget: Procore's own column when the view has it, else original + changes. */
+function revisedBudget(row: DetailRow) {
+  return amount(row.revised_budget) ?? (amount(row.original_budget_amount) ?? 0) + (amount(row.budget_modifications) ?? 0) + (amount(row.approved_cos) ?? 0);
+}
+
+/** "03-300 - Cast-in-Place Concrete" as code and name. */
+export function splitCostCode(text: string, costCodeId: number) {
+  const t = text.trim();
+  const m = t.match(/^(\S+)\s+[-–]\s+(.+)$/) ?? t.match(/^(\S*\d\S*)\s+(.+)$/);
+  const [code, name] = m ? [m[1]!, m[2]!.trim()] : [String(costCodeId), t || `Cost code ${costCodeId}`];
+  return { code: code.slice(0, 20), name: name.slice(0, 80) };
+}
+
+const isDate = (d: unknown): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}/.test(d);
+
+/** Pages through a Procore list (100 at a time, up to 50 pages). */
+async function allPages<T>(cfg: ProcoreConfig, token: string, path: string, companyId: number) {
+  const out: T[] = [];
+  for (let page = 1; page <= 50; page++) {
+    const batch = await procoreFetch<T[]>(cfg, token, `${path}&page=${page}&per_page=100`, { companyId });
+    out.push(...batch);
+    if (batch.length < 100) break;
+  }
+  return out;
+}
+
+/** PMs on the project, construction managers and admins: the project's budget, as work packages. */
+export async function procoreBudgetFor(who: Who, projectId: string): Promise<ProcoreBudget> {
+  const cfg = procoreConfig();
+  if (!cfg) throw new HttpsError('failed-precondition', 'Procore isn’t set up on this server yet.');
+  if (!(await canPlan(who, projectId))) {
+    throw new HttpsError('permission-denied', 'Only admins, construction managers and this project’s project managers can change its plan.');
+  }
+  const conn = await linkedConnection(who.orgId);
+  const procoreId = conn.projects[projectId];
+  if (!procoreId) throw new HttpsError('failed-precondition', 'This project isn’t matched to a Procore project yet. Your company admin can match it in Company → Connections.');
+  const { companyId } = conn;
+  const at = `project_id=${procoreId}`;
+  try {
+    const token = await procoreAppToken(cfg);
+    const views = await procoreFetch<BudgetView[]>(cfg, token, `/rest/v1.0/budget_views?${at}`, { companyId });
+    const view = views.find((v) => /standard/i.test(v.name ?? '')) ?? views[0];
+    if (!view) throw new HttpsError('failed-precondition', 'This project has no budget in Procore yet.');
+    const rows = await allPages<DetailRow>(cfg, token, `/rest/v1.0/budget_views/${view.id}/detail_rows?${at}`, companyId);
+
+    // Dates, when the company uses Procore's Advanced Forecasting. Not there or not allowed: no dates.
+    const datesByLine = new Map<number, { start: string; finish: string }>();
+    try {
+      const body = await procoreFetch<ForecastRow[] | { data?: ForecastRow[] }>(
+        cfg,
+        token,
+        `/rest/v2.0/companies/${companyId}/projects/${procoreId}/advanced_forecastings/rows?budget_view_id=${view.id}`,
+        { companyId },
+      );
+      for (const r of Array.isArray(body) ? body : (body.data ?? [])) {
+        if (r.budget_line_item_id && isDate(r.start_date) && isDate(r.end_date) && r.end_date >= r.start_date) {
+          datesByLine.set(r.budget_line_item_id, { start: r.start_date.slice(0, 10), finish: r.end_date.slice(0, 10) });
+        }
+      }
+    } catch (err) {
+      if (err instanceof HttpsError) throw err;
+      logger.info('No Advanced Forecasting dates from Procore', { orgId: who.orgId, projectId, err: err instanceof Error ? err.message : err });
+    }
+
+    const byCostCode = new Map<number, { text: string; budget: number; start: string | null; finish: string | null; undated: boolean }>();
+    let currency: string | null = null;
+    for (const row of rows) {
+      if (!row.cost_code_id || !row.id) continue;
+      const iso = row.currency_configuration?.currency_iso_code;
+      if (!currency && iso && /^[A-Z]{3}$/.test(iso)) currency = iso;
+      const dates = datesByLine.get(row.id);
+      const sum = byCostCode.get(row.cost_code_id) ?? { text: row.cost_code ?? '', budget: 0, start: null, finish: null, undated: false };
+      sum.budget += revisedBudget(row);
+      // A cost code's dates run from its earliest line's start to its latest's finish; one line without dates leaves it without.
+      if (!dates) sum.undated = true;
+      else {
+        sum.start = !sum.start || dates.start < sum.start ? dates.start : sum.start;
+        sum.finish = !sum.finish || dates.finish > sum.finish ? dates.finish : sum.finish;
+      }
+      byCostCode.set(row.cost_code_id, sum);
+    }
+    const packages: ProcoreBudgetPackage[] = [];
+    let skipped = 0;
+    for (const [costCodeId, s] of byCostCode) {
+      const budget = Math.round(s.budget * 100) / 100;
+      if (!(budget > 0)) {
+        skipped++;
+        continue;
+      }
+      packages.push({ costCodeId, ...splitCostCode(s.text, costCodeId), budget, start: s.undated ? null : s.start, finish: s.undated ? null : s.finish });
+    }
+    packages.sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
+    if (packages.length === 0) throw new HttpsError('failed-precondition', 'Procore’s budget for this project has no cost codes with money on them yet.');
+    if (packages.length > EV_MAX_PACKAGES) throw new HttpsError('failed-precondition', `Procore’s budget has ${packages.length} cost codes; a plan can have up to ${EV_MAX_PACKAGES}.`);
+    return { currency, packages, skipped, datesFromProcore: packages.some((p) => p.start) };
+  } catch (err) {
+    if (err instanceof HttpsError) throw err;
+    if (err instanceof ProcoreError && err.status === 403) {
+      throw new HttpsError('permission-denied', 'Site Streak’s Procore app can’t read this project’s Budget. Your company’s Procore admin can give it Budget access (Company Admin → App Management).');
+    }
+    throw new HttpsError('unavailable', err instanceof Error ? err.message : 'Couldn’t reach Procore.');
+  }
+}
+
 // ---- Sending reports -------------------------------------------------------------------
 
 const jobId = (submissionId: string) => `${submissionId}_procore`;
@@ -549,6 +683,14 @@ export const importFromProcore = onCall(withSecret, (request) => {
 });
 
 export const refreshFromProcore = onCall(withSecret, (request) => refreshFromProcoreFor(asAdmin(request)));
+
+export const procoreBudget = onCall(withSecret, (request) => {
+  const who = caller(request);
+  if (request.auth?.token.demo === true) throw new HttpsError('permission-denied', 'Procore isn’t available in the demo. Create your company to connect it.');
+  const projectId = (request.data as { projectId?: unknown })?.projectId;
+  if (typeof projectId !== 'string' || !projectId) throw new HttpsError('invalid-argument', 'Which project?');
+  return procoreBudgetFor(who, projectId);
+});
 
 export const disconnectProcore = onCall(async (request) => {
   const admin = asAdmin(request);

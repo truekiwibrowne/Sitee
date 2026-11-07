@@ -23,6 +23,8 @@ export const workPackageSchema = z
     finish: localDate,
     /** Optional: where on site it is. */
     zoneId: z.string().nullable().default(null),
+    /** The Procore cost code it was brought in from (procoreBudget), so a refresh finds it again. */
+    procoreCostCodeId: z.number().int().positive().nullable().default(null),
   })
   .refine((p) => p.finish >= p.start, { message: 'A package can’t finish before it starts.' });
 export type WorkPackage = z.infer<typeof workPackageSchema>;
@@ -101,7 +103,7 @@ export function sheetMoney(text: string): number | null {
   return Number(cleaned);
 }
 
-export type SheetPackage = Omit<WorkPackage, 'id'> & { line: number };
+export type SheetPackage = Omit<WorkPackage, 'id' | 'procoreCostCodeId'> & { line: number };
 
 /** The Plan sheet's rows as packages (without ids yet), or what to fix. Empty rows are skipped. */
 export function evPlanFromSheet(rows: string[][], zones: { id: string; name: string }[]): { packages: SheetPackage[]; problems: string[] } {
@@ -134,9 +136,69 @@ export function evPlanFromSheet(rows: string[][], zones: { id: string; name: str
 }
 
 /** Gives uploaded packages ids: the same id as an existing package with the same code, else a new one. */
-export function withPackageIds(rows: Omit<WorkPackage, 'id'>[], existing: WorkPackage[], newId: () => string): WorkPackage[] {
-  const byCode = new Map(existing.map((p) => [p.code.toLowerCase(), p.id]));
-  return rows.map(({ code, name, budget, start, finish, zoneId }) => ({ id: byCode.get(code.toLowerCase()) ?? newId(), code, name, budget, start, finish, zoneId }));
+export function withPackageIds(rows: Omit<WorkPackage, 'id' | 'procoreCostCodeId'>[], existing: WorkPackage[], newId: () => string): WorkPackage[] {
+  const byCode = new Map(existing.map((p) => [p.code.toLowerCase(), p]));
+  return rows.map(({ code, name, budget, start, finish, zoneId }) => {
+    const same = byCode.get(code.toLowerCase());
+    return { id: same?.id ?? newId(), code, name, budget, start, finish, zoneId, procoreCostCodeId: same?.procoreCostCodeId ?? null };
+  });
+}
+
+// ---- From Procore's Budget ---------------------------------------------------------------------
+// A project matched to Procore can bring its packages and budgets in from Procore's Budget tool
+// (functions/src/procore.ts, procoreBudget): one package per cost code, its revised budget (the
+// original plus approved changes), and its dates when Procore's forecasting has them. It lands as
+// a draft to check and save, and stays editable here.
+
+export const procoreBudgetPackageSchema = z.object({
+  costCodeId: z.number().int().positive(),
+  code: z.string().min(1).max(20),
+  name: z.string().min(1).max(80),
+  budget: z.number().positive(),
+  start: localDate.nullable(),
+  finish: localDate.nullable(),
+});
+export type ProcoreBudgetPackage = z.infer<typeof procoreBudgetPackageSchema>;
+
+/** What procoreBudget returns. `skipped`: cost codes with no budget, left out. */
+export type ProcoreBudget = { currency: string | null; packages: ProcoreBudgetPackage[]; skipped: number; datesFromProcore: boolean };
+
+/** A package that needs its planned dates filled in (a Procore cost code without forecasting dates). */
+export const needsDates = (p: Pick<WorkPackage, 'start' | 'finish'>) => !p.start || !p.finish;
+
+export type ProcoreChange = { id: string; label: string; budget?: [number, number]; dates?: [string, string] };
+
+/**
+ * Brings Procore's budget into the plan. A package already linked to the cost code (or, the
+ * first time, with the same code) takes Procore's budget, and its dates when Procore has them;
+ * its code, name and zone stay as they are here. New cost codes are added at the end, without
+ * dates if Procore has none. Nothing is removed: packages whose cost code has gone from Procore
+ * are listed in `gone` for the person to decide.
+ */
+export function mergeProcoreBudget(current: WorkPackage[], incoming: ProcoreBudgetPackage[], newId: () => string) {
+  const byCostCode = new Map(current.flatMap((p) => (p.procoreCostCodeId ? [[p.procoreCostCodeId, p] as const] : [])));
+  const byCode = new Map(current.filter((p) => !p.procoreCostCodeId).map((p) => [p.code.toLowerCase(), p]));
+  const matched = new Set<string>();
+  const next = new Map(current.map((p) => [p.id, p]));
+  const added: WorkPackage[] = [];
+  const changed: ProcoreChange[] = [];
+  for (const inc of incoming) {
+    const found = byCostCode.get(inc.costCodeId) ?? byCode.get(inc.code.toLowerCase());
+    if (found && !matched.has(found.id)) {
+      matched.add(found.id);
+      const start = inc.start ?? found.start;
+      const finish = inc.finish ?? found.finish;
+      const change: ProcoreChange = { id: found.id, label: `${found.code} ${found.name}` };
+      if (found.budget !== inc.budget) change.budget = [found.budget, inc.budget];
+      if (found.start !== start || found.finish !== finish) change.dates = [`${found.start} → ${found.finish}`, `${start} → ${finish}`];
+      if (change.budget || change.dates) changed.push(change);
+      next.set(found.id, { ...found, budget: inc.budget, start, finish, procoreCostCodeId: inc.costCodeId });
+    } else if (!found) {
+      added.push({ id: newId(), code: inc.code, name: inc.name, budget: inc.budget, start: inc.start ?? '', finish: inc.finish ?? '', zoneId: null, procoreCostCodeId: inc.costCodeId });
+    }
+  }
+  const gone = current.filter((p) => p.procoreCostCodeId && !matched.has(p.id)).map((p) => `${p.code} ${p.name}`);
+  return { packages: [...next.values(), ...added], added: added.map((p) => `${p.code} ${p.name}`), changed, gone };
 }
 
 // ---- The weekly report (step 2) --------------------------------------------------------------

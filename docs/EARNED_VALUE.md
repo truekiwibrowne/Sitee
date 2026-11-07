@@ -7,6 +7,7 @@ Each project gets a simple earned value plan. The project manager reports progre
 - **Progress is a % per work package, entered by the project manager** in a weekly report. Foremen's site quantities come later.
 - **No actual cost yet:** planned value against earned value only (SV, SPI, and a forecast finish date). CPI and cost forecasts come when costs are added.
 - **The baseline goes in from Excel** (download a template, fill it, upload it), with editing in the app.
+- **Or from Procore** (7 Nov), when the project is matched to a Procore project: one package per cost code, the revised budget, still editable here. Pushing earned value back to Procore waits (see "From Procore").
 - **Money is seen by project managers on that project, construction managers and admins.** Everyone else sees nothing of it. The rules enforce this.
 
 ## The terms (shown in plain words in the app)
@@ -22,7 +23,7 @@ Each project gets a simple earned value plan. The project manager reports progre
 
 - **The plan:** `orgs/{orgId}/evPlans/{projectId}`, one document per project:
   - currency;
-  - up to 200 work packages, each with id, code, name, budget, planned start and finish, and an optional zone;
+  - up to 200 work packages, each with id, code, name, budget, planned start and finish, an optional zone, and the Procore cost code it came from (`procoreCostCodeId`, or null);
   - who last changed it, and when.
 - **Writing the plan:** only the `saveEvPlan` Cloud Function writes it, after checking it (zod: unique codes, finish on or after start, budget above 0). Admins, construction managers and that project's project managers can save it.
 - **Reading the plan:** the same people can read it (rules, with tests).
@@ -60,6 +61,13 @@ Each project gets a simple earned value plan. The project manager reports progre
    - **Kept up to date** by `refreshEvDashboard` (functions/src/earnedValue.ts) after each report, each plan save and each deleted project. A plan with no packages leaves the dashboard.
    - **Rules:** read by admins and the company's paired TVs, like `dashboard/live`; only functions write it.
    - **The tile** (`apps/web/src/dashboard/EvTile.tsx`): one per project, taking turns with the spotlight and charts in the big tile, the slides and the All tiles cell; stacked on a phone. A TV can leave it out ("Earned value" in its tiles). The chart is shared with the Progress screen (`progress/EvLines.tsx`).
+3c. **From Procore (built 7 Nov, tested against a stand-in only):**
+   - **The button:** "Import from Procore" (later "Update from Procore") in the plan editor, shown when the company's Procore link has this project matched. Project and construction managers may now read `connections/procore` (no secrets in it) to know that; only the admin still changes it.
+   - **`procoreBudget`** (functions/src/procore.ts): for the same people who can save the plan, not in the demo. It reads the project's budget views and picks the standard one, then its detail rows (`/rest/v1.0/budget_views/{id}/detail_rows`). Lines are added up per cost code (labour, materials and so on together). The budget is the revised budget: Procore's `revised_budget` column when the view has it, else original + budget modifications + approved COs. Cost codes with nothing on them are left out and counted. Dates come from Advanced Forecasting (`/rest/v2.0/companies/{c}/projects/{p}/advanced_forecastings/rows`) when it's set up: a cost code runs from its earliest line's start to its latest's finish, or has no dates if any line lacks them. The currency is Procore's.
+   - **Merging** (`mergeProcoreBudget` in shared): a package linked to the cost code, or the first time one with the same code, takes Procore's budget, and its dates if Procore has them. Its code, name and zone stay as set here. New cost codes are added. Nothing is removed: cost codes gone from Procore are listed for the person to deal with. It lands as a draft listing what was added and changed; packages without dates show "Needs planned dates", and the plan saves once they all have them. An Excel re-upload keeps each package's Procore link.
+   - **Read only:** nothing is written to Procore.
+   - **To check against Procore's sandbox** *(check)*: the field names (`cost_code` as "03-300 - Name", the amount columns, `revised_budget`), that the standard view is found by name, and the forecasting endpoint and its answer. Procore's reference pages were read through third-party copies on 7 Nov. The Procore app needs **Budget** (read) permission, which each company's Procore admin grants when installing it.
+   - **Pushing earned value back to Procore (later, not decided):** Procore's only % complete comes from installed quantities (Field Production Report); there's no earned value field. Writing to Forecast to Complete would overwrite the PM's cost forecast, so no. Options to look at in the sandbox: a custom budget column if the API can write one, or a weekly summary posted to the project.
 4. **Later:**
    - actual cost (CPI, cost forecast);
    - site managers' or foremen's quantities feeding %;

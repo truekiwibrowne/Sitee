@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { buildEvSnapshot, daysBetween, evDashboardEntry, evMissingNotes, evStatus, forecastFinish, plannedCurve, evPlanFromSheet, evPlanInputSchema, plannedShare, plannedValue, planSpan, sheetDate, sheetMoney, totalBudget, withPackageIds } from './earnedValue.js';
+import { buildEvSnapshot, daysBetween, evDashboardEntry, evMissingNotes, evStatus, forecastFinish, plannedCurve, evPlanFromSheet, mergeProcoreBudget, needsDates, evPlanInputSchema, plannedShare, plannedValue, planSpan, sheetDate, sheetMoney, totalBudget, withPackageIds } from './earnedValue.js';
 
-const pkg = (over = {}) => ({ id: 'p1', code: '1.1', name: 'Foundations', budget: 1000, start: '2026-11-01', finish: '2026-11-10', zoneId: null, ...over });
+const pkg = (over = {}) => ({ id: 'p1', code: '1.1', name: 'Foundations', budget: 1000, start: '2026-11-01', finish: '2026-11-10', zoneId: null, procoreCostCodeId: null as number | null, ...over });
 
 describe('earned value plan', () => {
   it('spreads each package’s work evenly over its days, start and finish included', () => {
@@ -77,6 +77,43 @@ describe('earned value plan', () => {
       ['keep-me', 'Foundations (revised)'],
       ['new-1', 'Foundations'],
     ]);
+    // A re-upload keeps the package's link to its Procore cost code.
+    expect(withPackageIds(rows, [pkg({ id: 'keep-me', code: '1.1', procoreCostCodeId: 77 })], () => 'x')[0]!.procoreCostCodeId).toBe(77);
+  });
+
+  it('brings in Procore’s budget: updates linked packages, adds new cost codes, removes nothing', () => {
+    let n = 0;
+    const newId = () => `new-${++n}`;
+    const current = [
+      pkg({ id: 'a', code: '03-300', name: 'Concrete (our name)', budget: 1000, zoneId: 'zone-a' }),
+      pkg({ id: 'b', code: '9.9', name: 'Our own extra' }),
+      pkg({ id: 'c', code: '05-100', name: 'Steel', procoreCostCodeId: 5 }),
+    ];
+    const incoming = [
+      { costCodeId: 3, code: '03-300', name: 'Cast-in-place concrete', budget: 1500, start: null, finish: null },
+      { costCodeId: 9, code: '09-900', name: 'Painting', budget: 400, start: '2026-12-01', finish: '2026-12-20' },
+    ];
+    const merged = mergeProcoreBudget(current, incoming, newId);
+    // Matched by code the first time: Procore's budget, our name, zone and dates (Procore had none).
+    expect(merged.packages[0]).toEqual({ ...current[0], budget: 1500, procoreCostCodeId: 3 });
+    expect(merged.packages.slice(1, 3)).toEqual([current[1], current[2]]);
+    expect(merged.packages[3]).toEqual({ id: 'new-1', code: '09-900', name: 'Painting', budget: 400, start: '2026-12-01', finish: '2026-12-20', zoneId: null, procoreCostCodeId: 9 });
+    expect(merged.changed).toEqual([{ id: 'a', label: '03-300 Concrete (our name)', budget: [1000, 1500] }]);
+    expect(merged.added).toEqual(['09-900 Painting']);
+    expect(merged.gone).toEqual(['05-100 Steel']);
+
+    // Next time it's found by its cost code, even renamed here; Procore's dates win when it has them.
+    const again = mergeProcoreBudget(
+      merged.packages.map((p) => (p.id === 'a' ? { ...p, code: 'C1' } : p)),
+      [{ ...incoming[0]!, start: '2026-11-03', finish: '2026-11-30' }, { costCodeId: 4, code: '04-200', name: 'Masonry', budget: 50, start: null, finish: null }],
+      newId,
+    );
+    expect(again.packages.find((p) => p.id === 'a')).toMatchObject({ code: 'C1', budget: 1500, start: '2026-11-03', finish: '2026-11-30' });
+    expect(again.changed).toEqual([{ id: 'a', label: 'C1 Concrete (our name)', dates: ['2026-11-01 → 2026-11-10', '2026-11-03 → 2026-11-30'] }]);
+    // No dates in Procore: added without them, for the person to fill in.
+    const masonry = again.packages.find((p) => p.code === '04-200')!;
+    expect(needsDates(masonry)).toBe(true);
+    expect(again.gone).toEqual(['05-100 Steel', '09-900 Painting']);
   });
 
   it('works out a report’s snapshot: carries over what wasn’t reported, flags drops and jumps', () => {
