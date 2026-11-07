@@ -236,6 +236,19 @@ export function TodayScreen({ orgId, uid, visible, onOpenTask, onViewSubmission,
     return () => cancelAnimationFrame(frame);
   });
 
+  // The path follows a project's days, so with no project there's nothing to show yet.
+  if (user && !projectId) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 px-8 text-center">
+        <Character id={user.avatar ?? 'brix'} mood="sleeping" costume={user.costume} />
+        <p className="text-lg font-black">You’re not on a project yet, {user.name.split(' ')[0]}.</p>
+        <p className="text-muted">
+          {user.admin ? 'Tick your projects on People (in Admin), and your path starts the next day.' : 'Once your company admin adds you to a project, your path starts the next day.'}
+        </p>
+      </div>
+    );
+  }
+
   if (!user || !project || !today) {
     return (
       <div className="flex flex-1 items-center justify-center">

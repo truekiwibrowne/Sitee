@@ -63,7 +63,7 @@ export const SCREENS: Screen[] = [
 
   // Worker app
   { id: 'today', area: 'worker', name: 'Today (the path)', who: WORKERS,
-    what: 'One path for the whole month. Each stop is a task, lesson or review; two lunchboxes a day. Brix says what’s next. Top bar: streak, XP, league.',
+    what: 'One path for the whole month. Each stop is a task, lesson or review; two lunchboxes a day. Brix says what’s next. Top bar: streak, XP, league. Someone on no project yet sees a note instead (the path starts the day after they’re added).',
     buttons: [
       { label: 'A task: Start', to: 'report' },
       { label: 'A lesson: Start', to: 'lesson' },

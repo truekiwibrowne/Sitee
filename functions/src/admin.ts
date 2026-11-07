@@ -247,8 +247,10 @@ export async function updateMemberFor(admin: { uid: string; orgId: string }, dat
   const places = await checkPlaces(admin.orgId, data.projectIds, data.zoneIds);
   const ref = getFirestore().doc(`${paths.users(admin.orgId)}/${uid}`);
   if (!(await ref.get()).exists) throw new HttpsError('not-found', 'That person isn’t in your company.');
-  await ref.update({ role: data.role, admin: alsoAdmin, ...places });
+  // Sign-in claims first: the app watches the user doc and renews its sign-in when the role there
+  // changes (AuthProvider), so the new claims must already be in place by then.
   await getAuth().setCustomUserClaims(uid, { orgId: admin.orgId, role: data.role, ...(alsoAdmin ? { admin: true } : {}) });
+  await ref.update({ role: data.role, admin: alsoAdmin, ...places });
   return { uid };
 }
 

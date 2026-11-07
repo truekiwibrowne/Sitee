@@ -1,7 +1,8 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { onIdTokenChanged, signOut, type User } from 'firebase/auth';
-import { isRole, type UserClaims } from '@site-streak/shared';
-import { auth } from '../lib/firebase';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { isRole, paths, type UserClaims } from '@site-streak/shared';
+import { auth, db } from '../lib/firebase';
 
 type AuthState = {
   loading: boolean;
@@ -41,6 +42,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }),
     [],
   );
+
+  // When an admin changes this person's role or admin tick (People), the user doc changes but the
+  // sign-in token keeps the old claims for up to an hour. Watch the doc and renew the token when
+  // they differ, once per change, so the app switches straight away (also on their other devices).
+  const uid = state.user?.uid ?? null;
+  const orgId = state.claims?.orgId ?? null;
+  const role = state.claims?.role ?? null;
+  const admin = state.claims?.admin ?? false;
+  const renewedFor = useRef('');
+  useEffect(() => {
+    if (!uid || !orgId) return;
+    return onSnapshot(
+      doc(db, `${paths.users(orgId)}/${uid}`),
+      (snap) => {
+        const data = snap.data();
+        if (!data || !isRole(data.role)) return;
+        const want = `${data.role}/${data.admin === true}`;
+        if (want === `${role}/${admin}` || want === renewedFor.current) return;
+        renewedFor.current = want;
+        void auth.currentUser?.getIdToken(true);
+      },
+      () => {
+        /* Removed from the company, or offline: nothing to follow. */
+      },
+    );
+  }, [uid, orgId, role, admin]);
 
   const value: AuthState = {
     ...state,
