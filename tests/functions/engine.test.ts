@@ -53,6 +53,7 @@ import { buildDashboard, openDashboardFor, queueDashboardRefresh } from '../../f
 import { cleanupTvPairings, pairTvFor, startTvPairingFor, unpairTvFor } from '../../functions/src/tv.js';
 import { handleChartWrite } from '../../functions/src/charts.js';
 import { staffCompaniesFor, staffCompanyFor } from '../../functions/src/companies.js';
+import { saveEvPlanFor } from '../../functions/src/earnedValue.js';
 import { claimStaffFor, cleanupOldDevices, countUsageFor, countUsageIfDue, staffTicketFor } from '../../functions/src/ops.js';
 import { ticketReplyEmail, type Mail, type Mailer } from '../../functions/src/mail.js';
 import { claimInvite, createCompany, inviteBulk, inviteMember, removeMember, updateMember } from '../../functions/src/admin.js';
@@ -1610,5 +1611,71 @@ describe('back of house: staff', () => {
     for (const r of detail.reports) expect(Object.keys(r).sort()).toEqual(['at', 'by', 'form', 'id', 'zone']);
 
     await expect(staffCompanyFor(staff, `${orgId}-missing`)).rejects.toThrow(/No such company/);
+  });
+});
+
+describe('earned value plans', () => {
+  it('saves a checked plan for admins, construction managers and the project’s project managers only', async () => {
+    const { orgId, uid } = await seedOrg();
+    const who = (role: DemoPerson['role'], admin = false) => ({ uid: uid(role), orgId, role, admin });
+    const pkg = (over = {}) => ({ id: 'p1', code: '1.1', name: 'Foundations', budget: 1000, start: '2026-11-01', finish: '2026-11-30', zoneId: 'zone-a', ...over });
+    const plan = { projectId: 'riverside', currency: 'UGX', packages: [pkg(), pkg({ id: 'p2', code: '1.2', name: 'Frame', zoneId: null })] };
+
+    expect(await saveEvPlanFor(who('projectManager'), plan)).toEqual({ packages: 2 });
+    expect(await get(`${paths.evPlans(orgId)}/riverside`)).toMatchObject({ currency: 'UGX', updatedById: uid('projectManager') });
+    expect((await get(`${paths.evPlans(orgId)}/riverside`)).packages).toHaveLength(2);
+    await saveEvPlanFor(who('constructionManager'), { ...plan, currency: 'USD' });
+    await saveEvPlanFor(who('admin'), plan);
+    await saveEvPlanFor(who('foreman', true), plan); // The admin tick.
+
+    await expect(saveEvPlanFor(who('siteManager'), plan)).rejects.toThrow(/Only admins, construction managers/);
+    await expect(saveEvPlanFor(who('foreman'), plan)).rejects.toThrow(/Only admins/);
+    // A project manager who isn't on the project.
+    await db().doc(`${paths.users(orgId)}/${uid('projectManager')}`).update({ projectIds: [] });
+    await expect(saveEvPlanFor(who('projectManager'), plan)).rejects.toThrow(/Only admins/);
+    // Checked: codes, dates, zones on the project, the project itself.
+    await expect(saveEvPlanFor(who('admin'), { ...plan, packages: [pkg(), pkg({ id: 'p2' })] })).rejects.toThrow(/used twice/);
+    await expect(saveEvPlanFor(who('admin'), { ...plan, packages: [pkg({ finish: '2026-01-01' })] })).rejects.toThrow(/finish before it starts/);
+    await expect(saveEvPlanFor(who('admin'), { ...plan, packages: [pkg({ zoneId: 'nowhere' })] })).rejects.toThrow(/zone isn’t on this project/);
+    await expect(saveEvPlanFor(who('admin'), { ...plan, projectId: 'gone' })).rejects.toThrow(/no longer exists/);
+  });
+
+  it('an earned value report records the project’s snapshot, with no speed bonus', async () => {
+    const { orgId, uid } = await seedOrg();
+    const day = (offset: number) => addDays(today(), offset);
+    const pm = uid('projectManager');
+    await saveEvPlanFor({ uid: pm, orgId, role: 'projectManager', admin: false }, {
+      projectId: 'riverside',
+      currency: 'UGX',
+      packages: [
+        { id: 'p1', code: '1.1', name: 'Foundations', budget: 1000, start: day(-20), finish: day(-10), zoneId: null },
+        { id: 'p2', code: '1.2', name: 'Frame', budget: 3000, start: day(-4), finish: day(5), zoneId: null },
+      ],
+    });
+    // Last week's report.
+    await db().doc(`${paths.evSnapshots(orgId, 'riverside')}/${day(-7)}`).set({ date: day(-7), packages: [{ id: 'p1', pct: 100 }, { id: 'p2', pct: 50 }] });
+    // The form, scored straight away so the XP can be checked, and a task for the project manager.
+    await db().doc(`${paths.taskTemplates(orgId)}/earned-value-report`).set({ ...STARTER_FORMS['earned-value-report']!, reviewRule: 'none', createdAt: Timestamp.now() });
+    const taskId = `${today()}-ev`;
+    const reportTask = await get(`${paths.tasks(orgId)}/${today()}-report`);
+    await db().doc(`${paths.tasks(orgId)}/${taskId}`).set({ ...reportTask, title: 'Earned value report', templateId: 'earned-value-report', assigneeId: pm, zoneId: null, status: 'open', xp: 60 });
+    const at = (time: string) => Timestamp.fromMillis(zonedTimeToUtc(today(), time, DEMO_TIMEZONE));
+    await db().doc(`${paths.submissions(orgId)}/${taskId}`).set({
+      taskId, templateId: 'earned-value-report', authorId: pm, zoneId: null,
+      answers: { progress: { p2: { pct: 30, note: 'Rework after a failed cube test' } }, catchUpPlan: null },
+      photos: [], gps: null, startedAt: at('07:55'), capturedAt: at('08:00'), syncedAt: Timestamp.now(),
+    });
+    await handleSubmission(orgId, taskId);
+
+    const snap = await get(`${paths.evSnapshots(orgId, 'riverside')}/${today()}`);
+    expect(snap).toMatchObject({ submissionId: taskId, authorId: pm, currency: 'UGX', bac: 4000 });
+    expect(snap.packages.map((p: { id: string; pct: number; previousPct: number; flags: string[]; note: string | null }) => [p.id, p.pct, p.previousPct, p.flags, p.note])).toEqual([
+      ['p1', 100, 100, ['notReported'], null],
+      ['p2', 30, 50, ['down'], 'Rework after a failed cube test'],
+    ]);
+    expect(snap.ev).toBeCloseTo(1000 + 900);
+    expect(snap.spi).toBeCloseTo(snap.ev / snap.pv);
+    // Sent five minutes after opening it, but earned value reports get no speed bonus.
+    expect((await get(`${paths.xpEvents(orgId)}/auto_${taskId}`)).breakdown).toMatchObject({ speed: 1 });
   });
 });

@@ -9,7 +9,7 @@
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
-import { buildDemoOrg, DEMO_PEOPLE, deviceSchema, paths, STAFF_DEV_EMAIL, supportTicketSchema, usageDaySchema, type DemoPerson, type Device, type SupportContext } from '@site-streak/shared';
+import { buildDemoOrg, buildEvSnapshot, DEMO_PEOPLE, deviceSchema, paths, STAFF_DEV_EMAIL, supportTicketSchema, usageDaySchema, evPlanSchema, STARTER_FORMS, type DemoPerson, type Device, type SupportContext } from '@site-streak/shared';
 
 // Never let this script reach a real project.
 process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080';
@@ -199,6 +199,72 @@ async function seedUsage() {
   return days;
 }
 
+/** An earned value plan for Riverside Apartments: work packages from two months ago to four months on. */
+async function seedEvPlan() {
+  const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  const packages = [
+    { id: 'wp-site', code: '1.1', name: 'Site clearance and set-out', budget: 18_000_000, start: day(-60), finish: day(-40), zoneId: null },
+    { id: 'wp-found-a', code: '2.1', name: 'Foundations, Block A', budget: 95_000_000, start: day(-45), finish: day(-10), zoneId: 'zone-a' },
+    { id: 'wp-found-b', code: '2.2', name: 'Foundations, Block B', budget: 90_000_000, start: day(-30), finish: day(5), zoneId: 'zone-b' },
+    { id: 'wp-frame-a', code: '3.1', name: 'Frame and slabs, Block A', budget: 240_000_000, start: day(-10), finish: day(60), zoneId: 'zone-a' },
+    { id: 'wp-frame-b', code: '3.2', name: 'Frame and slabs, Block B', budget: 230_000_000, start: day(5), finish: day(80), zoneId: 'zone-b' },
+    { id: 'wp-roof', code: '4.1', name: 'Roofing', budget: 75_000_000, start: day(70), finish: day(100), zoneId: null },
+    { id: 'wp-mep', code: '5.1', name: 'Mechanical and electrical first fix', budget: 120_000_000, start: day(40), finish: day(120), zoneId: null },
+  ];
+  const pm = seedUid(DEMO_PEOPLE.find((p) => p.role === 'projectManager')!);
+  await db.doc(`${paths.evPlans(ORG_ID)}/riverside`).set(evPlanSchema.parse({ currency: 'UGX', packages, updatedAt: Timestamp.now(), updatedById: pm }));
+  // Six weeks of reports, ending last week, so the chart has a history and this week's report
+  // starts from real figures. Slipping a little behind lately.
+  const weeks: Record<string, number>[] = [
+    { 'wp-site': 85, 'wp-found-a': 10 },
+    { 'wp-site': 100, 'wp-found-a': 25 },
+    { 'wp-found-a': 45, 'wp-found-b': 5 },
+    { 'wp-found-a': 65, 'wp-found-b': 20 },
+    { 'wp-found-a': 80, 'wp-found-b': 35 },
+    { 'wp-found-a': 90, 'wp-found-b': 50, 'wp-frame-a': 5 },
+  ];
+  // Clear reports left from earlier seeds (their dates move with today).
+  const old = await db.collection(paths.evSnapshots(ORG_ID, 'riverside')).get();
+  await Promise.all(old.docs.map((d) => d.ref.delete()));
+  let previous: Record<string, number> = {};
+  for (const [i, pcts] of weeks.entries()) {
+    const date = day(-7 * (weeks.length - i));
+    const answer = Object.fromEntries(Object.entries(pcts).map(([id, pct]) => [id, { pct }]));
+    await db.doc(`${paths.evSnapshots(ORG_ID, 'riverside')}/${date}`).set({
+      ...buildEvSnapshot({ packages }, answer, previous, date),
+      submissionId: `seed-ev-week-${i + 1}`,
+      authorId: pm,
+      currency: 'UGX',
+      createdAt: Timestamp.now(),
+    });
+    previous = { ...previous, ...pcts };
+  }
+  // The Earned value report form, and one due today for the project manager to try.
+  await db.doc(`${paths.taskTemplates(ORG_ID)}/earned-value-report`).set({ ...STARTER_FORMS['earned-value-report']!, createdAt: Timestamp.now() });
+  return { packages: packages.length, pm };
+}
+
+/** An open Earned value report for the project manager today, copied from one of their tasks. */
+async function seedEvTask(pm: string) {
+  const theirs = await db.collection(paths.tasks(ORG_ID)).where('assigneeId', '==', pm).where('kind', '==', 'recurring').limit(1).get();
+  const base = theirs.docs[0];
+  if (!base) return;
+  const today = new Date().toISOString().slice(0, 10);
+  await db.doc(`${paths.tasks(ORG_ID)}/seed-ev-report`).set({
+    ...base.data(),
+    title: 'Earned value report',
+    templateId: 'earned-value-report',
+    zoneId: null,
+    status: 'open',
+    date: today,
+    dependsOn: [],
+    submissionId: null,
+    doneOn: null,
+    doneAt: null,
+    xp: 60,
+  });
+}
+
 async function seed() {
   const docs = buildDemoOrg({ orgId: ORG_ID, now: Timestamp.now(), uidFor: seedUid, toTimestamp: (ms) => Timestamp.fromMillis(ms), planMonth: true });
   const batch = db.batch();
@@ -210,8 +276,10 @@ async function seed() {
   const tickets = await seedTickets();
   const devices = await seedDevices();
   await seedUsage();
+  const ev = await seedEvPlan();
+  await seedEvTask(ev.pm);
 
-  console.log(`Seeded org ${ORG_ID}: ${docs.length} documents, ${DEMO_PEOPLE.length} sign-in accounts, plus ${STAFF_DEV_EMAIL} (staff), ${tickets} support tickets, ${devices} devices and 12 weeks of usage numbers.`);
+  console.log(`Seeded org ${ORG_ID}: ${docs.length} documents, ${DEMO_PEOPLE.length} sign-in accounts, plus ${STAFF_DEV_EMAIL} (staff), ${tickets} support tickets, ${devices} devices and 12 weeks of usage numbers, and an earned value plan for Riverside Apartments.`);
 }
 
 seed().catch((err) => {

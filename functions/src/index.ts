@@ -21,6 +21,7 @@ export { onChartWrite } from './charts.js';
 export { pairTv, startTvPairing, unpairTv } from './tv.js';
 export { claimStaff, staffTicket } from './ops.js';
 export { staffCompanies, staffCompany } from './companies.js';
+export { saveEvPlan } from './earnedValue.js';
 export {
   chooseProcoreCompany,
   disconnectProcore,

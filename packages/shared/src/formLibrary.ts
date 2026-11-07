@@ -207,6 +207,28 @@ export const STARTER_FORMS: Record<string, TemplateBody> = {
       { id: 'photos', label: 'Progress photos', type: 'photo', required: false, minPhotos: 0 },
     ],
   },
+  'earned-value-report': {
+    ...base,
+    name: 'Earned value report',
+    category: 'other',
+    standardRef: 'ISO 21508 (earned value management)',
+    role: 'projectManager',
+    frequency: 'weekly',
+    weekdays: [5],
+    dueTimes: ['16:00'],
+    xp: 60,
+    reviewRule: 'levelAbove',
+    countsForStreak: false,
+    fields: [
+      {
+        id: 'progress',
+        label: 'Progress',
+        type: 'earnedValue',
+        required: true,
+      },
+      { id: 'catchUpPlan', label: 'Catch-up plan', type: 'text', required: false },
+    ],
+  },
   'monthly-site-visit': {
     ...base,
     name: 'Leadership site visit',

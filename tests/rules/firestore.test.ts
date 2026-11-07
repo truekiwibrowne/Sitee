@@ -471,6 +471,34 @@ describe('setup collections', () => {
     await assertFails(cm().doc(`${paths.users(ORG)}/cm2`).update({ role: 'admin' }));
   });
 
+  it('earned value plans: budgets are read only by admins, construction managers and that project’s project managers; nobody writes them directly', async () => {
+    const plan = { currency: 'UGX', packages: [], updatedAt: firebase.firestore.Timestamp.now(), updatedById: 'a1' };
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc(`${paths.evPlans(ORG)}/riverside`).set(plan);
+      await ctx.firestore().doc(`${paths.users(ORG)}/pm1`).set(userDoc('Pat', 'projectManager'));
+      await ctx.firestore().doc(`${paths.users(ORG)}/pm2`).set({ ...userDoc('Paula', 'projectManager'), projectIds: ['harbour'] });
+    });
+    const doc = (db: ReturnType<typeof foreman>) => db.doc(`${paths.evPlans(ORG)}/riverside`);
+    await assertSucceeds(doc(admin()).get());
+    await assertSucceeds(doc(as('cm1', { orgId: ORG, role: 'constructionManager' })).get());
+    await assertSucceeds(doc(as('pm1', { orgId: ORG, role: 'projectManager' })).get());
+    await assertSucceeds(doc(as('f9', { orgId: ORG, role: 'foreman', admin: true })).get()); // The admin tick.
+    await assertFails(doc(as('pm2', { orgId: ORG, role: 'projectManager' })).get()); // Not on this project.
+    await assertFails(doc(siteManager()).get());
+    await assertFails(doc(foreman()).get());
+    await assertFails(doc(outsider()).get());
+    await assertFails(doc(admin()).set(plan));
+    await assertFails(doc(as('pm1', { orgId: ORG, role: 'projectManager' })).update({ currency: 'USD' }));
+    // Each report's snapshot (money too): the same people read it; nobody writes it.
+    await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc(`${paths.evSnapshots(ORG, 'riverside')}/2026-11-06`).set({ ev: 1900, pv: 2500 }));
+    const snap = (db: ReturnType<typeof foreman>) => db.doc(`${paths.evSnapshots(ORG, 'riverside')}/2026-11-06`);
+    await assertSucceeds(snap(as('pm1', { orgId: ORG, role: 'projectManager' })).get());
+    await assertSucceeds(snap(as('cm1', { orgId: ORG, role: 'constructionManager' })).get());
+    await assertFails(snap(as('pm2', { orgId: ORG, role: 'projectManager' })).get());
+    await assertFails(snap(siteManager()).get());
+    await assertFails(snap(as('pm1', { orgId: ORG, role: 'projectManager' })).set({ ev: 9999 }));
+  });
+
   it('back of house: only staff read ops data, nobody writes it, and staff get nothing else from it', async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
       await ctx.firestore().doc('ops/metrics/days/2026-11-05').set({ activePeople: 3 });

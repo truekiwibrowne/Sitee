@@ -30,6 +30,7 @@ const FIELD_TYPES: { type: FieldType; label: string }[] = [
   { type: 'number', label: 'Number' },
   { type: 'text', label: 'Text' },
   { type: 'photo', label: 'Photos' },
+  { type: 'earnedValue', label: 'Earned value (% per work package)' },
 ];
 
 export const BLANK_FORM: TemplateBody = {
@@ -85,6 +86,7 @@ function FieldEditor({ field, onChange, onMove, onRemove, first, last }: { field
     if (type === 'pickList') onChange({ ...common, type, options: ['Yes', 'No', 'N/A'] });
     else if (type === 'number') onChange({ ...common, type, min: 0 });
     else if (type === 'photo') onChange({ ...common, type, minPhotos: 1 });
+    else if (type === 'earnedValue') onChange({ ...common, type });
     else onChange({ ...common, type: 'text' });
   }
   return (

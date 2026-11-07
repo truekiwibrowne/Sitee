@@ -357,6 +357,22 @@ service cloud.firestore {
         allow read: if inOrg(orgId);
       }
 
+      // Earned value plans (docs/EARNED_VALUE.md). Budgets are money: only admins, construction
+      // managers and that project's project managers read them. Only the saveEvPlan Cloud
+      // Function writes them, after checking them.
+      function seesProjectMoney(orgId, projectId) {
+        return isAdmin() || request.auth.token.role == 'constructionManager'
+          || (request.auth.token.role == 'projectManager'
+            && projectId in get(/databases/$(database)/documents/orgs/$(orgId)/users/$(uid())).data.projectIds);
+      }
+      match /evPlans/{projectId} {
+        allow read: if inOrg(orgId) && seesProjectMoney(orgId, projectId);
+        // One per weekly report, with money: the same people; only Cloud Functions write them.
+        match /snapshots/{date} {
+          allow read: if inOrg(orgId) && seesProjectMoney(orgId, projectId);
+        }
+      }
+
       // Earned value (Phase 3).
       match /boqItems/{itemId} {
         allow read: if inOrg(orgId);

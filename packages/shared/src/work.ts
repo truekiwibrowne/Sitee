@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { evAnswerSchema } from './earnedValue.js';
 import { gps, id, localDate, timeOfDay, timestamp } from './common.js';
 
 export const TASK_STATUSES = ['locked', 'open', 'submitted', 'reviewed', 'late', 'excused'] as const;
@@ -114,7 +115,7 @@ export const submissionSchema = z.object({
   authorId: id,
   zoneId: id.nullable(),
   /** Validate against the template with answersSchemaFor(template.fields). */
-  answers: z.record(z.string(), z.union([z.string(), z.number(), z.array(id), z.null()])),
+  answers: z.record(z.string(), z.union([z.string(), z.number(), z.array(id), evAnswerSchema, z.null()])),
   photos: z.array(photoSchema),
   gps: gps.nullable(),
   /** When the person opened the form. With capturedAt, gives the speed bonus. */

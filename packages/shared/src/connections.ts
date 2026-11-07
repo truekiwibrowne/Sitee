@@ -68,6 +68,7 @@ export const SEND_RETRY_MINUTES = [5, 15, 60, 180, 360, 720, 1440, 1440] as cons
 function answerText(field: TemplateField, value: Answers[string] | undefined): string | null {
   if (value === null || value === undefined || value === '') return null;
   if (field.type === 'photo') return null; // Photos go as attachments.
+  if (field.type === 'earnedValue') return null; // Progress per package stays in Site Streak.
   if (field.type === 'number') return `${value}${field.unit ? ` ${field.unit}` : ''}`;
   return String(value);
 }

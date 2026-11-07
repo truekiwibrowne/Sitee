@@ -21,10 +21,12 @@ import {
   type Stars,
   type Submission,
   type Task,
+  isEvAnswer,
 } from '@site-streak/shared';
 import { creditStreakDay } from './streak.js';
 import { rerankLeague } from './league.js';
 import { awardXp, xpEarnedOn } from './xp.js';
+import { recordEvSnapshot } from './earnedValue.js';
 import { queueProcoreSend } from './procore.js';
 import { queueDashboardRefresh } from './dashboard.js';
 import { addToCharts } from './charts.js';
@@ -65,7 +67,9 @@ async function projectDay(orgId: string, projectId: string, at: Date) {
 /** Stars × earliness (against the task's own due time) × speed. */
 function scoreReport(sub: Submission, task: Task, stars: Stars) {
   const minutesBeforeDue = task.dueAt ? Math.floor((task.dueAt.toMillis() - sentAt(sub)) / 60_000) : null;
-  return reportXpMultiplier(stars, minutesBeforeDue, sub.startedAt.toMillis(), sub.capturedAt.toMillis());
+  // Earned value reports should be honest, not fast: no speed bonus.
+  const speedBonus = !Object.values(sub.answers).some(isEvAnswer);
+  return reportXpMultiplier(stars, minutesBeforeDue, sub.startedAt.toMillis(), sub.capturedAt.toMillis(), speedBonus);
 }
 
 /**
@@ -201,6 +205,9 @@ export async function handleSubmission(orgId: string, submissionId: string) {
   if (outcome) await creditStreakDay(orgId, sub.authorId, doneOn);
   // Forms set to go to Procore as soon as they're sent.
   if (outcome) await queueProcoreSend(orgId, submissionId, 'sent');
+  // An earned value report: work out the project's snapshot for that day (docs/EARNED_VALUE.md).
+  const evAnswer = Object.values(sub.answers).find(isEvAnswer);
+  if (outcome && evAnswer) await recordEvSnapshot(orgId, firstLook.data.projectId, doneOn, submissionId, sub.authorId, evAnswer);
 
   // In demo sandboxes the made-up reviewer reviews straight away, so visitors see XP land.
   if (outcome?.demo && outcome.reviewTaskId && outcome.reviewerId && isDemoColleague(orgId, outcome.reviewerId)) {

@@ -43,12 +43,15 @@ export function speedMultiplier(startedAtMs: number, capturedAtMs: number): numb
 
 export type ReportXp = { multiplier: number; breakdown: { stars: number; earliness: number; speed: number } };
 
-/** The full multiplier for a reviewed report: stars × earliness × speed. */
-export function reportXpMultiplier(stars: Stars, minutesBeforeDue: number | null, startedAtMs: number, capturedAtMs: number): ReportXp {
+/**
+ * The full multiplier for a reviewed report: stars × earliness × speed. `speedBonus: false` for
+ * reports where rushing isn't wanted (earned value reports: honest, not fast).
+ */
+export function reportXpMultiplier(stars: Stars, minutesBeforeDue: number | null, startedAtMs: number, capturedAtMs: number, speedBonus = true): ReportXp {
   const breakdown = {
     stars: STAR_MULTIPLIER[stars],
     earliness: earlinessMultiplier(minutesBeforeDue),
-    speed: speedMultiplier(startedAtMs, capturedAtMs),
+    speed: speedBonus ? speedMultiplier(startedAtMs, capturedAtMs) : 1,
   };
   return { multiplier: breakdown.stars * breakdown.earliness * breakdown.speed, breakdown };
 }

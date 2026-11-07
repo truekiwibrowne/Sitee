@@ -19,6 +19,7 @@ import {
 import { db } from "../lib/firebase";
 import { deleteProject, messageOf, updateProject } from "./api";
 import { ProcoreProjectsImport } from "./Connections";
+import { ProjectProgress } from "../progress/ProjectProgress";
 import { ReportProblem } from "../support/ReportProblem";
 import { useDocData, useQueryData } from "../data/useFirestore";
 import { Button } from "../ui/Button";
@@ -429,6 +430,7 @@ function ProjectPage({
   projectId,
   project,
   zoneNames,
+  zones,
   procoreMatched,
   onBack,
 }: {
@@ -436,6 +438,7 @@ function ProjectPage({
   projectId: string;
   project: Project;
   zoneNames: string[];
+  zones: { id: string; name: string }[];
   /** Null when Procore isn't connected. */
   procoreMatched: boolean | null;
   onBack: (note?: string) => void;
@@ -481,6 +484,16 @@ function ProjectPage({
         </Section>
       )}
 
+      <Section title="Earned value">
+        <ProjectProgress
+          orgId={orgId}
+          projectId={projectId}
+          projectName={project.name}
+          timezone={project.timezone}
+          zones={zones}
+        />
+      </Section>
+
       <Section title="Details">
         <EditProject projectId={projectId} project={project} onDone={onBack} />
       </Section>
@@ -522,6 +535,9 @@ export function CompanyScreen({ orgId }: { orgId: string }) {
         zoneNames={zones
           .filter((z) => z.projectId === opened.id)
           .map((z) => z.name)}
+        zones={zones
+          .filter((z) => z.projectId === opened.id)
+          .map((z) => ({ id: z.id, name: z.name }))}
         procoreMatched={procore ? opened.id in procore.projects : null}
         onBack={(message) => {
           setOpen(null);

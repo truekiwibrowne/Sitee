@@ -7,11 +7,14 @@ import {
   zoneSchema,
   taskTemplateSchema,
   type Answers,
+  isEvAnswer,
   type AnswerValue,
+  type EvAnswer,
   type Photo,
   type Task,
   type TaskTemplate,
 } from '@site-streak/shared';
+import { EvField } from '../progress/EvField';
 import { db } from '../lib/firebase';
 import { useDocData } from '../data/useFirestore';
 import { takePhoto } from '../device/camera';
@@ -116,6 +119,8 @@ function Form({ orgId, uid, task, template, zoneName, onBack, onSent }: Props & 
   const [tried, setTried] = useState(false);
   const [sending, setSending] = useState(false);
   const fieldRefs = useRef<Record<string, HTMLElement | null>>({});
+  /** Earned value questions with a % that went down and no note yet. */
+  const [blocked, setBlocked] = useState<Record<string, boolean>>({});
 
   // Save the draft on every change.
   useEffect(() => {
@@ -181,11 +186,11 @@ function Form({ orgId, uid, task, template, zoneName, onBack, onSent }: Props & 
   }
 
   const result = answersSchemaFor(template.fields).safeParse(answers);
-  const errors = new Set(result.success ? [] : result.error.issues.map((i) => String(i.path[0])));
+  const errors = new Set([...(result.success ? [] : result.error.issues.map((i) => String(i.path[0]))), ...Object.keys(blocked).filter((id) => blocked[id])]);
 
   async function submit() {
     setTried(true);
-    if (!result.success) {
+    if (errors.size > 0) {
       const first = template.fields.find((f) => errors.has(f.id));
       if (first) fieldRefs.current[first.id]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
@@ -248,6 +253,15 @@ function Form({ orgId, uid, task, template, zoneName, onBack, onSent }: Props & 
           {f.type === 'pickList' && <PickListField field={f} value={answers[f.id] ?? null} onChange={(v) => set(f.id, v)} />}
           {f.type === 'number' && <NumberField field={f} value={answers[f.id] ?? null} onChange={(v) => set(f.id, v)} />}
           {f.type === 'text' && <TextField field={f} value={answers[f.id] ?? null} onChange={(v) => set(f.id, v)} />}
+          {f.type === 'earnedValue' && (
+            <EvField
+              orgId={orgId}
+              projectId={task.projectId}
+              value={isEvAnswer(answers[f.id]) ? (answers[f.id] as EvAnswer) : null}
+              onChange={(v) => set(f.id, v)}
+              onBlocked={(b) => setBlocked((all) => (all[f.id] === b ? all : { ...all, [f.id]: b }))}
+            />
+          )}
           {f.type === 'photo' && (
             <PhotoField
               field={f}

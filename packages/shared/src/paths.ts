@@ -47,6 +47,10 @@ export const paths = {
   attendance: (orgId: string) => `${org(orgId)}/attendance`,
   competencies: (orgId: string) => `${org(orgId)}/competencies`,
   boqItems: (orgId: string) => `${org(orgId)}/boqItems`,
+  /** Each project's earned value plan (packages/shared/src/earnedValue.ts), by project id. */
+  evPlans: (orgId: string) => `${org(orgId)}/evPlans`,
+  /** One earned value snapshot per report, by date (written by Cloud Functions). */
+  evSnapshots: (orgId: string, projectId: string) => `${org(orgId)}/evPlans/${projectId}/snapshots`,
   progressEntries: (orgId: string) => `${org(orgId)}/progressEntries`,
 } as const;
 

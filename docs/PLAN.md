@@ -103,6 +103,8 @@ Task status runs `locked → open → submitted → reviewed`, with `late` and `
 
 ## Progress and earned value
 
+**Superseded for the first version by docs/EARNED_VALUE.md (6 Nov 2026):** work packages with a budget and planned dates, % complete reported weekly by the project manager, and planned value against earned value. The quantities flow below can feed it later.
+
 Foremen log quantities, never money; the app turns verified quantities into earned value against an imported baseline.
 
 1. **Baseline (PM or QS, once per project):** import the BoQ as CSV from the IPC workbook: item, unit, quantity, rate, planned start and finish. This gives budget and planned value.

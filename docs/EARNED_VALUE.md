@@ -1,0 +1,62 @@
+# Planned value and earned value (design, 6 Nov 2026)
+
+Each project gets a simple earned value plan. The project manager reports progress weekly, and the app works out planned value, earned value and how the project is doing against its programme. This replaces both earlier ideas in docs/PLAN.md ("Progress and earned value" and the 2 Nov proposal) for the first version. Site quantities can feed it later.
+
+## Decisions (6 Nov)
+
+- **Progress is a % per work package, entered by the project manager** in a weekly report. Foremen's site quantities come later.
+- **No actual cost yet:** planned value against earned value only (SV, SPI, and a forecast finish date). CPI and cost forecasts come when costs are added.
+- **The baseline goes in from Excel** (download a template, fill it, upload it), with editing in the app.
+- **Money is seen by project managers on that project, construction managers and admins.** Everyone else sees nothing of it. The rules enforce this.
+
+## The terms (shown in plain words in the app)
+
+- **Budget (BAC):** what a work package is worth.
+- **Planned value (PV):** how much of the budget should be done by a date. In this version, each package's work is spread evenly from its planned start to its planned finish.
+- **Earned value (EV):** budget × % complete.
+- **Schedule variance (SV):** EV − PV. Negative means behind.
+- **Schedule performance index (SPI):** EV ÷ PV. Below 1 means behind; 0.9 means a tenth behind.
+- **Forecast finish:** the planned length ÷ SPI, from the project's start. It's rough, and labelled as such.
+
+## Data
+
+- **The plan:** `orgs/{orgId}/evPlans/{projectId}`, one document per project:
+  - currency;
+  - up to 200 work packages, each with id, code, name, budget, planned start and finish, and an optional zone;
+  - who last changed it, and when.
+- **Writing the plan:** only the `saveEvPlan` Cloud Function writes it, after checking it (zod: unique codes, finish on or after start, budget above 0). Admins, construction managers and that project's project managers can save it.
+- **Reading the plan:** the same people can read it (rules, with tests).
+- **Snapshots (step 2):** `orgs/{orgId}/evPlans/{projectId}/snapshots/{date}`, one per report: % per package, PV, EV, SV, SPI and flags. Written only by Cloud Functions, and read by the same people as the plan.
+
+## Build steps (each stopped and checked)
+
+1. **The plan (built 6 Nov):**
+   - **Shared code:** `packages/shared/src/earnedValue.ts` holds the schema, planned share and planned value, reading the Plan sheet (dates as 2026-11-30 or 30/11/2026, money with or without commas), and keeping package ids by code on re-upload. All of it has tests.
+   - **Rules:** a `seesProjectMoney()` check controls reading the plan, with tests.
+   - **`saveEvPlan`** (`functions/src/earnedValue.ts`): checks the plan and who's saving it, and that zones are on the project, with tests.
+   - **Admin project page** (`apps/web/src/progress/EvPlanEditor.tsx`): the "Earned value plan" section on Company → project. It shows the budget, planned % by today, the plan's span and the currency, then the packages (tap one to edit or remove it, or add one). It also has Download as Excel / the template, Upload from Excel, and Save the plan / Undo changes.
+   - **Local seed:** a 7-package plan for Riverside Apartments in UGX.
+   - **Project managers and construction managers** get the same editor in step 3, on their Progress screen.
+2. **The weekly report (built 6 Nov):**
+   - **The question:** a new "Earned value (% per work package)" question type (`earnedValue`). Its answer is `{ packageId: { pct, note? } }`, with no money. It's in the form editor and the Excel form sheet. Procore's daily log leaves it out.
+   - **The starter form:** "Earned value report" (`earned-value-report`), with Progress (earned value) and a Catch-up plan (text).
+   - **Filling it in** (`apps/web/src/progress/EvField.tsx`): the report starts from the last report's %s. Each package shows its planned % by today and last report's %. A % that goes down needs a note, and the report won't send without it. Jumps over 25 points are pointed out.
+   - **The server** (`recordEvSnapshot`, called from `handleSubmission`): works out the snapshot for the report's day in `evPlans/{projectId}/snapshots/{date}`. Packages that aren't reported carry over last time's %, flagged "not reported"; drops are flagged "down" (with the note), and big rises "jump".
+   - **XP:** reports with an earned value answer get no speed bonus.
+   - **History and reviews** (`EvAnswerView.tsx`): show overall % done against the plan's %, "on plan / ahead / behind (SPI)" (within 2% counts as on plan), and each package with last report's %, the planned %, flags and notes. They show no money.
+   - **Rules:** snapshots are read like the plan, and only Cloud Functions write them.
+   - **The local seed** adds the form, last week's figures and an open report for Pat, the project manager.
+   - **Tests:** the snapshot maths and missing notes in shared; the whole report → snapshot → XP flow in functions; who reads snapshots in the rules.
+3. **Seeing it (built 7 Nov):**
+   - **Where:** a Progress tab for project managers (their projects) and construction managers (all projects), and the "Earned value" section on the admin's Company → project page. Both use `apps/web/src/progress/ProjectProgress.tsx`.
+   - **The figures** are as at the last report: the current plan valued at that day with that report's %s (`evStatus`), shown as % done against the plan's %, schedule in words with SPI, earned value and SV, and a rough forecast finish (`forecastFinish`: the plan's length ÷ SPI, from its start).
+   - **The chart:** the plan line (`plannedCurve`, weekly from start to finish) against each report's earned value, as % of the budget, with today marked. Drawn as plain SVG, no chart library.
+   - **Work packages:** a bar for % done with a mark at the planned %, earned of budget, and how far ahead or behind; sorted in plan order or most behind first.
+   - **Reports:** the last eight, with % done, the change since the one before and SPI, plus how many packages the last one flagged. The flags and notes themselves stay on the report, in reviews and history.
+   - **Editing:** "Edit the plan" opens the same plan editor for project managers and construction managers. "Back to progress" shows only once nothing is unsaved.
+   - **Local seed:** six weekly reports, ending last week and a little behind the plan.
+4. **Later:**
+   - a dashboard tile;
+   - actual cost (CPI, cost forecast);
+   - site managers' or foremen's quantities feeding %;
+   - S-curve plans instead of even spreading.

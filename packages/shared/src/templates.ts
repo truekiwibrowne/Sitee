@@ -3,6 +3,7 @@ import { id, localDate, timestamp, timeOfDay } from './common.js';
 import { roleSchema } from './people.js';
 import { addDays, weekdayOf } from './time.js';
 import { procoreSendSchema } from './connections.js';
+import { evAnswerSchema, type EvAnswer } from './earnedValue.js';
 
 // Forms (task templates): what to fill in, who fills it in, for which projects, and when.
 // Company admins build these in the app (Admin → Forms).
@@ -31,6 +32,8 @@ export const templateFieldSchema = z.discriminatedUnion('type', [
     minPhotos: z.number().int().nonnegative(),
     maxPhotos: z.number().int().positive().optional(),
   }),
+  /** % complete per work package of the task's project (docs/EARNED_VALUE.md). */
+  z.object({ ...fieldBase, type: z.literal('earnedValue') }),
 ]);
 export type TemplateField = z.infer<typeof templateFieldSchema>;
 export type FieldType = TemplateField['type'];
@@ -255,7 +258,7 @@ export const formAppliesTo = (t: Pick<TaskTemplate, 'projectIds'>, projectId: st
  * Answers are keyed by field id. Photo fields hold the ids of entries in the
  * submission's `photos` array, so photo counts are checked like any other answer.
  */
-export type AnswerValue = string | number | string[] | null;
+export type AnswerValue = string | number | string[] | EvAnswer | null;
 export type Answers = Record<string, AnswerValue>;
 
 function answerSchemaFor(field: TemplateField): z.ZodType<AnswerValue> {
@@ -279,6 +282,10 @@ function answerSchemaFor(field: TemplateField): z.ZodType<AnswerValue> {
       let s = z.array(id).min(field.required ? Math.max(1, field.minPhotos) : field.minPhotos);
       if (field.maxPhotos) s = s.max(field.maxPhotos);
       return s;
+    }
+    case 'earnedValue': {
+      const s = evAnswerSchema.refine((a) => Object.keys(a).length > 0, 'Report at least one work package.');
+      return field.required ? s : s.nullable();
     }
   }
 }

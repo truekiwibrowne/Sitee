@@ -14,6 +14,7 @@ import { ReviewScreen } from './ReviewScreen';
 import { usePhotoUploader } from '../report/uploader';
 import { BottomNav, workerTabs, type ForemanTab } from '../shell/BottomNav';
 import { MeScreen } from '../shell/SimpleScreens';
+import { ProgressScreen } from '../progress/ProgressScreen';
 import { LeagueScreen } from './LeagueScreen';
 import { StreakScreen } from './StreakScreen';
 import { TodayScreen } from './TodayScreen';
@@ -94,11 +95,12 @@ export function WorkerApp({ orgId, uid, modeSwitch }: { orgId: string; uid: stri
               lessons={makesLessons && user ? <MyLessons orgId={orgId} uid={uid} onEdit={(id, body) => setLesson({ id, body: body ?? { ...blankLesson('siteManager'), projectIds: user.projectIds } })} /> : null}
             />
           )}
+          {tab === 'progress' && user && <ProgressScreen orgId={orgId} user={user} />}
           {tab === 'league' && <LeagueScreen orgId={orgId} uid={uid} />}
           {tab === 'me' && <MeScreen onOpenSubmission={setViewing} />}
         </main>
         {!overlay && <SupportButton />}
-        <BottomNav tabs={workerTabs(!!user && ASSIGNS_TO[user.role].length > 0).map((t) => (t.id === 'me' ? { ...t, dot: unread } : t))} active={tab} onChange={setTab} />
+        <BottomNav tabs={workerTabs(!!user && ASSIGNS_TO[user.role].length > 0, user?.role === 'projectManager' || user?.role === 'constructionManager').map((t) => (t.id === 'me' ? { ...t, dot: unread } : t))} active={tab} onChange={setTab} />
       </div>
       {overlay}
     </>

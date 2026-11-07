@@ -9,10 +9,12 @@ import {
   taskTemplateSchema,
   xpEventSchema,
   zoneSchema,
+  isEvAnswer,
   type AnswerValue,
   type Photo,
   type TemplateField,
 } from '@site-streak/shared';
+import { EvAnswerView } from '../progress/EvAnswerView';
 import { db, storage } from '../lib/firebase';
 import { useDocData, useQueryData } from '../data/useFirestore';
 import { getPhoto } from '../report/photoStore';
@@ -58,7 +60,12 @@ export function HistoryList({ orgId, uid, onOpen }: { orgId: string; uid: string
   );
 }
 
-export function Answer({ field, value, photos }: { field: TemplateField; value: AnswerValue | undefined; photos: Photo[] }) {
+/** `ev`: where to find an earned value answer's plan and snapshot. */
+export function Answer({ field, value, photos, ev }: { field: TemplateField; value: AnswerValue | undefined; photos: Photo[]; ev?: { orgId: string; projectId: string; submissionId: string } }) {
+  if (field.type === 'earnedValue') {
+    if (!isEvAnswer(value)) return <p className="text-muted">—</p>;
+    return ev ? <EvAnswerView {...ev} answer={value} /> : <p className="font-bold">{Object.keys(value).length} work packages reported</p>;
+  }
   if (field.type === 'photo') {
     const ids = Array.isArray(value) ? value : [];
     if (ids.length === 0) return <p className="text-muted">No photos</p>;
@@ -187,7 +194,7 @@ export function SubmissionView({ orgId, uid, submissionId, onBack }: { orgId: st
           {template ? (
             template.fields.map((f) => (
               <Card key={f.id} title={f.label}>
-                <Answer field={f} value={sub.answers[f.id]} photos={sub.photos} />
+                <Answer field={f} value={sub.answers[f.id]} photos={sub.photos} ev={task ? { orgId, projectId: task.projectId, submissionId } : undefined} />
               </Card>
             ))
           ) : (

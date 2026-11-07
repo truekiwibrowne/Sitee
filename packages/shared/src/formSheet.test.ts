@@ -38,7 +38,7 @@ describe('forms as spreadsheets', () => {
     expect(problems).toEqual([
       'Form sheet, “How often”: “Fortnightly” isn’t one of the choices.',
       'Form sheet, “Projects”: there’s no project called “Nowhere Towers”.',
-      'Questions sheet, row 2: answer type “Tickbox” isn’t one of Text, Number, Pick from a list, Photos.',
+      'Questions sheet, row 2: answer type “Tickbox” isn’t one of Text, Number, Pick from a list, Photos, Earned value (% per work package).',
       'Questions sheet, row 3: a list needs at least two choices, separated by ;',
     ]);
   });

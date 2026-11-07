@@ -21,6 +21,7 @@ export const FIELD_TYPE_LABEL: Record<FieldType, string> = {
   number: 'Number',
   pickList: 'Pick from a list',
   photo: 'Photos',
+  earnedValue: 'Earned value (% per work package)',
 };
 const REVIEW_LABEL = { levelAbove: 'The role above', none: 'Nobody' } as const;
 export const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -134,7 +135,7 @@ export function formFromSheets(settings: Record<string, string>, questions: stri
     const where = `Questions sheet, row ${i + 2}`;
     const type = (Object.keys(FIELD_TYPE_LABEL) as FieldType[]).find((t) => FIELD_TYPE_LABEL[t].toLowerCase() === typeText.toLowerCase());
     if (!type) {
-      problems.push(`${where}: answer type “${typeText}” isn’t one of Text, Number, Pick from a list, Photos.`);
+      problems.push(`${where}: answer type “${typeText}” isn’t one of ${Object.values(FIELD_TYPE_LABEL).join(', ')}.`);
       return;
     }
     const base = { id: fieldIdFor(label, fields.map((f) => f.id)), label, required: yes(required) };

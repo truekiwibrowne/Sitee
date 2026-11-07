@@ -109,7 +109,7 @@ export function ReviewScreen({ orgId, uid, reviewTask, onBack, onDone }: { orgId
           {template ? (
             template.fields.map((f) => (
               <Card key={f.id} title={f.label}>
-                <Answer field={f} value={sub.answers[f.id]} photos={sub.photos} />
+                <Answer field={f} value={sub.answers[f.id]} photos={sub.photos} ev={reviewTask.submissionId ? { orgId, projectId: reviewTask.projectId, submissionId: reviewTask.submissionId } : undefined} />
               </Card>
             ))
           ) : (
