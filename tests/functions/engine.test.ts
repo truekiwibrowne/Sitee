@@ -640,6 +640,22 @@ describe('bulk assigning (the Excel sheet)', () => {
     expect(await get(`${paths.tasks(orgId)}/${recurringTaskId('2026-11-09', 'old-walk', '11:00', 'zone-a', uid('siteManager'))}`)).toMatchObject({ scheduleId: 'f_old-walk_siteManager_all_1100' });
   });
 
+  it('only someone who ranks above reviews: a project manager’s job for a construction manager scores straight away', async () => {
+    const { orgId, uid } = await seedOrg();
+    const cm = uid('constructionManager');
+    // Pat (project manager, also company admin) gives Chris (construction manager) a walk.
+    const asPatAdmin = { auth: { uid: uid('projectManager'), token: { orgId, role: 'projectManager', admin: true } }, data: { rows: [row({ assigneeId: cm, formId: 'site-walk', zoneId: null, dueTime: null })] } } as unknown as CallableRequest;
+    expect((await assignBulk.run(asPatAdmin)).problems).toEqual([]);
+    const task = (await db().collection(paths.tasks(orgId)).where('assigneeId', '==', cm).where('assignedById', '==', uid('projectManager')).get()).docs[0]!;
+    await db().doc(`${paths.submissions(orgId)}/${task.id}`).set({
+      taskId: task.id, templateId: 'site-walk', authorId: cm, zoneId: null, answers: {}, photos: [], gps: null,
+      startedAt: Timestamp.now(), capturedAt: Timestamp.now(), syncedAt: Timestamp.now(),
+    });
+    await handleSubmission(orgId, task.id);
+    expect(await get(task.ref.path)).toMatchObject({ status: 'reviewed' });
+    expect((await db().doc(`${paths.tasks(orgId)}/review_${task.id}`).get()).exists).toBe(false);
+  });
+
   it('all or nothing: any row with a problem and nothing is saved', async () => {
     const { orgId, uid } = await seedOrg();
     const before = (await db().collection(paths.tasks(orgId)).get()).size;

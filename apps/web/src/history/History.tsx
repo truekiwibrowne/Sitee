@@ -13,6 +13,9 @@ import {
   type AnswerValue,
   type Photo,
   type TemplateField,
+  ROLE_LABEL,
+  ROLE_LADDER,
+  userSchema,
 } from '@site-streak/shared';
 import { EvAnswerView } from '../progress/EvAnswerView';
 import { db, storage } from '../lib/firebase';
@@ -150,6 +153,12 @@ export function SubmissionView({ orgId, uid, submissionId, onBack }: { orgId: st
   const { data: reviews } = useQueryData(reviewQuery, `${orgId}/${submissionId}/review`, reviewSchema);
   const review = reviews[0];
   const { data: xp } = useDocData(review ? `${paths.xpEvents(orgId)}/${review.id}_author` : null, xpEventSchema);
+  // Scored straight away (nobody checks this form, or nobody ranks above the author on the project).
+  const autoScored = !review && task?.status === 'reviewed';
+  const { data: autoXp } = useDocData(autoScored && sub ? `${paths.xpEvents(orgId)}/auto_${sub.taskId}` : null, xpEventSchema);
+  const { data: me } = useDocData(`${paths.users(orgId)}/${uid}`, userSchema);
+  // Who it's waiting for: the role above mine (the server picks whoever assigned it if they rank above).
+  const above = me ? ROLE_LADDER[ROLE_LADDER.indexOf(me.role as (typeof ROLE_LADDER)[number]) + 1] : undefined;
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-[430px] flex-col gap-4 px-5 pt-[max(16px,env(safe-area-inset-top))] pb-8">
@@ -186,8 +195,15 @@ export function SubmissionView({ orgId, uid, submissionId, onBack }: { orgId: st
                   </p>
                 )}
               </>
+            ) : autoScored ? (
+              <>
+                <p className="text-muted">
+                  {template?.reviewRule === 'none' ? 'Nobody checks this form, so the XP was paid when you sent it.' : 'Nobody above you checks this one on your project, so the XP was paid when you sent it.'}
+                </p>
+                {autoXp && <p className="text-sm font-bold text-teal-shadow">+{autoXp.amount} XP</p>}
+              </>
             ) : (
-              <p className="text-muted">Waiting for your site manager to review it.</p>
+              <p className="text-muted">{above ? `Waiting for a ${ROLE_LABEL[above].toLowerCase()} to review it.` : 'Waiting to be reviewed.'}</p>
             )}
           </Card>
 

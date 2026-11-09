@@ -103,7 +103,9 @@ export function planJob(opts: {
           title: form.name,
           templateId: job.formId,
           assigneeId: person.id,
-          assignedById: job.assignedById,
+          // A role job is the company's routine: reviewed by the role above, like forms' own
+          // schedules were. A person job is reviewed by whoever set it (if they rank above).
+          assignedById: job.role ? null : job.assignedById,
           zoneId,
           projectId,
           date,

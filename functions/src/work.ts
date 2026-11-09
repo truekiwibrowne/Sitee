@@ -73,14 +73,18 @@ function scoreReport(sub: Submission, task: Task, stars: Stars) {
 }
 
 /**
- * Who reviews a report: whoever assigned the task, if they're still on the project; otherwise
- * someone in the role above the author, covering the task's zone (site managers) or project
- * (everyone else). If that level is empty, the next one up.
+ * Who reviews a report: whoever assigned the task, if they're still on the project and rank
+ * above the author; otherwise someone in the role above the author, covering the task's zone
+ * (site managers) or project (everyone else). If that level is empty, the next one up; above a
+ * construction manager there's nobody, so the report scores straight away. (An admin who also
+ * has a work role ranks by that role: a project manager who set up a job for construction
+ * managers doesn't review them.)
  */
 function findReviewer(projectMembers: QuerySnapshot, task: Task, authorId: string, authorRole: Role) {
-  const assigner = task.assignedById;
-  if (assigner && assigner !== authorId && projectMembers.docs.some((m) => m.id === assigner)) return assigner;
-  const above = ROLE_LADDER.slice(ROLE_LADDER.indexOf(authorRole as (typeof ROLE_LADDER)[number]) + 1);
+  const rank = (role: unknown) => ROLE_LADDER.indexOf(role as (typeof ROLE_LADDER)[number]);
+  const assigner = task.assignedById ? projectMembers.docs.find((m) => m.id === task.assignedById) : undefined;
+  if (assigner && assigner.id !== authorId && rank(assigner.get('role')) > rank(authorRole)) return assigner.id;
+  const above = ROLE_LADDER.slice(rank(authorRole) + 1);
   for (const role of above) {
     const match = projectMembers.docs.find((m) => {
       if (m.id === authorId || m.get('role') !== role) return false;
