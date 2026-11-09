@@ -6,6 +6,14 @@ import type { Gps } from '@site-streak/shared';
 
 export type StoredPhoto = {
   id: string;
+  /**
+   * Who took it. A phone can be shared, and only the person whose task it is may upload it,
+   * so the queue counts and uploads only the signed-in person's photos. Missing on photos
+   * taken before 9 Nov 2026.
+   */
+  uid?: string;
+  /** Older photos (no uid): people who were refused uploading it, so it isn't counted for them. */
+  deniedFor?: string[];
   orgId: string;
   zoneId: string | null;
   taskId: string;
@@ -60,8 +68,11 @@ export const getPhoto = (id: string) => run<StoredPhoto | undefined>('readonly',
 export const deletePhoto = (id: string) => run('readwrite', (s) => s.delete(id)).then(() => undefined);
 export const photosForTask = (taskId: string) =>
   run<StoredPhoto[]>('readonly', (s) => s.index('taskId').getAll(taskId));
-export const queuedPhotos = () => run<StoredPhoto[]>('readonly', (s) => s.index('status').getAll('queued'));
-export const queuedCount = () => run<number>('readonly', (s) => s.index('status').count('queued'));
+/** Whether this signed-in person should upload (and see in the count) a waiting photo. */
+const isFor = (p: StoredPhoto, uid: string) => (p.uid ? p.uid === uid : !p.deniedFor?.includes(uid));
+export const queuedPhotos = (uid: string) =>
+  run<StoredPhoto[]>('readonly', (s) => s.index('status').getAll('queued')).then((all) => all.filter((p) => isFor(p, uid)));
+export const queuedCount = (uid: string) => queuedPhotos(uid).then((mine) => mine.length);
 
 /** Called on submit: the task's draft photos join the upload queue. */
 export async function queueTaskPhotos(taskId: string, keepIds: string[]) {

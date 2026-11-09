@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getMetadata, ref, uploadBytes } from 'firebase/storage';
 import { photoPath } from '@site-streak/shared';
-import { storage } from '../lib/firebase';
+import { auth, storage } from '../lib/firebase';
 import { deletePhoto, getPhoto, putPhoto, queuedCount, queuedPhotos, type StoredPhoto } from './photoStore';
 
 // Uploads queued photos whenever there's signal: on launch, when the phone comes back
@@ -24,7 +24,14 @@ async function uploadOne(p: StoredPhoto) {
       () => true,
       () => false,
     );
-    if (!exists) throw err;
+    if (!exists) {
+      // An older photo (no uid) someone else took on this phone: stop counting it for this person.
+      const me = auth.currentUser?.uid;
+      if (!p.uid && me && (err as { code?: string }).code === 'storage/unauthorized') {
+        await putPhoto({ ...p, deniedFor: [...(p.deniedFor ?? []), me] });
+      }
+      throw err;
+    }
   }
   // Keep the details (not the image) until the report is confirmed; see photoStore.
   // Re-read first: the report may have been confirmed while this photo was uploading.
@@ -35,10 +42,11 @@ async function uploadOne(p: StoredPhoto) {
 
 /** Tries every queued photo once. Safe to call often; overlapping calls are ignored. */
 export async function flushPhotoQueue() {
-  if (running || !navigator.onLine) return;
+  const uid = auth.currentUser?.uid;
+  if (running || !navigator.onLine || !uid) return;
   running = true;
   try {
-    for (const p of await queuedPhotos()) {
+    for (const p of await queuedPhotos(uid)) {
       try {
         await uploadOne(p);
       } catch (err) {
@@ -77,7 +85,11 @@ export function usePendingPhotoCount(): number {
   const [count, setCount] = useState(0);
   useEffect(() => {
     let alive = true;
-    const refresh = () => void queuedCount().then((n) => alive && setCount(n));
+    const refresh = () => {
+      const uid = auth.currentUser?.uid;
+      if (!uid) return void setCount(0);
+      void queuedCount(uid).then((n) => alive && setCount(n));
+    };
     refresh();
     changes.addEventListener('change', refresh);
     return () => {

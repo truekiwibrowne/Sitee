@@ -160,6 +160,7 @@ function Form({ orgId, uid, task, template, zoneName, onBack, onSent }: Props & 
       const id = crypto.randomUUID();
       await putPhoto({
         id,
+        uid,
         orgId,
         zoneId: task.zoneId,
         taskId: task.id,
