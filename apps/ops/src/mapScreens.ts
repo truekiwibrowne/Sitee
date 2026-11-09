@@ -30,7 +30,7 @@ const SIGNED_IN: Who[] = [...WORKERS, 'admin'];
 
 export const AREAS: Area[] = [
   { id: 'start', name: 'Getting in', about: 'Everyone starts here: sign in, try the demo, or set up a company.' },
-  { id: 'worker', name: 'The app for people doing the work', about: 'Foremen, site managers, project and construction managers. Tabs: Today, Assign (not foremen), Progress (project and construction managers), Leaderboard, Me.' },
+  { id: 'worker', name: 'The app for people doing the work', about: 'Foremen, site managers, project and construction managers. Tabs: Today, Assign (not foremen), Leaderboard, Me. Kept to tasks, XP and streak: earned value is on the admin’s project page.' },
   { id: 'admin', name: 'The admin app', about: 'The company admin. A menu down the left on a computer, tabs on a phone: Company, Tasks, Assign, People, Me.' },
   { id: 'dashboard', name: 'Company dashboard and office TVs', about: 'The admin’s wide-screen dashboard (/dashboard), and TVs paired to show it (/tv).' },
   { id: 'everywhere', name: 'Everywhere in the app', about: 'Small things on every main screen.' },
@@ -101,15 +101,14 @@ export const SCREENS: Screen[] = [
     ] },
   { id: 'lessonEditor', area: 'worker', name: 'Lesson editor', who: ['constructionManager', 'admin'], what: 'Write a lesson and its quiz, and who it’s for.',
     buttons: [{ label: 'Save', to: 'assign' }] },
-  { id: 'progress', area: 'worker', name: 'Progress (earned value)', who: ['projectManager', 'constructionManager', 'visitor'],
-    what: 'For one project at a time (project managers: their projects; construction managers: all): % done against the plan, schedule (SPI), earned value, a rough forecast finish, the plan line against each weekly report, every work package with its bar and planned mark, and the recent reports. Money is shown only to project managers on the project, construction managers and admins.',
+  { id: 'progress', area: 'admin', name: 'A project: Earned value', who: ['admin'],
+    what: 'On Company → a project (company admins only, including a work role with the admin tick, in Admin): % done against the plan, schedule (SPI), earned value, a rough forecast finish, the plan line against each weekly report, every work package with its bar and planned mark, and the recent reports.',
     buttons: [
-      { label: 'A project (when there are several)', does: 'Switches project.' },
       { label: 'Most behind first / Plan order', does: 'Sorts the work packages.' },
       { label: 'Edit the plan', to: 'evPlan' },
     ] },
-  { id: 'evPlan', area: 'worker', name: 'Earned value plan', who: ['projectManager', 'constructionManager', 'admin'],
-    what: 'The project’s work packages: code, name, budget, planned start and finish, optional zone. Each change saves straight away. Also on the admin’s project page.',
+  { id: 'evPlan', area: 'admin', name: 'Earned value plan', who: ['admin'],
+    what: 'The project’s work packages: code, name, budget, planned start and finish, optional zone. Each change saves straight away.',
     buttons: [
       { label: 'A package / + Add a work package', does: 'Edit, remove or add one (saved on Done or Remove).' },
       { label: 'Import from Procore / Update from Procore', does: 'Only when the project is matched to a Procore project. Brings in its Budget: one package per cost code, revised budget, forecast dates if any. A draft listing what changed; packages without dates need them before saving.' },
@@ -117,7 +116,7 @@ export const SCREENS: Screen[] = [
       { label: 'Upload from Excel', does: 'Reads the Plan sheet as a draft; lists any problems by row.' },
       { label: 'Save the plan', does: 'For an Excel or Procore draft: checked and saved by the server.' },
       { label: 'Undo changes' },
-      { label: 'Back to progress', to: 'progress' },
+      { label: 'Back to the project', to: 'progress' },
     ] },
   { id: 'league', area: 'worker', name: 'Leaderboard', who: WORKERS,
     what: 'This week’s table and your points; the open leaderboard against other companies, if the admin switched it on (first name, character and standing only); trophies and the monthly Diamond final.',
@@ -143,7 +142,7 @@ export const SCREENS: Screen[] = [
     buttons: [
       { label: 'Ask to change the name', to: 'reportProblem', does: 'Opens Report a problem, filled in.' },
       { label: 'Add a project / zone', does: 'Name, address and time zone; zones are areas inside it.' },
-      { label: 'A project: Earned value', to: 'evPlan', does: 'The same progress view and plan as the Progress tab.' },
+      { label: 'A project: Earned value', to: 'progress' },
       { label: 'Lunch and knock-off times', does: 'When the two lunchboxes are judged.' },
       { label: 'XP shop prices', does: 'Quiz retry and rain day, in XP.' },
       { label: 'Open leaderboards on/off', does: 'Lets your people play against other companies.' },

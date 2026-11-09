@@ -37,7 +37,7 @@ Each project gets a simple earned value plan. The project manager reports progre
    - **`saveEvPlan`** (`functions/src/earnedValue.ts`): checks the plan and who's saving it, and that zones are on the project, with tests.
    - **Admin project page** (`apps/web/src/progress/EvPlanEditor.tsx`): the "Earned value plan" section on Company → project. It shows the budget, planned % by today, the plan's span and the currency, then the packages (tap one to edit or remove it, or add one). It also has Download as Excel / the template, Upload from Excel, and Save the plan / Undo changes.
    - **Local seed:** a 7-package plan for Riverside Apartments in UGX.
-   - **Project managers and construction managers** get the same editor in step 3, on their Progress screen.
+   - **Only on the admin's project page** (since 9 Nov): project and construction managers send the weekly report but don't see the editor or the figures in the app.
 2. **The weekly report (built 6 Nov):**
    - **The question:** a new "Earned value (% per work package)" question type (`earnedValue`). Its answer is `{ packageId: { pct, note? } }`, with no money. It's in the form editor and the Excel form sheet. Procore's daily log leaves it out.
    - **The starter form:** "Earned value report" (`earned-value-report`), with Progress (earned value) and a Catch-up plan (text).
@@ -49,7 +49,7 @@ Each project gets a simple earned value plan. The project manager reports progre
    - **The local seed** adds the form, last week's figures and an open report for Pat, the project manager.
    - **Tests:** the snapshot maths and missing notes in shared; the whole report → snapshot → XP flow in functions; who reads snapshots in the rules.
 3. **Seeing it (built 7 Nov):**
-   - **Where:** a Progress tab for project managers (their projects) and construction managers (all projects), and the "Earned value" section on the admin's Company → project page. Both use `apps/web/src/progress/ProjectProgress.tsx`.
+   - **Where:** the "Earned value" section on the admin's Company → project page (`apps/web/src/progress/ProjectProgress.tsx`). A work role with the admin tick sees it under Admin. The worker app had a Progress tab until 9 Nov; it was taken out to keep the app about tasks, XP and streaks.
    - **The figures** are as at the last report: the current plan valued at that day with that report's %s (`evStatus`), shown as % done against the plan's %, schedule in words with SPI, earned value and SV, and a rough forecast finish (`forecastFinish`: the plan's length ÷ SPI, from its start).
    - **The chart:** the plan line (`plannedCurve`, weekly from start to finish) against each report's earned value, as % of the budget, with today marked. Drawn as plain SVG, no chart library.
    - **Work packages:** a bar for % done with a mark at the planned %, earned of budget, and how far ahead or behind; sorted in plan order or most behind first.
@@ -60,7 +60,7 @@ Each project gets a simple earned value plan. The project manager reports progre
    - **Data:** `orgs/{orgId}/dashboard/earnedValue`, one entry per project: the plan line and the last 52 reports as % of the budget, % done and planned at the last report, SPI and forecast finish. No money, because paired TVs read it. `evDashboardEntry` in shared builds it.
    - **Kept up to date** by `refreshEvDashboard` (functions/src/earnedValue.ts) after each report, each plan save and each deleted project. A plan with no packages leaves the dashboard.
    - **Rules:** read by admins and the company's paired TVs, like `dashboard/live`; only functions write it.
-   - **The tile** (`apps/web/src/dashboard/EvTile.tsx`): one per project, taking turns with the spotlight and charts in the big tile, the slides and the All tiles cell; stacked on a phone. A TV can leave it out ("Earned value" in its tiles). The chart is shared with the Progress screen (`progress/EvLines.tsx`).
+   - **The tile** (`apps/web/src/dashboard/EvTile.tsx`): one per project, taking turns with the spotlight and charts in the big tile, the slides and the All tiles cell; stacked on a phone. A TV can leave it out ("Earned value" in its tiles). The chart is shared with the project page (`progress/EvLines.tsx`).
 3c. **From Procore (built 7 Nov, tested against a stand-in only):**
    - **The button:** "Import from Procore" (later "Update from Procore") in the plan editor, shown when the company's Procore link has this project matched. Project and construction managers may now read `connections/procore` (no secrets in it) to know that; only the admin still changes it.
    - **`procoreBudget`** (functions/src/procore.ts): for the same people who can save the plan, not in the demo. It reads the project's budget views and picks the standard one, then its detail rows (`/rest/v1.0/budget_views/{id}/detail_rows`). Lines are added up per cost code (labour, materials and so on together). The budget is the revised budget: Procore's `revised_budget` column when the view has it, else original + budget modifications + approved COs. Cost codes with nothing on them are left out and counted. Dates come from Advanced Forecasting (`/rest/v2.0/companies/{c}/projects/{p}/advanced_forecastings/rows`) when it's set up: a cost code runs from its earliest line's start to its latest's finish, or has no dates if any line lacks them. The currency is Procore's.

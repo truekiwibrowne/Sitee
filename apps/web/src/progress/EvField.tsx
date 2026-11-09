@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { collection, limit, orderBy, query } from 'firebase/firestore';
 import { EV_JUMP_POINTS, EV_NOTE_MAX, evMissingNotes, evPlanSchema, evSnapshotSchema, localDateIn, paths, plannedShare, type EvAnswer } from '@site-streak/shared';
 import { db } from '../lib/firebase';
@@ -85,17 +85,7 @@ export function EvField({
                 </span>
               </span>
               <label className="flex shrink-0 items-center gap-1 font-black">
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  max={100}
-                  step={5}
-                  aria-label={`${p.code} ${p.name}, % complete`}
-                  className={`${inputClass} w-20 text-right`}
-                  value={pct}
-                  onChange={(e) => set(p.id, { pct: Math.max(0, Math.min(100, Math.round(Number(e.target.value) || 0))) })}
-                />
+                <PctInput label={`${p.code} ${p.name}, % complete`} value={pct} onChange={(n) => set(p.id, { pct: n })} />
                 %
               </label>
             </div>
@@ -118,5 +108,33 @@ export function EvField({
       })}
       {blocked && <p className="text-sm font-bold text-coral-shadow">Add a note for each % that went down.</p>}
     </div>
+  );
+}
+
+/**
+ * A whole-number % from 0 to 100. Typed as text so the box can be cleared while editing (an empty
+ * box counts as 0 but stays empty until you leave it) and never shows a leading zero like "065".
+ */
+function PctInput({ label, value, onChange }: { label: string; value: number; onChange: (pct: number) => void }) {
+  // What's being typed, while the box has focus; otherwise it shows the value.
+  const [text, setText] = useState<string | null>(null);
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      pattern="[0-9]*"
+      maxLength={3}
+      aria-label={label}
+      className={`${inputClass.replace('w-full', 'w-20')} text-right`}
+      value={text ?? String(value)}
+      onFocus={(e) => e.target.select()}
+      onChange={(e) => {
+        const digits = e.target.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+        const n = digits === '' ? 0 : Math.min(100, Number(digits));
+        setText(digits === '' ? '' : String(n));
+        onChange(n);
+      }}
+      onBlur={() => setText(null)}
+    />
   );
 }

@@ -1,8 +1,8 @@
 import { daysBetween } from '@site-streak/shared';
 
 // The earned value chart (docs/EARNED_VALUE.md): the plan line against each report's earned
-// value, both as % of the budget, with today marked. Used on the Progress screen and the
-// company dashboard. Plain SVG.
+// value, both as % of the budget, with today marked. Used on the admin's project page and
+// the company dashboard. Plain SVG.
 
 type Point = { date: string; pct: number };
 

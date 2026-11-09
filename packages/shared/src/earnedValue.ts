@@ -296,7 +296,7 @@ export function buildEvSnapshot(plan: Pick<EvPlan, 'packages'>, answer: EvAnswer
 export const isEvAnswer = (value: unknown): value is EvAnswer => !!value && typeof value === 'object' && !Array.isArray(value);
 
 // ---- Seeing it (step 3) -----------------------------------------------------------------------
-// The Progress screen: where the project stands at the last report, the plan line and the
+// The earned value view (admin's project page): where the project stands at the last report, the plan line and the
 // reports over time, and a rough forecast finish.
 
 const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);
@@ -381,7 +381,7 @@ export function evDashboardEntry(plan: Pick<EvPlan, 'packages'>, reports: Pick<E
     start: span.start,
     finish: span.finish,
     asOf,
-    // Exact, so the dashboard rounds the same way as the Progress screen.
+    // Exact, so the dashboard rounds the same way as the project page.
     donePct: (status.ev / bac) * 100,
     plannedPct: (status.pv / bac) * 100,
     spi: status.spi === null ? null : Math.round(status.spi * 1000) / 1000,

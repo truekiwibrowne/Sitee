@@ -22,8 +22,8 @@ import { EvLegend, EvLines } from './EvLines';
 
 // A project's earned value at a glance (docs/EARNED_VALUE.md, step 3): where it stands at the
 // last report, the plan line against the reports over time, a rough forecast finish, and each
-// work package. Only admins, construction managers and the project's project managers get here
-// (the rules stop anyone else reading the plan or the snapshots).
+// work package. On the admin's project page only (Company → project); the worker app stays about
+// the day's tasks, XP and streak.
 
 /** Short money for cards and the chart: "UGX 868M". */
 function shortMoney(amount: number, currency: string) {

@@ -104,7 +104,7 @@ function PackageForm({ initial, zones, onSave, onCancel, onRemove }: { initial: 
   );
 }
 
-/** `onDone`: a way back to the Progress view, offered once nothing is left unsaved. */
+/** `onDone`: a way back to the earned value view, offered once nothing is left unsaved. */
 export function EvPlanEditor({
   orgId,
   projectId,
