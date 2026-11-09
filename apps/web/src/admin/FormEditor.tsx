@@ -3,15 +3,10 @@ import { deleteField, doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import {
   CATEGORY_LABEL,
   FORM_CATEGORIES,
-  FREQUENCIES,
-  FREQUENCY_LABEL,
   fieldIdFor,
   paths,
-  ROLE_LABEL,
-  ROLES,
   templateBodySchema,
   type FieldType,
-  type Project,
   type TemplateBody,
   type TemplateField,
 } from '@site-streak/shared';
@@ -22,9 +17,9 @@ import { ProcoreFormSetting } from './Connections';
 import { Button } from '../ui/Button';
 import { Check, ErrorNote, inputClass, Select, TextField } from '../ui/Field';
 
-// Admin: build or change a form, who fills it in, on which projects, and when.
+// Admin: build or change a form: what the work is (questions, XP, who checks it). Who does it,
+// where and how often is set in Assign.
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const FIELD_TYPES: { type: FieldType; label: string }[] = [
   { type: 'pickList', label: 'Pick from a list' },
   { type: 'number', label: 'Number' },
@@ -38,8 +33,9 @@ export const BLANK_FORM: TemplateBody = {
   category: 'other',
   role: 'foreman',
   projectIds: [],
-  frequency: 'workday',
-  dueTimes: ['17:00'],
+  // Who does it and how often is set in Assign (a job), not on the form.
+  frequency: 'onDemand',
+  dueTimes: [],
   weekdays: [],
   monthDays: [],
   yearDates: [],
@@ -133,117 +129,6 @@ function FieldEditor({ field, onChange, onMove, onRemove, first, last }: { field
   );
 }
 
-/** Which projects a form runs on. `allowAll` off (construction managers): only their own projects. */
-export function ProjectsSection({ projectIds, projects, onChange, allowAll = true }: { projectIds: string[]; projects: (Project & { id: string })[]; onChange: (ids: string[]) => void; allowAll?: boolean }) {
-  return (
-    <Section title="Projects">
-      {allowAll && (
-        <Check checked={projectIds.length === 0} onChange={(all) => onChange(all ? [] : projects.slice(0, 1).map((p) => p.id))}>
-          Every project
-        </Check>
-      )}
-      {(projectIds.length > 0 || !allowAll) &&
-        projects.map((p) => (
-          <Check key={p.id} checked={projectIds.includes(p.id)} onChange={() => onChange(toggle(projectIds, p.id))}>
-            <span className="font-normal">{p.name}</span>
-          </Check>
-        ))}
-    </Section>
-  );
-}
-
-type SetBody = <K extends keyof TemplateBody>(key: K, value: TemplateBody[K]) => void;
-
-/** How often a form runs and when it's due. */
-export function WhenSection({ form, set }: { form: TemplateBody; set: SetBody }) {
-  const scheduled = form.frequency !== 'onDemand';
-  return (
-    <Section title="When">
-      <Select label="How often" value={form.frequency} options={FREQUENCIES.map((f) => ({ value: f, label: FREQUENCY_LABEL[f] }))} onChange={(v) => set('frequency', v)} />
-      {form.frequency === 'weekly' && (
-        <div className="flex flex-wrap gap-1.5" aria-label="Days of the week">
-          {WEEKDAYS.map((d, i) => (
-            <Chip key={d} on={form.weekdays.includes(i)} onClick={() => set('weekdays', toggle(form.weekdays, i).sort())}>
-              {d}
-            </Chip>
-          ))}
-        </div>
-      )}
-      {form.frequency === 'monthly' && (
-        <div className="grid grid-cols-7 gap-1.5" aria-label="Days of the month">
-          {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
-            <Chip key={d} on={form.monthDays.includes(d)} onClick={() => set('monthDays', toggle(form.monthDays, d).sort((a, b) => a - b))}>
-              {d}
-            </Chip>
-          ))}
-          <p className="col-span-7 text-xs text-muted">31 means the last day in shorter months.</p>
-        </div>
-      )}
-      {form.frequency === 'yearly' && (
-        <div className="flex flex-col gap-2">
-          {form.yearDates.map((md, i) => (
-            <div key={i} className="flex gap-2">
-              <input
-                type="date"
-                aria-label="Date in the year"
-                className={inputClass}
-                value={`2026-${md}`}
-                onChange={(e) => set('yearDates', form.yearDates.map((x, j) => (j === i ? e.target.value.slice(5) : x)))}
-              />
-              <button type="button" className="min-h-11 px-2 text-sm font-bold text-coral-shadow underline" onClick={() => set('yearDates', form.yearDates.filter((_, j) => j !== i))}>
-                Remove
-              </button>
-            </div>
-          ))}
-          <Button variant="ghost" caps={false} onClick={() => set('yearDates', [...form.yearDates, '01-15'])}>
-            + Add a date
-          </Button>
-        </div>
-      )}
-      {form.frequency === 'once' && (
-        <input type="date" aria-label="Date" className={inputClass} value={form.onceDate ?? ''} onChange={(e) => set('onceDate', e.target.value || null)} />
-      )}
-      {scheduled && (
-        <div className="flex flex-col gap-2">
-          <span className="text-sm">Due by (project time). Add more times to do it several times a day.</span>
-          {form.dueTimes.map((t, i) => (
-            <div key={i} className="flex gap-2">
-              <input
-                type="time"
-                aria-label={`Due time ${i + 1}`}
-                className={inputClass}
-                value={t}
-                onChange={(e) => set('dueTimes', form.dueTimes.map((x, j) => (j === i ? e.target.value : x)))}
-              />
-              <button type="button" className="min-h-11 px-2 text-sm font-bold text-coral-shadow underline" onClick={() => set('dueTimes', form.dueTimes.filter((_, j) => j !== i))}>
-                Remove
-              </button>
-            </div>
-          ))}
-          {form.dueTimes.length < 12 && (
-            <Button variant="ghost" caps={false} onClick={() => set('dueTimes', [...form.dueTimes, '12:00'])}>
-              + Add a due time
-            </Button>
-          )}
-          {form.dueTimes.length === 0 && <p className="text-xs text-muted">No due time: it can be done any time that day.</p>}
-        </div>
-      )}
-      {!scheduled && <p className="text-sm text-muted">A site manager assigns it when it’s needed (for example, a hold point when the rebar is ready).</p>}
-    </Section>
-  );
-}
-
-/** What's missing from a form's schedule, if anything. */
-export function scheduleProblem(f: TemplateBody): string | null {
-  return (
-    (f.frequency === 'weekly' && !f.weekdays.length && 'Pick at least one day of the week.') ||
-    (f.frequency === 'monthly' && !f.monthDays.length && 'Pick at least one day of the month.') ||
-    (f.frequency === 'yearly' && !f.yearDates.length && 'Add at least one date in the year.') ||
-    (f.frequency === 'once' && !f.onceDate && 'Pick the date.') ||
-    null
-  );
-}
-
 /** Drops schedule parts that don't apply to the chosen frequency. */
 export function tidySchedule<T extends TemplateBody>(f: T): T {
   const scheduled = f.frequency !== 'onDemand';
@@ -258,7 +143,7 @@ export function tidySchedule<T extends TemplateBody>(f: T): T {
 }
 
 /** `formId` is null for a blank form; a starter keeps its own id but is still new. */
-export function FormEditor({ orgId, formId, isNew, initial, projects, onDone }: { orgId: string; formId: string | null; isNew: boolean; initial: TemplateBody; projects: (Project & { id: string })[]; onDone: () => void }) {
+export function FormEditor({ orgId, formId, isNew, initial, onDone }: { orgId: string; formId: string | null; isNew: boolean; initial: TemplateBody; onDone: () => void }) {
   const [form, setForm] = useState<TemplateBody>(initial);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -281,8 +166,6 @@ export function FormEditor({ orgId, formId, isNew, initial, projects, onDone }: 
     }
   }
   const set = <K extends keyof TemplateBody>(key: K, value: TemplateBody[K]) => setForm((f) => ({ ...f, [key]: value }));
-  const scheduled = form.frequency !== 'onDemand';
-
   function setField(i: number, field: TemplateField) {
     set('fields', form.fields.map((f, j) => (j === i ? field : f)));
   }
@@ -297,12 +180,13 @@ export function FormEditor({ orgId, formId, isNew, initial, projects, onDone }: 
   }
 
   async function save() {
-    // Tidy choices, and drop schedule parts that don't apply to the chosen frequency.
+    // Tidy choices. A new form has no schedule of its own: it's given out in Assign. (Forms from
+    // before 9 Nov 2026 keep theirs until the hourly job has moved it to Assign.)
     const tidy: TemplateBody = tidySchedule({
       ...form,
+      ...(isNew ? { frequency: 'onDemand' as const, dueTimes: [], projectIds: [] } : {}),
       name: form.name.trim(),
       fields: form.fields.map((f) => (f.type === 'pickList' ? { ...f, options: f.options.map((o) => o.trim()).filter(Boolean) } : f)),
-      countsForStreak: form.countsForStreak && scheduled && form.dueTimes.length > 0,
       // Only numbers still on the form fill Manpower; with no reviewer it goes when it's sent.
       procore: form.procore && {
         ...form.procore,
@@ -311,7 +195,7 @@ export function FormEditor({ orgId, formId, isNew, initial, projects, onDone }: 
       },
     });
     const parsed = templateBodySchema.safeParse(tidy);
-    const missing = scheduleProblem(tidy) || (tidy.fields.length === 0 && 'Add at least one question.');
+    const missing = tidy.fields.length === 0 && 'Add at least one question.';
     if (!parsed.success || missing) {
       const issue = parsed.success ? null : parsed.error.issues[0];
       setError(missing || (issue ? `${issue.path.join(' › ') || 'Form'}: ${issue.message}` : 'Check the form.'));
@@ -347,7 +231,7 @@ export function FormEditor({ orgId, formId, isNew, initial, projects, onDone }: 
       </button>
       <div className="flex items-end justify-between gap-2">
         <h1 className="text-3xl font-black">{isNew ? 'New form' : 'Edit form'}</h1>
-        <button type="button" onClick={() => void downloadFormExcel(form, projects)} className="min-h-11 text-sm font-bold text-muted underline">
+        <button type="button" onClick={() => void downloadFormExcel(form)} className="min-h-11 text-sm font-bold text-muted underline">
           Download as Excel
         </button>
       </div>
@@ -356,7 +240,6 @@ export function FormEditor({ orgId, formId, isNew, initial, projects, onDone }: 
         <TextField label="Form name" value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="e.g. Scaffold inspection" />
         <Select label="Type" value={form.category} options={FORM_CATEGORIES.filter((c) => c !== 'lesson').map((c) => ({ value: c, label: CATEGORY_LABEL[c] }))} onChange={(v) => set('category', v)} />
         <TextField label="Standard reference (optional)" value={form.standardRef ?? ''} onChange={(e) => set('standardRef', e.target.value || undefined)} placeholder="e.g. ISO 45001 §9.1.1" />
-        <Select label="Filled in by" value={form.role} options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }))} onChange={(v) => set('role', v)} />
         <div className="grid grid-cols-2 gap-2">
           <TextField label="XP" type="number" min={0} max={500} value={form.xp} onChange={(e) => set('xp', Math.max(0, Number(e.target.value) || 0))} />
           <Select
@@ -376,13 +259,10 @@ export function FormEditor({ orgId, formId, isNew, initial, projects, onDone }: 
           Can be done early (before its day)
         </Check>
         <Check checked={form.active} onChange={(v) => set('active', v)}>
-          Switched on (creates tasks)
+          Switched on (its jobs in Assign make tasks)
         </Check>
+        <p className="-mt-1 text-sm text-muted">Who does it, where and how often is set in Assign: give it to a person or to everyone in a role, once or repeating.</p>
       </Section>
-
-      <ProjectsSection projectIds={form.projectIds} projects={projects} onChange={(ids) => set('projectIds', ids)} />
-
-      <WhenSection form={form} set={set} />
 
       <Section title={`Questions (${form.fields.length})`}>
         {form.fields.map((f, i) => (

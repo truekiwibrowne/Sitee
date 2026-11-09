@@ -12,7 +12,12 @@ export const REPEAT_LABEL: Record<Repeat, string> = {
   workday: 'Every work day (Mon–Sat)',
   weekly: 'Weekly',
   monthly: 'Monthly',
+  monthlyWeekday: 'Monthly on a weekday',
+  yearly: 'Yearly',
 };
+
+/** "2nd Tue", "last Fri": week of the month (1–4, 5 = last) and weekday, for monthlyWeekday. */
+export const WEEK_OF_MONTH_LABEL = ['', '1st', '2nd', '3rd', '4th', 'last'] as const;
 
 export const ASSIGN_COLUMNS = ['Person', 'Form', 'Where', 'Start date', 'End date', 'Repeat', 'Days', 'Due time'];
 /** Most rows one upload can have. */
@@ -60,13 +65,16 @@ export function assignRowsFromSheet(sheetRows: string[][], lists: Lists): { rows
     if (!repeat) problems.push(`${at}: repeat “${repeatText}” isn’t one of the choices.`);
 
     if (!isDate(from)) problems.push(`${at}: start date should look like 2026-11-30.`);
-    if (repeat && repeat !== 'once') {
-      if (!isDate(to)) problems.push(`${at}: a repeating job needs an end date, like 2026-12-31.`);
+    // A repeating job runs until its end date, or until it's stopped if that's left blank.
+    if (repeat && repeat !== 'once' && to) {
+      if (!isDate(to)) problems.push(`${at}: end date should look like 2026-12-31 (or leave it blank).`);
       else if (isDate(from) && to < from) problems.push(`${at}: the end date is before the start date.`);
     }
 
     let weekdays: number[] = [];
     let monthDays: number[] = [];
+    let weekOfMonth: number | null = null;
+    let yearDates: string[] = [];
     const parts = days.split(/[,;]/).map((d) => d.trim()).filter(Boolean);
     if (repeat === 'weekly') {
       weekdays = parts.flatMap((d) => {
@@ -80,6 +88,18 @@ export function assignRowsFromSheet(sheetRows: string[][], lists: Lists): { rows
       monthDays = parts.map(Number);
       if (parts.length === 0 || monthDays.some((n) => !Number.isInteger(n) || n < 1 || n > 31)) problems.push(`${at}: say which days of the month, e.g. 1, 15 (31 = last day).`);
     }
+    if (repeat === 'monthlyWeekday') {
+      // e.g. "2nd Tue" or "last Fri".
+      const [nth = '', dayName = ''] = days.split(/\s+/);
+      weekOfMonth = WEEK_OF_MONTH_LABEL.findIndex((w, n) => n > 0 && same(w, nth));
+      const weekday = WEEKDAY_NAMES.findIndex((w) => same(w, dayName.slice(0, 3)));
+      if (weekOfMonth < 1 || weekday < 0) problems.push(`${at}: say which week and day, e.g. 2nd Tue or last Fri.`);
+      else weekdays = [weekday];
+    }
+    if (repeat === 'yearly') {
+      yearDates = parts;
+      if (parts.length === 0 || parts.some((d) => !/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(d))) problems.push(`${at}: say which dates, month-day, e.g. 01-15, 07-15.`);
+    }
     if (dueTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(dueTime)) problems.push(`${at}: due time should be 24-hour, like 14:30.`);
 
     if (problems.length === before && who && theForm && place && repeat) {
@@ -90,10 +110,12 @@ export function assignRowsFromSheet(sheetRows: string[][], lists: Lists): { rows
         projectId: place.projectId,
         zoneId: place.zoneId,
         from,
-        to: repeat === 'once' ? null : to,
+        to: repeat === 'once' || !to ? null : to,
         repeat,
         weekdays: [...new Set(weekdays)].sort(),
         monthDays: [...new Set(monthDays)].sort((a, b) => a - b),
+        weekOfMonth: repeat === 'monthlyWeekday' ? weekOfMonth : null,
+        yearDates: [...new Set(yearDates)].sort(),
         dueTime: dueTime || null,
       });
     }

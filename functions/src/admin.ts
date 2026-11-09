@@ -1,6 +1,7 @@
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
+import { fillNow } from './jobs.js';
 import {
   DEFAULT_TEMPLATES,
   invitePath,
@@ -229,6 +230,8 @@ export const claimInvite = onCall(async (request) => {
     return { orgId: invite.orgId, role: invite.role };
   });
   await getAuth().setCustomUserClaims(me.uid, joined);
+  // Their path starts today, not after midnight: the rest of today's and this month's tasks.
+  await fillNow(joined.orgId, { userId: me.uid });
   return { orgId: joined.orgId, already: false };
 });
 
@@ -251,6 +254,8 @@ export async function updateMemberFor(admin: { uid: string; orgId: string }, dat
   // changes (AuthProvider), so the new claims must already be in place by then.
   await getAuth().setCustomUserClaims(uid, { orgId: admin.orgId, role: data.role, ...(alsoAdmin ? { admin: true } : {}) });
   await ref.update({ role: data.role, admin: alsoAdmin, ...places });
+  // A new role or project counts from today: the jobs that now apply to them, made straight away.
+  await fillNow(admin.orgId, { userId: uid });
   return { uid };
 }
 

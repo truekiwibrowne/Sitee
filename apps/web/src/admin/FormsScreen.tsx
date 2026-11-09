@@ -2,11 +2,8 @@ import { useRef, useState } from 'react';
 import { collection } from 'firebase/firestore';
 import {
   CATEGORY_LABEL,
-  FREQUENCY_LABEL,
-  formatTimeOfDay,
   paths,
-  projectSchema,
-  ROLE_LABEL,
+  scheduleSchema,
   STARTER_FORMS,
   taskTemplateSchema,
   templateBodySchema,
@@ -25,27 +22,15 @@ import { downloadFormExcel, readFormExcel } from './formExcel';
 // Admin: the Tasks tab. Everything people do on their path: forms (toolbox talks, inspections,
 // audits…, with the starter library) and lessons (a video and a quiz).
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
-
-/** e.g. "Weekly · Mon, Thu · 10 am" */
-function scheduleSummary(t: TemplateBody): string {
-  const days =
-    t.frequency === 'weekly' ? t.weekdays.map((d) => WEEKDAYS[d]).join(', ')
-    : t.frequency === 'monthly' ? t.monthDays.map(ordinal).join(', ')
-    : t.frequency === 'yearly' ? t.yearDates.join(', ')
-    : t.frequency === 'once' ? t.onceDate
-    : null;
-  const label = t.frequency === 'workday' ? 'Every work day' : FREQUENCY_LABEL[t.frequency].replace(' (assigned by hand)', '');
-  return [label, days, t.dueTimes.map(formatTimeOfDay).join(', ')].filter(Boolean).join(' · ');
-}
+/** e.g. "In Assign: 2 jobs" — forms say what the work is; Assign gives it out. */
+const jobsLine = (n: number) => (n === 0 ? 'Not given out yet: assign it in Assign' : `In Assign: ${n} ${n === 1 ? 'job' : 'jobs'}`);
 
 type Editing = { id: string | null; isNew: boolean; body: TemplateBody } | 'pick' | null;
 type EditingLesson = { id: string | null; body: TemplateBody } | null;
 
 export function FormsScreen({ orgId }: { orgId: string }) {
   const { data: forms } = useQueryData(collection(db, paths.taskTemplates(orgId)), `${orgId}/templates`, taskTemplateSchema);
-  const { data: projects } = useQueryData(collection(db, paths.projects(orgId)), `${orgId}/projects`, projectSchema);
+  const { data: jobs } = useQueryData(collection(db, paths.schedules(orgId)), `${orgId}/schedules/all`, scheduleSchema);
   const [editing, setEditing] = useState<Editing>(null);
   const [lesson, setLesson] = useState<EditingLesson>(null);
   const [assigning, setAssigning] = useState<string | null>(null);
@@ -59,7 +44,7 @@ export function FormsScreen({ orgId }: { orgId: string }) {
     if (!file) return;
     setReading(true);
     setProblems([]);
-    const { form, problems } = await readFormExcel(file, projects);
+    const { form, problems } = await readFormExcel(file);
     setReading(false);
     if (fileInput.current) fileInput.current.value = '';
     if (form) setEditing({ id: null, isNew: true, body: form });
@@ -70,10 +55,8 @@ export function FormsScreen({ orgId }: { orgId: string }) {
     return (
       <LessonEditor
         orgId={orgId}
-        role="admin"
         formId={lesson.id}
         initial={lesson.body}
-        projects={projects}
         onDone={() => {
           setLesson(null);
           setEditing(null);
@@ -82,11 +65,10 @@ export function FormsScreen({ orgId }: { orgId: string }) {
     );
   }
   if (editing && editing !== 'pick') {
-    return <FormEditor orgId={orgId} formId={editing.id} isNew={editing.isNew} initial={editing.body} projects={projects} onDone={() => setEditing(null)} />;
+    return <FormEditor orgId={orgId} formId={editing.id} isNew={editing.isNew} initial={editing.body} onDone={() => setEditing(null)} />;
   }
 
-  const projectNames = (t: TaskTemplate) =>
-    t.projectIds.length === 0 ? 'All projects' : t.projectIds.map((id) => projects.find((p) => p.id === id)?.name).filter(Boolean).join(', ');
+  const jobsFor = (formId: string) => jobs.filter((j) => j.formId === formId).length;
   const shown = forms.filter((f) => !f.deleted && !f.lesson);
   const lessons = forms.filter((f) => !f.deleted && f.lesson);
   const used = new Set(shown.map((f) => f.id));
@@ -96,7 +78,7 @@ export function FormsScreen({ orgId }: { orgId: string }) {
   return (
     <div className="flex flex-col gap-5 px-5 pt-[max(20px,env(safe-area-inset-top))] pb-8">
       <h1 className="text-3xl font-black">Tasks</h1>
-      <p className="text-muted">Everything people do on their path. Each runs on the projects you pick, for one role, on the days and times you set, or when you assign it.</p>
+      <p className="text-muted">What the work is: the questions, the XP and who checks it. Give it to people in Assign: one person or everyone in a role, once or repeating.</p>
 
       <div className="grid grid-cols-2 gap-2">
         <Button caps={false} onClick={() => setEditing('pick')}>
@@ -123,7 +105,7 @@ export function FormsScreen({ orgId }: { orgId: string }) {
             className="hidden"
             onChange={(e) => void upload(e.target.files?.[0])}
           />
-          <button type="button" onClick={() => void downloadFormExcel(BLANK_FORM, projects)} className="min-h-11 self-start text-sm font-bold text-muted underline">
+          <button type="button" onClick={() => void downloadFormExcel(BLANK_FORM)} className="min-h-11 self-start text-sm font-bold text-muted underline">
             Download the Excel template
           </button>
           {problems.length > 0 && (
@@ -147,7 +129,7 @@ export function FormsScreen({ orgId }: { orgId: string }) {
               >
                 <span className="font-black">{starter.name}</span>
                 <span className="text-sm text-muted">
-                  {CATEGORY_LABEL[starter.category]} · {ROLE_LABEL[starter.role]}
+                  {CATEGORY_LABEL[starter.category]}
                   {starter.standardRef ? ` · ${starter.standardRef}` : ''}
                 </span>
               </button>
@@ -197,10 +179,9 @@ export function FormsScreen({ orgId }: { orgId: string }) {
                 {!f.active && <span className="ml-2 text-sm font-bold text-muted">off</span>}
               </span>
               <span className="text-sm text-muted">
-                {CATEGORY_LABEL[f.category]} · {ROLE_LABEL[f.role]} · {f.xp} XP
+                {CATEGORY_LABEL[f.category]} · {f.xp} XP · {f.reviewRule === 'none' ? 'nobody checks it' : 'checked by the role above'}
               </span>
-              <span className="text-sm text-muted">{scheduleSummary(f)}</span>
-              <span className="text-sm text-muted">{projectNames(f)}</span>
+              <span className="text-sm text-muted">{jobsLine(jobsFor(f.id))}</span>
               {f.standardRef && <span className="text-xs font-bold text-teal-shadow">{f.standardRef}</span>}
             </button>
           </li>
@@ -212,7 +193,7 @@ export function FormsScreen({ orgId }: { orgId: string }) {
 
       {kind === 'lessons' && (
         <>
-          <p className="-mt-2 text-sm text-muted">A YouTube or Vimeo video and a quiz, marked automatically. Assign them by hand, or set them to repeat (e.g. a yearly refresher).</p>
+          <p className="-mt-2 text-sm text-muted">A YouTube or Vimeo video and a quiz, marked automatically. Give them out in Assign, once or repeating (e.g. a yearly refresher), or to a group below.</p>
           {lessons.length === 0 && <p className="text-muted">No lessons yet. Press New lesson to make the first.</p>}
           <ul className="grid gap-2 lg:grid-cols-2">
         {lessons.map((f) => (
@@ -227,10 +208,9 @@ export function FormsScreen({ orgId }: { orgId: string }) {
                 {!f.active && <span className="ml-2 text-sm font-bold text-muted">off</span>}
               </span>
               <span className="text-sm text-muted">
-                {[f.role, ...f.alsoRoles].map((r) => ROLE_LABEL[r]).join(', ')} · {f.lesson!.questions.length} {f.lesson!.questions.length === 1 ? 'question' : 'questions'} · up to {f.xp} XP
+                {f.lesson!.questions.length} {f.lesson!.questions.length === 1 ? 'question' : 'questions'} · up to {f.xp} XP
               </span>
-              <span className="text-sm text-muted">{scheduleSummary(f)}</span>
-              <span className="text-sm text-muted">{projectNames(f)}</span>
+              <span className="text-sm text-muted">{jobsLine(jobsFor(f.id))}</span>
             </button>
             {assigning === f.id ? (
               <div className="mt-2">

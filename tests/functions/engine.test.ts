@@ -527,7 +527,9 @@ describe('assigning tasks', () => {
     await db().doc(`${paths.taskTemplates(orgId)}/lesson-height`).set(lesson);
     const taught = await assignTask.run(as(uid('siteManager'), 'siteManager', orgId, { ...job(uid), formId: 'lesson-height' }));
     expect(await get(`${paths.tasks(orgId)}/${taught.taskId}`)).toMatchObject({ templateId: 'lesson-height', assigneeId: uid('foreman') });
-    await expect(assignTask.run(as(uid('projectManager'), 'projectManager', orgId, { ...job(uid), formId: 'site-walk' }))).rejects.toThrow(/different role/);
+    // Forms aren't tied to a role any more: any form can go to anyone you can assign to.
+    const walk = await assignTask.run(as(uid('projectManager'), 'projectManager', orgId, { ...job(uid), formId: 'site-walk' }));
+    expect(await get(`${paths.tasks(orgId)}/${walk.taskId}`)).toMatchObject({ templateId: 'site-walk', assigneeId: uid('foreman') });
   });
 
   it('refuses: foremen assigning, zones you don’t cover, and past days', async () => {
@@ -566,7 +568,7 @@ describe('bulk assigning (the Excel sheet)', () => {
     const result = await assignBulk.run(as(uid('siteManager'), 'siteManager', orgId, { rows }));
     const daysLeft = (Date.parse(end) - Date.parse(today())) / 86_400_000 + 1;
     expect(result).toEqual({ problems: [], schedules: 1, tasks: 1 + daysLeft });
-    const schedules = await db().collection(paths.schedules(orgId)).get();
+    const schedules = await db().collection(paths.schedules(orgId)).where('assigneeId', '==', uid('foreman')).get();
     expect(schedules.docs[0]!.data()).toMatchObject({ assigneeId: uid('foreman'), assignedById: uid('siteManager'), repeat: 'daily', dueTime: '15:00' });
 
     const firstOfNext = addDays(end, 1);
@@ -578,7 +580,7 @@ describe('bulk assigning (the Excel sheet)', () => {
   it('cancelling a repeating job removes it and its tasks still to do; done ones stay', async () => {
     const { orgId, uid } = await seedOrg();
     await assignBulk.run(as(uid('siteManager'), 'siteManager', orgId, { rows: [row({ assigneeId: uid('foreman'), repeat: 'daily', to: addDays(today(), 60) })] }));
-    const scheduleId = (await db().collection(paths.schedules(orgId)).get()).docs[0]!.id;
+    const scheduleId = (await db().collection(paths.schedules(orgId)).where('assigneeId', '==', uid('foreman')).get()).docs[0]!.id;
     const todays = `${paths.tasks(orgId)}/${scheduleTaskId(today(), scheduleId, '10:00', 'zone-a', uid('foreman'))}`;
     await db().doc(todays).update({ status: 'reviewed' });
 
@@ -589,14 +591,64 @@ describe('bulk assigning (the Excel sheet)', () => {
     expect((await db().collection(paths.tasks(orgId)).where('scheduleId', '==', scheduleId).get()).docs.map((d) => d.ref.path)).toEqual([todays]);
   });
 
+  it('an admin gives a job to everyone in a role: their tasks today (still to come) and to month end', async () => {
+    const { orgId, uid } = await seedOrg();
+    const asAdmin = (data: Record<string, unknown>) => as(uid('admin'), 'admin', orgId, data);
+    const late = '23:59';
+    const result = await assignBulk.run(
+      asAdmin({ rows: [row({ assigneeId: null, role: 'foreman', projectId: null, zoneId: null, formId: 'rebar-hold-point', repeat: 'workday', dueTime: late })] }),
+    );
+    expect(result.problems).toEqual([]);
+    const job = (await db().collection(paths.schedules(orgId)).where('role', '==', 'foreman').where('formId', '==', 'rebar-hold-point').get()).docs[0]!;
+    expect(job.data()).toMatchObject({ assigneeId: null, role: 'foreman', projectId: null, assignedById: uid('admin'), repeat: 'workday', to: null });
+    const mine = await db().collection(paths.tasks(orgId)).where('scheduleId', '==', job.id).get();
+    expect(mine.docs.every((d) => d.get('assigneeId') === uid('foreman') && d.get('kind') === 'recurring')).toBe(true);
+    // One per zone Grace works, every work day left this month (today too, as 23:59 is still to come).
+    const zones = ((await get(`${paths.users(orgId)}/${uid('foreman')}`)).zoneIds as string[]).length;
+    const workDays = Array.from({ length: (Date.parse(monthEndOf(today())) - Date.parse(today())) / 86_400_000 + 1 }, (_, i) => addDays(today(), i)).filter((d) => new Date(`${d}T12:00:00Z`).getUTCDay() !== 0);
+    expect(mine.size).toBe(workDays.length * zones);
+
+    // Only admins hand out role jobs.
+    const pm = await assignBulk.run(as(uid('projectManager'), 'projectManager', orgId, { rows: [row({ assigneeId: null, role: 'foreman', zoneId: null })] }));
+    expect(pm.problems).toEqual(['Row 2: Only an admin can give a job to everyone in a role.']);
+  });
+
+  it('the 2nd Tuesday of the month, until stopped', async () => {
+    const { orgId, uid } = await seedOrg();
+    const start = `${today().slice(0, 8)}01`;
+    await assignBulk.run(as(uid('siteManager'), 'siteManager', orgId, { rows: [row({ assigneeId: uid('foreman'), repeat: 'monthlyWeekday', weekdays: [2], weekOfMonth: 2, from: today(), to: null, dueTime: null })] }));
+    const job = (await db().collection(paths.schedules(orgId)).where('assigneeId', '==', uid('foreman')).get()).docs[0]!;
+    expect(job.data()).toMatchObject({ repeat: 'monthlyWeekday', weekdays: [2], weekOfMonth: 2, to: null });
+    const tasks = (await db().collection(paths.tasks(orgId)).where('scheduleId', '==', job.id).get()).docs.map((d) => d.get('date') as string);
+    const secondTuesday = Array.from({ length: 7 }, (_, i) => addDays(start, 7 + i)).find((d) => new Date(`${d}T12:00:00Z`).getUTCDay() === 2)!;
+    expect(tasks).toEqual(secondTuesday >= today() ? [secondTuesday] : []);
+  });
+
+  it('a form that still has its own schedule becomes a role job; the tasks it made stay and are linked', async () => {
+    const { orgId, uid } = await seedOrg();
+    const monday = '2026-11-02';
+    const form = { ...STARTER_FORMS['site-walk'], name: 'Old walk', frequency: 'weekly', weekdays: [1], dueTimes: ['11:00'], role: 'siteManager', createdAt: Timestamp.now() };
+    await db().doc(`${paths.taskTemplates(orgId)}/old-walk`).set(form);
+    // A task its schedule made before the move, with the id forms used.
+    const madeBefore = `${paths.tasks(orgId)}/${recurringTaskId(monday, 'old-walk', '11:00', 'zone-a', uid('siteManager'))}`;
+    await db().doc(madeBefore).set({ kind: 'recurring', title: 'Old walk', templateId: 'old-walk', assigneeId: uid('siteManager'), assignedById: null, zoneId: 'zone-a', projectId: 'riverside', date: monday, dueAt: null, opensAt: null, status: 'open', doneOn: null, doneAt: null, dependsOn: [], parentTaskId: null, scheduleId: null, quiz: null, order: 10, xp: 30, submissionId: null, createdAt: Timestamp.now() });
+    await runHourlyTick(new Date(zonedTimeToUtc(monday, '06:00', DEMO_TIMEZONE)));
+    expect(await get(`${paths.schedules(orgId)}/f_old-walk_siteManager_all_1100`)).toMatchObject({ role: 'siteManager', projectId: null, repeat: 'weekly', weekdays: [1], dueTime: '11:00', assignedById: null });
+    expect(await get(`${paths.taskTemplates(orgId)}/old-walk`)).toMatchObject({ jobsMade: true });
+    expect(await get(madeBefore)).toMatchObject({ scheduleId: 'f_old-walk_siteManager_all_1100', status: 'open' });
+    // Next Monday's comes from the job, with the same kind of id.
+    expect(await get(`${paths.tasks(orgId)}/${recurringTaskId('2026-11-09', 'old-walk', '11:00', 'zone-a', uid('siteManager'))}`)).toMatchObject({ scheduleId: 'f_old-walk_siteManager_all_1100' });
+  });
+
   it('all or nothing: any row with a problem and nothing is saved', async () => {
     const { orgId, uid } = await seedOrg();
     const before = (await db().collection(paths.tasks(orgId)).get()).size;
+    const jobsBefore = (await db().collection(paths.schedules(orgId)).get()).size;
     const rows = [row({ assigneeId: uid('foreman') }), row({ line: 3, assigneeId: uid('foreman'), repeat: 'weekly', to: addDays(today(), 30) })];
     const result = await assignBulk.run(as(uid('siteManager'), 'siteManager', orgId, { rows }));
     expect(result).toEqual({ problems: ['Row 3: Say which days of the week.'], tasks: 0, schedules: 0 });
     expect((await db().collection(paths.tasks(orgId)).get()).size).toBe(before);
-    expect((await db().collection(paths.schedules(orgId)).get()).size).toBe(0);
+    expect((await db().collection(paths.schedules(orgId)).get()).size).toBe(jobsBefore);
     // Construction managers don't assign foremen.
     const cm = await assignBulk.run(as(uid('constructionManager'), 'constructionManager', orgId, { rows: [rows[0]] }));
     expect(cm.problems).toEqual(['Row 2: You can only assign tasks to the roles below you.']);
@@ -643,9 +695,10 @@ describe('lessons', () => {
     name: 'Working at height',
     category: 'lesson',
     role: 'siteManager',
-    projectIds: ['riverside'],
-    frequency: 'yearly',
-    yearDates: ['01-15'],
+    projectIds: [],
+    // Who takes it and how often is set in Assign.
+    frequency: 'onDemand',
+    yearDates: [],
     dueTimes: [],
     lesson: {
       videoUrl: 'https://youtu.be/dQw4w9WgXcQ',
@@ -676,12 +729,10 @@ describe('lessons', () => {
 
     // Every question needs a right answer that's one of its choices.
     await expect(saveLessonFor(cm, { formId, body: lessonBody(), correct: { q1: 0, q2: 3 } })).rejects.toThrow(/right answer/);
-    // Construction managers: only the roles they assign to, on their own projects, and their own lessons.
-    await expect(saveLessonFor(cm, { body: lessonBody({ role: 'foreman' }), correct: { q1: 0, q2: 1 } })).rejects.toThrow(/roles you assign/);
-    await expect(saveLessonFor(cm, { body: lessonBody({ alsoRoles: ['foreman'] }), correct: { q1: 0, q2: 1 } })).rejects.toThrow(/roles you assign/);
-    await expect(saveLessonFor(cm, { body: lessonBody({ projectIds: [] }), correct: { q1: 0, q2: 1 } })).rejects.toThrow(/projects you’re on/);
+    // Construction managers: their own lessons, given out in Assign (no schedule of their own).
+    await expect(saveLessonFor(cm, { body: lessonBody({ frequency: 'yearly', yearDates: ['01-15'] }), correct: { q1: 0, q2: 1 } })).rejects.toThrow(/in Assign/);
     const admin = { uid: 'admin-x', orgId, role: 'admin' as const };
-    const { formId: adminLesson } = await saveLessonFor(admin, { body: lessonBody({ role: 'foreman', projectIds: [] }), correct: { q1: 1, q2: 0 } });
+    const { formId: adminLesson } = await saveLessonFor(admin, { body: lessonBody({ role: 'foreman' }), correct: { q1: 1, q2: 0 } });
     await expect(saveLessonFor(cm, { formId: adminLesson, body: lessonBody(), correct: { q1: 0, q2: 1 } })).rejects.toThrow(/lessons you made/);
     await expect(saveLessonFor({ ...cm, uid: uid('siteManager'), role: 'siteManager' }, { body: lessonBody(), correct: { q1: 0, q2: 1 } })).rejects.toThrow(/admin and construction managers/);
     // Not a YouTube or Vimeo link.

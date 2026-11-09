@@ -8,12 +8,12 @@ import { DEFAULT_FORM_IDS, STARTER_FORMS } from './formLibrary.js';
 import { firstGroup, leaguePoints, rankGroup } from './league.js';
 import type { OpenedLunchbox } from './lunchbox.js';
 import { dayHalves } from './lunchbox.js';
-import { planTasks, type PlannedTask } from './planner.js';
+import { jobsFromForm, planJob, type PlannedTask } from './planner.js';
 import { taskTemplateSchema, type TemplateBody } from './templates.js';
 import { trimStreakDays, type StreakDayResult } from './streak.js';
 import { addDays, isoWeekId, isWorkday, localDateIn, monthEndOf, weekStartOf, zonedTimeToUtc } from './time.js';
 import { REVIEW_XP } from './xp.js';
-import { taskSchema } from './work.js';
+import { scheduleSchema, taskSchema } from './work.js';
 
 // The demo company: used by the emulator seed (orgs/demo-org) and by every live
 // "Try the demo" sandbox (orgs/demo-{uid}), so both always match.
@@ -103,20 +103,18 @@ export function buildDemoOrg(opts: {
     ].map((id) => [id, STARTER_FORMS[id]!]),
   );
 
-  // A month of recurring tasks: earlier days done (with their lunchboxes opened), the rest to come.
+  // The standing jobs (Assign), one per starter form's usual schedule: everyone in its role.
+  const monthStart = `${today.slice(0, 8)}01`;
+  const jobs = Object.entries(demoTemplates).flatMap(([id, f]) => jobsFromForm(f, id, monthStart).map((job) => ({ job, form: f })));
+  // A month of their tasks: earlier days done (with their lunchboxes opened), the rest to come.
   // The foreman's today is hand-made below, as in the Today mockup.
+  const demoPeople = DEMO_PEOPLE.map((p) => ({ id: uidFor(p), role: p.role, projectIds: p.projectIds, zoneIds: p.zoneIds }));
   const planned: PlannedTask[] =
     opts.planMonth && toTimestamp
-      ? planTasks({
-          forms: Object.entries(demoTemplates).map(([id, f]) => ({ ...f, id })),
-          people: DEMO_PEOPLE.map((p) => ({ id: uidFor(p), role: p.role, projectIds: p.projectIds, zoneIds: p.zoneIds })),
-          projectId: PROJECT,
-          projectZoneIds: [ZONE_A, ZONE_B],
-          timezone: timeZone,
-          from: `${today.slice(0, 8)}01`,
-          to: monthEndOf(today),
-          toTimestamp,
-        })
+      ? jobs
+          .flatMap(({ job, form }) =>
+            planJob({ job, form, projectId: PROJECT, people: demoPeople, projectZoneIds: [ZONE_A, ZONE_B], timezone: timeZone, from: monthStart, to: monthEndOf(today), toTimestamp }),
+          )
           .filter((p) => !(p.task.assigneeId === uidFor(foreman) && p.task.date === today))
           .map((p) =>
             p.task.date < today ? { ...p, task: { ...p.task, status: 'reviewed', doneOn: p.task.date, doneAt: p.task.dueAt } } : p,
@@ -195,7 +193,12 @@ export function buildDemoOrg(opts: {
   }
 
   for (const [id, template] of Object.entries(demoTemplates)) {
-    add(`${paths.taskTemplates(orgId)}/${id}`, taskTemplateSchema.parse({ ...template, createdAt: now }));
+    // Its schedule is already the jobs below (jobsMade), so the hourly job doesn't move it again.
+    add(`${paths.taskTemplates(orgId)}/${id}`, { ...taskTemplateSchema.parse({ ...template, createdAt: now }), jobsMade: true });
+  }
+  for (const { job } of jobs) {
+    const { id, ...data } = job;
+    add(`${paths.schedules(orgId)}/${id}`, scheduleSchema.parse({ ...data, createdAt: now }));
   }
 
   // This week's league: everyone in Silver 1 with some made-up rivals, ranked by points.

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { COSTUMES, PRIZE_CHARACTERS } from './characters.js';
 import { lunchboxHalves, lunchboxState, lunchboxTier, rollLunchbox } from './lunchbox.js';
 import { STARTER_FORMS } from './formLibrary.js';
-import { planTasks } from './planner.js';
+import { jobsFromForm, planJob } from './planner.js';
 import { MAX_STREAK_FREEZES } from './xp.js';
 
 /** A fake Math.random that returns these values in turn. */
@@ -69,20 +69,27 @@ describe('lunchbox states along the path', () => {
 });
 
 describe('planning a month', () => {
-  it('makes each form’s tasks for the right people and days, locked till their day if the form says', () => {
-    const planned = planTasks({
-      forms: [{ ...STARTER_FORMS['site-walk']!, id: 'site-walk' }, { ...STARTER_FORMS['weekly-progress-report']!, id: 'weekly-progress-report' }],
-      people: [
-        { id: 'sm', role: 'siteManager', projectIds: ['p'], zoneIds: ['a', 'b'] },
-        { id: 'pm', role: 'projectManager', projectIds: ['p'], zoneIds: [] },
-      ],
-      projectId: 'p',
-      projectZoneIds: ['a', 'b'],
-      timezone: 'UTC',
-      from: '2026-11-02',
-      to: '2026-11-08',
-      toTimestamp: (ms) => ({ seconds: Math.floor(ms / 1000), nanoseconds: 0, toMillis: () => ms }),
-    });
+  it('makes each starter form’s jobs’ tasks for the right people and days, locked till their day if the form says', () => {
+    const forms = [{ ...STARTER_FORMS['site-walk']!, id: 'site-walk' }, { ...STARTER_FORMS['weekly-progress-report']!, id: 'weekly-progress-report' }];
+    const people = [
+      { id: 'sm', role: 'siteManager' as const, projectIds: ['p'], zoneIds: ['a', 'b'] },
+      { id: 'pm', role: 'projectManager' as const, projectIds: ['p'], zoneIds: [] },
+    ];
+    const planned = forms.flatMap((form) =>
+      jobsFromForm(form, form.id, '2026-11-02').flatMap((job) =>
+        planJob({
+          job,
+          form,
+          projectId: 'p',
+          people,
+          projectZoneIds: ['a', 'b'],
+          timezone: 'UTC',
+          from: '2026-11-02',
+          to: '2026-11-08',
+          toTimestamp: (ms) => ({ seconds: Math.floor(ms / 1000), nanoseconds: 0, toMillis: () => ms }),
+        }),
+      ),
+    );
     // Site walk: Mon–Sat in both zones. Progress report: Friday.
     expect(planned.filter((p) => p.task.assigneeId === 'sm')).toHaveLength(12);
     expect(planned.filter((p) => p.task.assigneeId === 'pm').map((p) => p.task.date)).toEqual(['2026-11-06']);

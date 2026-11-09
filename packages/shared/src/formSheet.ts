@@ -1,13 +1,9 @@
-import { ROLE_LABEL, ROLES, type Role } from './roles.js';
 import {
   CATEGORY_LABEL,
   FORM_CATEGORIES,
-  FREQUENCIES,
-  FREQUENCY_LABEL,
   templateBodySchema,
   type FieldType,
   type FormCategory,
-  type Frequency,
   type TemplateBody,
   type TemplateField,
 } from './templates.js';
@@ -29,21 +25,16 @@ export const YES_NO = ['Yes', 'No'];
 
 type Setting = { key: string; label: string; help: string; choices?: string[] };
 
-/** The "Form" sheet: one setting per row, label in column A, value in B, help in C. */
+/**
+ * The "Form" sheet: one setting per row, label in column A, value in B, help in C. What the form
+ * is only: who does it and how often is set in Assign (rows from older sheets are ignored).
+ */
 export const FORM_SETTINGS: Setting[] = [
   { key: 'name', label: 'Form name', help: 'e.g. Scaffold inspection' },
   { key: 'category', label: 'Type', help: 'Pick from the list', choices: FORM_CATEGORIES.filter((c) => c !== 'lesson').map((c) => CATEGORY_LABEL[c]) },
   { key: 'standardRef', label: 'Standard reference', help: 'Optional, e.g. ISO 45001 §9.1.1' },
-  { key: 'role', label: 'Filled in by', help: 'Pick from the list', choices: ROLES.map((r) => ROLE_LABEL[r]) },
   { key: 'xp', label: 'XP', help: '0 to 500' },
   { key: 'reviewRule', label: 'Checked by', help: 'The role above rates it 1–3 stars; Nobody pays XP straight away', choices: Object.values(REVIEW_LABEL) },
-  { key: 'frequency', label: 'How often', help: 'Pick from the list', choices: FREQUENCIES.map((f) => FREQUENCY_LABEL[f]) },
-  { key: 'weekdays', label: 'Days of the week', help: 'Weekly only, e.g. Mon, Thu' },
-  { key: 'monthDays', label: 'Days of the month', help: 'Monthly only, e.g. 1, 15 (31 = last day)' },
-  { key: 'yearDates', label: 'Dates each year', help: 'Yearly only, month-day, e.g. 03-31, 09-30' },
-  { key: 'onceDate', label: 'Date', help: 'Once only, e.g. 2026-12-01' },
-  { key: 'dueTimes', label: 'Due times', help: '24-hour, e.g. 08:00, 13:00. Blank = any time that day' },
-  { key: 'projects', label: 'Projects', help: 'Project names separated by ; — blank = every project' },
   { key: 'allowEarly', label: 'Can be done early', help: 'Yes or No', choices: YES_NO },
   { key: 'active', label: 'Switched on', help: 'Yes or No', choices: YES_NO },
 ];
@@ -51,7 +42,6 @@ export const FORM_SETTINGS: Setting[] = [
 /** The "Questions" sheet: a header row, then one question per row. */
 export const QUESTION_COLUMNS = ['Question', 'Answer type', 'Choices (separate with ;)', 'Must be answered', 'Unit', 'Lowest allowed', 'Fewest photos'];
 
-type Project = { id: string; name: string };
 type Cell = string | number;
 
 const list = (v: string, sep = /[,;]/) => v.split(sep).map((s) => s.trim()).filter(Boolean);
@@ -68,21 +58,13 @@ export function fieldIdFor(label: string, taken: string[]): string {
 }
 
 /** A form as the two tables. */
-export function formToSheets(form: TemplateBody, projects: Project[]): { settings: [string, Cell][]; questions: Cell[][] } {
+export function formToSheets(form: TemplateBody): { settings: [string, Cell][]; questions: Cell[][] } {
   const value: Record<string, Cell> = {
     name: form.name,
     category: CATEGORY_LABEL[form.category],
     standardRef: form.standardRef ?? '',
-    role: ROLE_LABEL[form.role],
     xp: form.xp,
     reviewRule: REVIEW_LABEL[form.reviewRule],
-    frequency: FREQUENCY_LABEL[form.frequency],
-    weekdays: form.weekdays.map((d) => WEEKDAY_NAMES[d]).join(', '),
-    monthDays: form.monthDays.join(', '),
-    yearDates: form.yearDates.join(', '),
-    onceDate: form.onceDate ?? '',
-    dueTimes: form.dueTimes.join(', '),
-    projects: form.projectIds.map((id) => projects.find((p) => p.id === id)?.name).filter(Boolean).join('; '),
     allowEarly: form.allowEarly ? 'Yes' : 'No',
     active: form.active ? 'Yes' : 'No',
   };
@@ -104,7 +86,7 @@ export function formToSheets(form: TemplateBody, projects: Project[]): { setting
  * Reads the two tables back into a form. `settings` maps each label in column A to the text
  * in column B; `questions` are the rows under the header. Returns the form, or every problem.
  */
-export function formFromSheets(settings: Record<string, string>, questions: string[][], projects: Project[]): { form: TemplateBody | null; problems: string[] } {
+export function formFromSheets(settings: Record<string, string>, questions: string[][]): { form: TemplateBody | null; problems: string[] } {
   const problems: string[] = [];
   const get = (key: string) => (settings[FORM_SETTINGS.find((s) => s.key === key)!.label] ?? '').trim();
   const pick = <T extends string>(key: string, labels: Record<T, string>, fallback: T): T => {
@@ -115,18 +97,6 @@ export function formFromSheets(settings: Record<string, string>, questions: stri
     return found ?? fallback;
   };
 
-  const frequency = pick<Frequency>('frequency', FREQUENCY_LABEL, 'workday');
-  const weekdays = list(get('weekdays')).flatMap((d) => {
-    const i = WEEKDAY_NAMES.findIndex((n) => n.toLowerCase() === d.slice(0, 3).toLowerCase());
-    if (i < 0) problems.push(`Form sheet, “Days of the week”: “${d}” isn’t a day (use Mon, Tue …).`);
-    return i < 0 ? [] : [i];
-  });
-  const monthDays = list(get('monthDays')).map(Number);
-  const projectIds = list(get('projects'), /;/).flatMap((name) => {
-    const p = projects.find((x) => x.name.toLowerCase() === name.toLowerCase());
-    if (!p) problems.push(`Form sheet, “Projects”: there’s no project called “${name}”.`);
-    return p ? [p.id] : [];
-  });
 
   const fields: TemplateField[] = [];
   questions.forEach((row, i) => {
@@ -161,14 +131,15 @@ export function formFromSheets(settings: Record<string, string>, questions: stri
     name: get('name'),
     category: pick<FormCategory>('category', CATEGORY_LABEL, 'other'),
     ...(get('standardRef') ? { standardRef: get('standardRef') } : {}),
-    role: pick<Role>('role', ROLE_LABEL, 'foreman'),
-    projectIds,
-    frequency,
-    dueTimes: [...new Set(list(get('dueTimes')))].sort(),
-    weekdays: frequency === 'weekly' ? weekdays : [],
-    monthDays: frequency === 'monthly' ? monthDays : [],
-    yearDates: frequency === 'yearly' ? list(get('yearDates')) : [],
-    onceDate: frequency === 'once' ? get('onceDate') || null : null,
+    // Not on the form any more: given out in Assign.
+    role: 'foreman' as const,
+    projectIds: [],
+    frequency: 'onDemand' as const,
+    dueTimes: [],
+    weekdays: [],
+    monthDays: [],
+    yearDates: [],
+    onceDate: null,
     xp,
     reviewRule: pick('reviewRule', REVIEW_LABEL, 'levelAbove'),
     countsForStreak: false,
@@ -180,10 +151,6 @@ export function formFromSheets(settings: Record<string, string>, questions: stri
 
   if (!body.name) problems.push('Form sheet: give the form a name.');
   if (body.category === 'lesson') problems.push('Form sheet: lessons are built in the app (Tasks → New lesson), not in Excel.');
-  if (frequency === 'weekly' && weekdays.length === 0) problems.push('Form sheet: a weekly form needs days of the week.');
-  if (frequency === 'monthly' && monthDays.length === 0) problems.push('Form sheet: a monthly form needs days of the month.');
-  if (frequency === 'yearly' && body.yearDates.length === 0) problems.push('Form sheet: a yearly form needs dates.');
-  if (frequency === 'once' && !body.onceDate) problems.push('Form sheet: a one-off form needs a date.');
   if (problems.length) return { form: null, problems };
 
   // Anything else (bad times, XP out of range…) from the same checks the form builder uses.

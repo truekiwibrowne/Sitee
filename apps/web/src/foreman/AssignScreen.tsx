@@ -9,7 +9,9 @@ import {
   paths,
   placeLabel,
   projectSchema,
+  formatTimeOfDay,
   ROLE_LABEL,
+  ROLE_LADDER,
   taskTemplateSchema,
   taskSchema,
   userSchema,
@@ -25,15 +27,13 @@ import { messageOf } from '../admin/api';
 import { Button } from '../ui/Button';
 import { ErrorNote, Select, TextField } from '../ui/Field';
 import { RepeatingJobs } from './RepeatingJobs';
-import { TaskList } from './TaskList';
+import { dayLabel, TaskList } from './TaskList';
 import { downloadAssignTemplate, readAssignExcel, type AssignLists } from './assignExcel';
 
-// A manager hands a form to someone in the roles below them (ASSIGNS_TO) for a day, e.g. a
-// rebar hold point "as needed" or an extra inspection; admins to anyone. The assignTask
-// function checks it's allowed.
-
-type AssignInput = { formId: string; assigneeId: string; projectId: string; zoneId: string | null; date: string; dueTime: string | null };
-const callAssignTask = httpsCallable<AssignInput, { taskId: string }>(functions, 'assignTask');
+// The one place work is handed out (docs/PLAN.md "Assigning"): who (someone in the roles below
+// you, ASSIGNS_TO; admins: anyone, or everyone in a role), what (any form or lesson), where and
+// how often, once or repeating until a day or until stopped. Forms only say what the work is.
+// The assignBulk function checks it's allowed and puts the tasks on paths straight away.
 const callAssignBulk = httpsCallable<{ rows: (AssignRow & { line: number })[] }, { problems: string[]; tasks: number; schedules: number }>(functions, 'assignBulk');
 
 /** Download the Excel template, upload it filled in, check the summary, assign it all. */
@@ -137,9 +137,29 @@ function useTheirTasks(orgId: string, assigneeId: string | null) {
   return useQueryData(q, `${orgId}/${assigneeId}/from/${start}`, taskSchema);
 }
 
+const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0] as const; // Mon first.
+type HowOften = 'once' | 'daily' | 'workday' | 'weekly' | 'monthly' | 'monthlyWeekday' | 'yearly';
+const HOW_OFTEN: { value: HowOften; label: string }[] = [
+  { value: 'once', label: 'Once' },
+  { value: 'daily', label: 'Every day' },
+  { value: 'workday', label: 'Every work day (Mon–Sat)' },
+  { value: 'weekly', label: 'Weekly, on chosen days' },
+  { value: 'monthly', label: 'Monthly, on a date (e.g. the 5th)' },
+  { value: 'monthlyWeekday', label: 'Monthly, on a weekday (e.g. 2nd Tuesday)' },
+  { value: 'yearly', label: 'Yearly, on a date' },
+];
+const WEEK_CHOICES = [
+  { value: '1', label: '1st' },
+  { value: '2', label: '2nd' },
+  { value: '3', label: '3rd' },
+  { value: '4', label: '4th' },
+  { value: '5', label: 'Last' },
+];
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
 /**
  * Without onBack and onDone (a tab) it stays open and shows what was assigned. `lessons` is the
- * construction manager's own lessons, shown above their repeating jobs.
+ * construction manager's own lessons, shown above the jobs.
  */
 /** `asAdmin`: opened from the admin app, so someone with a work role and the admin tick assigns as the admin. */
 export function AssignScreen({ orgId, uid, onBack, onDone, lessons, asAdmin = false }: { orgId: string; uid: string; onBack?: () => void; onDone?: (message: string) => void; lessons?: ReactNode; asAdmin?: boolean }) {
@@ -149,10 +169,17 @@ export function AssignScreen({ orgId, uid, onBack, onDone, lessons, asAdmin = fa
   const { data: zones } = useQueryData(collection(db, paths.zones(orgId)), `${orgId}/zones`, zoneSchema);
   const { data: projects } = useQueryData(collection(db, paths.projects(orgId)), `${orgId}/projects`, projectSchema);
 
-  const [personId, setPersonId] = useState('');
+  // The job being written: who (a person, or "role:…"), what, where, how often, when.
+  const [who, setWho] = useState('');
   const [formId, setFormId] = useState('');
   const [place, setPlace] = useState('');
-  const [date, setDate] = useState('');
+  const [howOften, setHowOften] = useState<HowOften>('once');
+  const [weekdays, setWeekdays] = useState<number[]>([]);
+  const [monthDays, setMonthDays] = useState('');
+  const [weekOfMonth, setWeekOfMonth] = useState('2');
+  const [weekday, setWeekday] = useState('2');
+  const [from, setFrom] = useState('');
+  const [until, setUntil] = useState('');
   const [time, setTime] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -169,57 +196,112 @@ export function AssignScreen({ orgId, uid, onBack, onDone, lessons, asAdmin = fa
       (isAdmin || p.projectIds.some((id) => me.projectIds.includes(id))) &&
       (myRole !== 'siteManager' || p.zoneIds.some((z) => me.zoneIds.includes(z))),
   );
-  const person = team.find((p) => p.id === personId) ?? team[0];
+  // Admins can also give a job to everyone in a role, including people who join later.
+  const roleChoices = isAdmin ? ROLE_LADDER.map((r) => ({ value: `role:${r}`, label: `Everyone who’s a ${ROLE_LABEL[r].toLowerCase()}` })) : [];
+  const whoValue = who || (roleChoices.length ? '' : (team[0]?.id ?? ''));
+  const role = whoValue.startsWith('role:') ? (whoValue.slice(5) as (typeof ROLE_LADDER)[number]) : null;
+  const person = role ? undefined : team.find((p) => p.id === whoValue);
   const { data: theirTasks } = useTheirTasks(orgId, person?.id ?? null);
 
   if (!me) return null;
 
-  // Forms for their role, the "as needed" ones first, then every lesson (any lesson can go to anyone).
-  const theirForms = person
-    ? [
-        ...forms
-          .filter((f) => f.active && !f.deleted && !f.lesson && f.role === person.role)
-          .sort((a, b) => Number(b.frequency === 'onDemand') - Number(a.frequency === 'onDemand')),
-        ...forms.filter((f) => f.active && !f.deleted && f.lesson).sort((a, b) => a.name.localeCompare(b.name)),
-      ]
-    : [];
-  const form = theirForms.find((f) => f.id === formId) ?? theirForms[0];
+  // Any form can go to anyone (forms say what the work is, not who does it); then the lessons.
+  const usable = forms.filter((f) => f.active && !f.deleted);
+  const formChoices = [...usable.filter((f) => !f.lesson).sort((a, b) => a.name.localeCompare(b.name)), ...usable.filter((f) => f.lesson).sort((a, b) => a.name.localeCompare(b.name))];
+  const form = formChoices.find((f) => f.id === formId) ?? formChoices[0];
 
   // Where someone can be given a job: on each of their projects that I'm also on, the whole
   // project and every zone in it (their own zones first). Site managers give out jobs in their
   // own zones only.
-  const placesOf = (who: UserDoc) =>
+  const placesOf = (them: UserDoc) =>
     projects
-      .filter((p) => who.projectIds.includes(p.id) && (isAdmin || me.projectIds.includes(p.id)))
+      .filter((p) => them.projectIds.includes(p.id) && (isAdmin || me.projectIds.includes(p.id)))
       .flatMap((p) => {
         const projectZones = zones
           .filter((z) => z.projectId === p.id && (myRole !== 'siteManager' || me.zoneIds.includes(z.id)))
-          .sort((a, b) => Number(who.zoneIds.includes(b.id)) - Number(who.zoneIds.includes(a.id)) || a.name.localeCompare(b.name))
-          .map((z) => ({ value: `zone:${z.id}`, label: placeLabel(p.name, z.name), projectId: p.id, zoneId: z.id as string | null }));
-        const whole = { value: `project:${p.id}`, label: placeLabel(p.name, null), projectId: p.id, zoneId: null as string | null };
-        if (myRole === 'siteManager' && ZONE_ROLES.includes(who.role)) return projectZones;
+          .sort((a, b) => Number(them.zoneIds.includes(b.id)) - Number(them.zoneIds.includes(a.id)) || a.name.localeCompare(b.name))
+          .map((z) => ({ value: `zone:${z.id}`, label: placeLabel(p.name, z.name), projectId: p.id as string | null, zoneId: z.id as string | null }));
+        const whole = { value: `project:${p.id}`, label: placeLabel(p.name, null), projectId: p.id as string | null, zoneId: null as string | null };
+        if (myRole === 'siteManager' && ZONE_ROLES.includes(them.role)) return projectZones;
         // Zone roles mostly work in a zone, so their zones come first; managers' whole project first.
-        return ZONE_ROLES.includes(who.role) ? [...projectZones, whole] : [whole, ...projectZones];
+        return ZONE_ROLES.includes(them.role) ? [...projectZones, whole] : [whole, ...projectZones];
       });
-  const places = person ? placesOf(person) : [];
+  // A role's job goes on every project, or one project (each person works in their own zones).
+  const places = role
+    ? [{ value: 'all', label: 'Every project', projectId: null, zoneId: null }, ...projects.map((p) => ({ value: `project:${p.id}`, label: p.name, projectId: p.id as string | null, zoneId: null }))]
+    : person
+      ? placesOf(person)
+      : [];
   const bulkLists: AssignLists = {
     people: team.map((p) => ({ id: p.id, name: p.name, email: p.email })),
-    forms: forms.filter((f) => f.active && !f.deleted && (f.lesson || team.some((p) => p.role === f.role))).map((f) => ({ id: f.id, name: f.name })),
-    places: [...new Map(team.flatMap(placesOf).map((p) => [p.value, p])).values()],
+    forms: usable.map((f) => ({ id: f.id, name: f.name })),
+    places: [...new Map(team.flatMap(placesOf).map((p) => [p.value, { ...p, projectId: p.projectId! }])).values()],
   };
   const chosenPlace = places.find((p) => p.value === place) ?? places[0];
-  const project = projects.find((p) => p.id === chosenPlace?.projectId);
+  const project = projects.find((p) => p.id === chosenPlace?.projectId) ?? projects[0];
   const today = project ? localDateIn(project.timezone) : '';
-  const day = date || today;
+  const start = from || today;
+  const repeating = howOften !== 'once';
+  const days = monthDays
+    .split(/[,\s]+/)
+    .map(Number)
+    .filter((n) => Number.isInteger(n) && n >= 1 && n <= 31);
+  const ready =
+    !!form &&
+    !!chosenPlace &&
+    (!!role || !!person) &&
+    !!start &&
+    (howOften !== 'weekly' || weekdays.length > 0) &&
+    (howOften !== 'monthly' || days.length > 0) &&
+    (!until || until >= start);
+
+  /** e.g. "every work day at 6 pm", for the summary line under the form. */
+  function summary() {
+    const at = time ? ` by ${formatTimeOfDay(time)}` : '';
+    const sorted = [...weekdays].sort((a, b) => WEEKDAYS.indexOf(a as never) - WEEKDAYS.indexOf(b as never));
+    const when = {
+      once: `on ${dayLabel(start)}`,
+      daily: 'every day',
+      workday: 'every work day',
+      weekly: `every ${sorted.map((d) => DAY_NAMES[d]).join(', ') || '…'}`,
+      monthly: `on the ${days.join(', ') || '…'} of each month`,
+      monthlyWeekday: `on the ${WEEK_CHOICES.find((w) => w.value === weekOfMonth)?.label.toLowerCase()} ${DAY_NAMES[Number(weekday)]} of each month`,
+      yearly: `every year on ${dayLabel(start, { day: 'numeric', month: 'long' })}`,
+    }[howOften];
+    const span = repeating ? (until ? `, from ${dayLabel(start)} until ${dayLabel(until)}` : start > today ? `, from ${dayLabel(start)}, until you stop it` : ', until you stop it') : '';
+    return `${when}${at}${span}`;
+  }
 
   async function assign() {
-    if (!person || !form || !chosenPlace) return;
+    if (!ready || !form || !chosenPlace) return;
     setSending(true);
     setError(null);
     setNotice(null);
+    const row: AssignRow & { line: number } = {
+      line: 1,
+      assigneeId: person?.id ?? null,
+      role,
+      formId: form.id,
+      projectId: chosenPlace.projectId,
+      zoneId: chosenPlace.zoneId,
+      from: start,
+      to: repeating && until ? until : null,
+      repeat: howOften,
+      weekdays: howOften === 'weekly' ? weekdays : howOften === 'monthlyWeekday' ? [Number(weekday)] : [],
+      monthDays: howOften === 'monthly' ? [...new Set(days)].sort((a, b) => a - b) : [],
+      weekOfMonth: howOften === 'monthlyWeekday' ? Number(weekOfMonth) : null,
+      yearDates: howOften === 'yearly' ? [start.slice(5)] : [],
+      dueTime: time || null,
+    };
     try {
-      await callAssignTask({ formId: form.id, assigneeId: person.id, projectId: chosenPlace.projectId, zoneId: chosenPlace.zoneId, date: day, dueTime: time || null });
-      const message = `${form.name} assigned to ${person.name.split(' ')[0]}.`;
+      const { data } = await callAssignBulk({ rows: [row] });
+      if (data.problems.length) {
+        setError(data.problems.map((p) => p.replace(/^Row \d+: /, '')).join(' '));
+        setSending(false);
+        return;
+      }
+      const whom = role ? `everyone who’s a ${ROLE_LABEL[role].toLowerCase()}` : person!.name.split(' ')[0];
+      const message = `${form.name} for ${whom}, ${summary()}. ${data.tasks} ${data.tasks === 1 ? 'task is' : 'tasks are'} on paths now${repeating ? '; the rest come month by month' : ''}.`;
       if (onDone) onDone(message);
       else {
         setNotice(message);
@@ -231,6 +313,8 @@ export function AssignScreen({ orgId, uid, onBack, onDone, lessons, asAdmin = fa
     }
   }
 
+  const chip = (on: boolean) => `min-h-11 min-w-11 rounded-btn border-2 px-2 text-sm font-black ${on ? 'border-ink bg-ink text-white' : 'border-card-line bg-white text-muted'}`;
+
   return (
     <div className="mx-auto flex min-h-dvh max-w-[430px] flex-col gap-4 px-5 pt-[max(16px,env(safe-area-inset-top))] pb-8">
       {onBack && (
@@ -238,33 +322,56 @@ export function AssignScreen({ orgId, uid, onBack, onDone, lessons, asAdmin = fa
           ← Back
         </button>
       )}
-      <h1 className="text-3xl font-black">Assign a task</h1>
-      {team.length === 0 ? (
+      <h1 className="text-3xl font-black">Assign</h1>
+      {team.length === 0 && roleChoices.length === 0 ? (
         <p className="text-muted">{isAdmin ? 'Invite your team first, from People.' : 'There’s nobody in the roles below you on your projects yet.'}</p>
       ) : (
         <section className="flex flex-col gap-3 rounded-card border-2 border-card-line bg-white p-4">
           <Select
             label="Who"
-            value={person?.id ?? ''}
-            options={team.map((p) => ({ value: p.id, label: `${p.name} · ${ROLE_LABEL[p.role]}` }))}
+            value={whoValue}
+            options={[
+              ...(roleChoices.length ? [{ value: '', label: 'Pick a person or a role…' }] : []),
+              ...roleChoices,
+              ...team.map((p) => ({ value: p.id, label: `${p.name} · ${ROLE_LABEL[p.role]}` })),
+            ]}
             onChange={(v) => {
-              setPersonId(v);
-              setFormId('');
+              setWho(v);
               setPlace('');
             }}
           />
-          {theirForms.length === 0 ? (
-            <p className="text-sm text-muted">Your admin hasn’t made any forms or lessons for this role yet.</p>
+          {formChoices.length === 0 ? (
+            <p className="text-sm text-muted">There are no forms or lessons yet: an admin makes them in Tasks.</p>
           ) : (
-            <Select label="Form or lesson" value={form?.id ?? ''} options={theirForms.map((f) => ({ value: f.id, label: f.lesson ? `Lesson: ${f.name}` : f.name }))} onChange={setFormId} />
+            <Select label="What" value={form?.id ?? ''} options={formChoices.map((f) => ({ value: f.id, label: f.lesson ? `Lesson: ${f.name}` : f.name }))} onChange={setFormId} />
           )}
           {places.length > 0 && <Select label="Where" value={chosenPlace?.value ?? ''} options={places} onChange={setPlace} />}
+          {role && <p className="-mt-1 text-sm text-muted">Each of them does it where they work: foremen and site managers once in each of their zones.</p>}
+          <Select label="How often" value={howOften} options={HOW_OFTEN} onChange={setHowOften} />
+          {howOften === 'weekly' && (
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Which days">
+              {WEEKDAYS.map((d) => (
+                <button key={d} type="button" aria-pressed={weekdays.includes(d)} className={chip(weekdays.includes(d))} onClick={() => setWeekdays((w) => (w.includes(d) ? w.filter((x) => x !== d) : [...w, d]))}>
+                  {DAY_NAMES[d]!.slice(0, 3)}
+                </button>
+              ))}
+            </div>
+          )}
+          {howOften === 'monthly' && <TextField label="Day of the month (e.g. 5, or 1, 15; 31 = the last day)" inputMode="numeric" value={monthDays} onChange={(e) => setMonthDays(e.target.value)} />}
+          {howOften === 'monthlyWeekday' && (
+            <div className="grid grid-cols-2 gap-2">
+              <Select label="Which week" value={weekOfMonth} options={WEEK_CHOICES} onChange={setWeekOfMonth} />
+              <Select label="Which day" value={weekday} options={WEEKDAYS.map((d) => ({ value: String(d), label: DAY_NAMES[d]! }))} onChange={setWeekday} />
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-2">
-            <TextField label="Day" type="date" min={today} value={day} onChange={(e) => setDate(e.target.value)} />
+            <TextField label={howOften === 'once' ? 'Day' : howOften === 'yearly' ? 'First time (and the date each year)' : 'Starts'} type="date" min={today} value={start} onChange={(e) => setFrom(e.target.value)} />
             <TextField label="Due by (optional)" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
           </div>
-          {form && (
+          {repeating && <TextField label="Until (leave blank to keep going until you stop it)" type="date" min={start} value={until} onChange={(e) => setUntil(e.target.value)} />}
+          {form && (role || person) && (
             <p className="text-sm text-muted">
+              {form.name} {summary()}.{' '}
               {form.lesson
                 ? `A lesson: a video and ${form.lesson.questions.length} ${form.lesson.questions.length === 1 ? 'question' : 'questions'}, marked automatically. Worth up to ${form.xp} XP.`
                 : `Worth ${form.xp} XP. ${form.reviewRule === 'none' ? 'Nobody checks this form; the XP is paid when it’s sent.' : isAdmin ? 'The role above them reviews it.' : 'You’ll review it when it comes in.'}`}
@@ -278,7 +385,7 @@ export function AssignScreen({ orgId, uid, onBack, onDone, lessons, asAdmin = fa
         </p>
       )}
       <ErrorNote>{error}</ErrorNote>
-      <Button variant="ink" className="w-full" disabled={!person || !form || !chosenPlace || !day || sending} onClick={() => void assign()}>
+      <Button variant="ink" className="w-full" disabled={!ready || sending} onClick={() => void assign()}>
         {sending ? 'Assigning…' : 'Assign'}
       </Button>
 

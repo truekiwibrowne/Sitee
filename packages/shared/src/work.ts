@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { evAnswerSchema } from './earnedValue.js';
 import { gps, id, localDate, timeOfDay, timestamp } from './common.js';
+import { ROLES, type Role } from './roles.js';
 
 export const TASK_STATUSES = ['locked', 'open', 'submitted', 'reviewed', 'late', 'excused'] as const;
 export const taskStatusSchema = z.enum(TASK_STATUSES);
@@ -55,44 +56,79 @@ export const taskSchema = z.object({
 });
 export type Task = z.infer<typeof taskSchema>;
 
-/** How an assigned job repeats. "once" makes a single task; the rest make a schedule. */
-export const REPEATS = ['once', 'daily', 'workday', 'weekly', 'monthly'] as const;
+/**
+ * How a job repeats. "once" makes a single task (for a role: one each, that day); the rest
+ * make a standing job. monthlyWeekday: the nth weekday of the month (e.g. the 2nd Tuesday;
+ * week 5 = the last one). yearly: on `yearDates` (MM-DD), e.g. a yearly refresher lesson.
+ */
+export const REPEATS = ['once', 'daily', 'workday', 'weekly', 'monthly', 'monthlyWeekday', 'yearly'] as const;
 export type Repeat = (typeof REPEATS)[number];
+export const SCHEDULE_REPEATS = ['daily', 'workday', 'weekly', 'monthly', 'monthlyWeekday', 'yearly'] as const;
+const monthDate = z.string().regex(/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, 'Expected MM-DD');
 
-/** One job a manager assigns: one person, one form, one place, once or repeating between two days. */
+/**
+ * One job: who (a person, or everyone in a role), which form, where, and how often. The one
+ * place work is handed out (docs/PLAN.md "Assigning"); forms only say what the work is.
+ */
 export type AssignRow = {
-  assigneeId: string;
+  /** One person; null when it's for everyone in `role`. */
+  assigneeId: string | null;
+  /** Everyone who has this role on the project(s): people who join later get it too. */
+  role?: Role | null;
   formId: string;
-  projectId: string;
+  /** Null: every project (role jobs only, admins). */
+  projectId: string | null;
+  /** For one person: a zone or the whole project. For a role: null (each person's own zones). */
   zoneId: string | null;
   from: string;
-  /** Last day for repeating jobs (inclusive); ignored for once. */
+  /** Last day (inclusive); null runs until it's stopped. Ignored for once. */
   to: string | null;
   repeat: Repeat;
-  /** Weekly: 0 = Sunday … 6 = Saturday. */
+  /** weekly: 0 = Sunday … 6 = Saturday. monthlyWeekday: the one weekday. */
   weekdays: number[];
-  /** Monthly: day numbers; 31 = last day. */
+  /** monthly: day numbers; 31 = last day. */
   monthDays: number[];
+  /** monthlyWeekday: which week, 1–4, or 5 for the last. */
+  weekOfMonth?: number | null;
+  /** yearly: MM-DD. */
+  yearDates?: string[];
   dueTime: string | null;
 };
 
-// orgs/{orgId}/schedules/{scheduleId} — a repeating job a manager assigned to one person
-// (bulk assigning). Written only by Cloud Functions; the hourly job turns it into tasks
-// a month at a time.
-export const scheduleSchema = z.object({
-  formId: id,
-  assigneeId: id,
-  assignedById: id,
-  projectId: id,
-  zoneId: id.nullable(),
-  repeat: z.enum(['daily', 'workday', 'weekly', 'monthly']),
-  weekdays: z.array(z.number().int().min(0).max(6)),
-  monthDays: z.array(z.number().int().min(1).max(31)),
-  dueTime: timeOfDay.nullable(),
-  from: localDate,
-  to: localDate,
-  createdAt: timestamp,
-});
+// orgs/{orgId}/schedules/{scheduleId} — a standing job: one person or everyone in a role, one
+// form, one project (or all), repeating from a day until a day or until stopped. Written only by
+// Cloud Functions; tasks are made up to the end of the month when it's saved, then by the
+// hourly job month by month.
+export const scheduleSchema = z.preprocess(
+  (raw) => {
+    if (!raw || typeof raw !== 'object') return raw;
+    // Jobs from before role jobs (9 Nov 2026) are for one person on one project.
+    const v = { ...(raw as Record<string, unknown>) };
+    v.role ??= null;
+    v.weekOfMonth ??= null;
+    v.yearDates ??= [];
+    v.to ??= null;
+    return v;
+  },
+  z.object({
+    formId: id,
+    assigneeId: id.nullable(),
+    role: z.enum(ROLES).nullable(),
+    /** Null for a role job set up by the company (e.g. moved over from a form's own schedule). */
+    assignedById: id.nullable(),
+    projectId: id.nullable(),
+    zoneId: id.nullable(),
+    repeat: z.enum(SCHEDULE_REPEATS),
+    weekdays: z.array(z.number().int().min(0).max(6)),
+    monthDays: z.array(z.number().int().min(1).max(31)),
+    weekOfMonth: z.number().int().min(1).max(5).nullable(),
+    yearDates: z.array(monthDate),
+    dueTime: timeOfDay.nullable(),
+    from: localDate,
+    to: localDate.nullable(),
+    createdAt: timestamp,
+  }),
+);
 export type Schedule = z.infer<typeof scheduleSchema>;
 
 export const photoSchema = z.object({

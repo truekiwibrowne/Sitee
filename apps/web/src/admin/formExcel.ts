@@ -5,14 +5,13 @@ import { addHelpSheet, dropdown, newWorkbook, openWorkbook, rowsOf, saveWorkbook
 // to make a new form. The rows ↔ form logic is in packages/shared/src/formSheet.ts; this
 // file only reads and writes .xlsx.
 
-type Project = { id: string; name: string };
 
 const QUESTION_ROWS = 100;
 
 /** Downloads a form (or the blank one) as an Excel file. */
-export async function downloadFormExcel(form: TemplateBody, projects: Project[]) {
+export async function downloadFormExcel(form: TemplateBody) {
   const book = await newWorkbook();
-  const { settings, questions } = formToSheets(form, projects);
+  const { settings, questions } = formToSheets(form);
 
   addHelpSheet(book, 'Site Streak form template', [
     '1. On the Form sheet, fill in column B. Use the drop-down lists where there is one.',
@@ -60,7 +59,7 @@ export async function downloadFormExcel(form: TemplateBody, projects: Project[])
 }
 
 /** Reads an uploaded workbook into a new form, or the list of problems to fix. */
-export async function readFormExcel(file: File, projects: Project[]): Promise<{ form: TemplateBody | null; problems: string[] }> {
+export async function readFormExcel(file: File): Promise<{ form: TemplateBody | null; problems: string[] }> {
   const book = await openWorkbook(file);
   if (!book) return { form: null, problems: ['That file isn’t an Excel workbook (.xlsx). Download the template and fill that in.'] };
   const formSheet = book.getWorksheet('Form');
@@ -72,5 +71,5 @@ export async function readFormExcel(file: File, projects: Project[]): Promise<{ 
   formSheet.eachRow((row, n) => {
     if (n > 1) settings[textOf(row.getCell(1))] = textOf(row.getCell(2));
   });
-  return formFromSheets(settings, rowsOf(questionSheet, QUESTION_COLUMNS.length), projects);
+  return formFromSheets(settings, rowsOf(questionSheet, QUESTION_COLUMNS.length));
 }

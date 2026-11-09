@@ -1,8 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { collection } from 'firebase/firestore';
-import { ASSIGNS_TO, paths, projectSchema, userSchema, type Task, type TemplateBody } from '@site-streak/shared';
-import { db } from '../lib/firebase';
-import { useDocData, useQueryData } from '../data/useFirestore';
+import { ASSIGNS_TO, paths, userSchema, type Task, type TemplateBody } from '@site-streak/shared';
+import { useDocData } from '../data/useFirestore';
 import { blankLesson, LessonEditor } from '../lessons/LessonEditor';
 import { MyLessons } from '../lessons/MyLessons';
 import { SupportButton } from '../support/SupportButton';
@@ -33,7 +31,6 @@ export function WorkerApp({ orgId, uid, modeSwitch }: { orgId: string; uid: stri
   const { data: user } = useDocData(`${paths.users(orgId)}/${uid}`, userSchema);
   const unread = useUnreadReply(uid);
   const makesLessons = user?.role === 'constructionManager';
-  const { data: projects } = useQueryData(makesLessons ? collection(db, paths.projects(orgId)) : null, `${orgId}/projects`, projectSchema);
   usePhotoUploader();
 
   // Each screen opens at the top, not wherever the last one was scrolled to.
@@ -44,10 +41,8 @@ export function WorkerApp({ orgId, uid, modeSwitch }: { orgId: string; uid: stri
   const overlay = lesson && user ? (
     <LessonEditor
       orgId={orgId}
-      role={user.role}
       formId={lesson.id}
       initial={lesson.body}
-      projects={projects.filter((p) => user.projectIds.includes(p.id))}
       onDone={() => setLesson(null)}
     />
   ) : openTask ? (
@@ -91,7 +86,7 @@ export function WorkerApp({ orgId, uid, modeSwitch }: { orgId: string; uid: stri
             <AssignScreen
               orgId={orgId}
               uid={uid}
-              lessons={makesLessons && user ? <MyLessons orgId={orgId} uid={uid} onEdit={(id, body) => setLesson({ id, body: body ?? { ...blankLesson('siteManager'), projectIds: user.projectIds } })} /> : null}
+              lessons={makesLessons && user ? <MyLessons orgId={orgId} uid={uid} onEdit={(id, body) => setLesson({ id, body: body ?? blankLesson('siteManager') })} /> : null}
             />
           )}
           {tab === 'league' && <LeagueScreen orgId={orgId} uid={uid} />}

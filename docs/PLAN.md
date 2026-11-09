@@ -93,13 +93,26 @@ All data sits under `orgs/{orgId}/` so several companies can share one Firebase 
 
 How the engine runs:
 
-1. A scheduled function creates each person's task instances from templates at midnight site time.
+1. A scheduled function makes each person's tasks from the jobs in Assign (see "Assigning") just after midnight site time, up to the end of the month; saving a job, or someone joining or moving project, makes them straight away.
 2. A task starts `locked` if its unlock rules aren't met. When any task completes, a function re-checks its dependents, unlocks them and notifies the assignee.
 3. Assigned tasks (including training) can only go to a lower role in the same project. XP is capped by role, and a parent task completes when all its sub-tasks do.
 4. On submit, a function creates review tasks: the own site manager, one random cross-site reviewer, and a 10% audit sample for the level above.
 5. XP, streaks and leagues are calculated server-side only and written to the xpEvents ledger. The app never writes XP itself.
 
 Task status runs `locked → open → submitted → reviewed`, with `late` and `excused` as side states.
+
+## Assigning (9 Nov 2026)
+
+One place hands out work: **Assign**. Forms (and lessons) say only *what* the work is: the questions, type, XP, who checks it, and whether it can be done early. A **job** (`orgs/{orgId}/schedules`) says the rest:
+
+- **Who:** one person (managers: the roles below them, ASSIGNS_TO), or, for admins, **everyone in a role** ("everyone who's a foreman"). People who join that role or project later get it too.
+- **What:** any form or lesson. Forms are no longer tied to a role.
+- **Where:** for a person, a project or one of its zones. For a role, one project or every project; foremen and site managers do it once in each of their zones, lessons once per person on their first project.
+- **How often:** once, every day, every work day (Mon–Sat), weekly on chosen days, monthly on dates (31 = last day), monthly on a weekday (the 1st–4th or last Tuesday, say), or yearly on dates. From a day, until a day or until it's stopped. An optional due time.
+
+Saving a job puts the rest of this month's tasks on people's paths straight away (any due earlier today are skipped); the hourly job makes later months. So do someone joining the company, or an admin changing their role or projects. Cancelling a job takes its tasks still to do off people's paths; done ones stay. The Excel sheet on Assign does the same for many jobs at once (person jobs; "2nd Tue" / "last Fri" for monthly on a weekday; a blank end date runs until stopped).
+
+**Moving over:** until 9 Nov 2026 each form carried its own role, projects, frequency and due times, and the hourly job made tasks for everyone in that role. The hourly job turns each such form into role jobs (one per role, project and due time, ids `f_{formId}_{role}_{project|all}_{time}`, "set by the company") and marks the form `jobsMade`. Role jobs use the same task ids forms did, so tasks already made are kept and linked to their job rather than made twice. A new company's starter forms become jobs the same way at the first hourly run. Code: `packages/shared/src/planner.ts` (planJob, jobsFromForm), `functions/src/jobs.ts`, `functions/src/assign.ts`, `apps/web/src/foreman/AssignScreen.tsx`.
 
 ## Progress and earned value
 

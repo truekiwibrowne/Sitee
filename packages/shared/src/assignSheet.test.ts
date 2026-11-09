@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { assignRowsFromSheet, personLabel } from './assignSheet.js';
-import { planSchedule } from './planner.js';
+import { planJob } from './planner.js';
 
 const lists = {
   people: [
@@ -28,9 +28,9 @@ describe('the bulk assigning sheet', () => {
     );
     expect(problems).toEqual([]);
     expect(rows).toEqual([
-      { line: 2, assigneeId: 'g', formId: 'walk', projectId: 'r', zoneId: 'a', from: '2026-11-05', to: null, repeat: 'once', weekdays: [], monthDays: [], dueTime: '09:00' },
-      { line: 4, assigneeId: 's', formId: 'walk', projectId: 'r', zoneId: null, from: '2026-11-02', to: '2027-06-30', repeat: 'weekly', weekdays: [1, 4], monthDays: [], dueTime: null },
-      { line: 5, assigneeId: 's', formId: 'walk', projectId: 'r', zoneId: null, from: '2026-11-01', to: '2026-12-31', repeat: 'monthly', weekdays: [], monthDays: [1, 15], dueTime: null },
+      { line: 2, assigneeId: 'g', formId: 'walk', projectId: 'r', zoneId: 'a', from: '2026-11-05', to: null, repeat: 'once', weekdays: [], monthDays: [], weekOfMonth: null, yearDates: [], dueTime: '09:00' },
+      { line: 4, assigneeId: 's', formId: 'walk', projectId: 'r', zoneId: null, from: '2026-11-02', to: '2027-06-30', repeat: 'weekly', weekdays: [1, 4], monthDays: [], weekOfMonth: null, yearDates: [], dueTime: null },
+      { line: 5, assigneeId: 's', formId: 'walk', projectId: 'r', zoneId: null, from: '2026-11-01', to: '2026-12-31', repeat: 'monthly', weekdays: [], monthDays: [1, 15], weekOfMonth: null, yearDates: [], dueTime: null },
     ]);
   });
 
@@ -57,6 +57,22 @@ describe('the bulk assigning sheet', () => {
     ]);
   });
 
+  it('reads "2nd Tue" and "last Fri", and a blank end date runs until stopped', () => {
+    const { rows, problems } = assignRowsFromSheet(
+      [
+        ['Sam Site', 'Daily site walk', 'Riverside (whole project)', '2026-11-01', '', 'Monthly on a weekday', '2nd Tue', '10:00'],
+        ['Sam Site', 'Daily site walk', 'Riverside (whole project)', '2026-11-01', '', 'monthlyWeekday', 'last friday', ''],
+        ['Sam Site', 'Daily site walk', 'Riverside (whole project)', '2026-11-01', '', 'Monthly on a weekday', 'Tue', ''],
+      ],
+      lists,
+    );
+    expect(rows.map((r) => [r.repeat, r.weekOfMonth, r.weekdays, r.to])).toEqual([
+      ['monthlyWeekday', 2, [2], null],
+      ['monthlyWeekday', 5, [5], null],
+    ]);
+    expect(problems).toEqual(['Row 4: say which week and day, e.g. 2nd Tue or last Fri.']);
+  });
+
   it('an empty sheet says so', () => {
     expect(assignRowsFromSheet([[], []], lists).problems).toEqual(['The Tasks sheet is empty: add one job per row.']);
   });
@@ -64,9 +80,12 @@ describe('the bulk assigning sheet', () => {
 
 describe('planning a repeating job', () => {
   it('makes tasks only on its days, inside both its dates and the window asked for', () => {
-    const planned = planSchedule({
-      schedule: { id: 'x', formId: 'walk', assigneeId: 's', assignedById: 'pm', projectId: 'r', zoneId: null, repeat: 'weekly', weekdays: [1, 4], monthDays: [], dueTime: '09:00', from: '2026-11-04', to: '2026-11-30' },
+    const planned = planJob({
+      job: { id: 'x', formId: 'walk', assigneeId: 's', role: null, assignedById: 'pm', projectId: 'r', zoneId: null, repeat: 'weekly', weekdays: [1, 4], monthDays: [], weekOfMonth: null, yearDates: [], dueTime: '09:00', from: '2026-11-04', to: '2026-11-30' },
       form: { name: 'Daily site walk', xp: 30, allowEarly: true },
+      projectId: 'r',
+      people: [{ id: 's', role: 'siteManager', projectIds: ['r'], zoneIds: [] }],
+      projectZoneIds: [],
       timezone: 'UTC',
       from: '2026-11-01',
       to: '2026-11-12',

@@ -2,7 +2,6 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore';
 import {
   answerKeySchema,
-  ASSIGNS_TO,
   earlinessMultiplier,
   isoWeekId,
   lessonRetryDate,
@@ -56,14 +55,9 @@ async function checkCanEdit(who: Who, formId: string | null, body: TemplateBody)
       if (who.role !== 'admin' && form.createdById !== who.uid) throw new HttpsError('permission-denied', 'You can only change lessons you made.');
     }
   }
+  // Who takes a lesson, where and how often is set in Assign (with its own checks), not here.
   if (who.role === 'admin') return;
-  if (![body.role, ...body.alsoRoles].every((r) => ASSIGNS_TO.constructionManager.includes(r))) {
-    throw new HttpsError('permission-denied', 'Make lessons for the roles you assign to: project managers and site managers.');
-  }
-  const me = userSchema.parse((await db.doc(`${paths.users(who.orgId)}/${who.uid}`).get()).data());
-  if (body.projectIds.length === 0 || body.projectIds.some((p) => !me.projectIds.includes(p))) {
-    throw new HttpsError('permission-denied', 'Pick the projects you’re on.');
-  }
+  if (body.frequency !== 'onDemand') throw new HttpsError('failed-precondition', 'Give the lesson out in Assign.');
 }
 
 export async function saveLessonFor(who: Who, data: { formId?: unknown; body?: unknown; correct?: unknown }): Promise<{ formId: string }> {

@@ -6,7 +6,9 @@ import {
   paths,
   placeLabel,
   REPEAT_LABEL,
+  ROLE_LABEL,
   scheduleSchema,
+  WEEK_OF_MONTH_LABEL,
   WEEKDAY_NAMES,
   type Project,
   type Schedule,
@@ -27,10 +29,20 @@ const callCancelSchedule = httpsCallable<{ scheduleId: string }, { tasksRemoved:
 
 type Named<T> = (T & { id: string })[];
 
-/** e.g. "Weekly · Mon, Thu · 9 am" */
+/** e.g. "Weekly · Mon, Thu · 9 am", "Monthly · 2nd Tue", "Once · 12 Nov". */
 function howOften(s: Schedule) {
-  const days = s.repeat === 'weekly' ? s.weekdays.map((d) => WEEKDAY_NAMES[d]).join(', ') : s.repeat === 'monthly' ? s.monthDays.join(', ') : null;
-  return [REPEAT_LABEL[s.repeat], days, s.dueTime && formatTimeOfDay(s.dueTime)].filter(Boolean).join(' · ');
+  const days =
+    s.repeat === 'weekly'
+      ? s.weekdays.map((d) => WEEKDAY_NAMES[d]).join(', ')
+      : s.repeat === 'monthly'
+        ? s.monthDays.join(', ')
+        : s.repeat === 'monthlyWeekday'
+          ? `${WEEK_OF_MONTH_LABEL[s.weekOfMonth ?? 0]} ${WEEKDAY_NAMES[s.weekdays[0] ?? 0]}`
+          : s.repeat === 'yearly'
+            ? s.yearDates.join(', ')
+            : null;
+  const label = s.to === s.from ? 'Once' : s.repeat === 'monthlyWeekday' ? 'Monthly' : REPEAT_LABEL[s.repeat];
+  return [label, days, s.dueTime && formatTimeOfDay(s.dueTime)].filter(Boolean).join(' · ');
 }
 
 export function RepeatingJobs(props: {
@@ -51,7 +63,7 @@ export function RepeatingJobs(props: {
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const running = schedules.filter((s) => s.to >= today).sort((a, b) => a.from.localeCompare(b.from));
+  const running = schedules.filter((s) => s.to === null || s.to >= today).sort((a, b) => a.from.localeCompare(b.from));
   if (running.length === 0 && !note) return null;
 
   async function cancel(id: string) {
@@ -72,11 +84,15 @@ export function RepeatingJobs(props: {
     }
   }
 
-  const nameOf = (id: string) => people.find((p) => p.id === id)?.name ?? 'Someone who’s left';
+  const nameOf = (id: string | null) => (id ? (people.find((p) => p.id === id)?.name ?? 'Someone who’s left') : 'the company');
+  const whoOf = (s: Schedule) => (s.role ? `Everyone who’s a ${ROLE_LABEL[s.role].toLowerCase()}` : nameOf(s.assigneeId));
   const placeOf = (s: Schedule) => {
+    if (!s.projectId) return 'Every project';
     const project = projects.find((p) => p.id === s.projectId)?.name ?? '';
     return placeLabel(project, s.zoneId ? (zones.find((z) => z.id === s.zoneId)?.name ?? '') : null);
   };
+  const datesOf = (s: Schedule) =>
+    s.to === s.from ? dayLabel(s.from) : s.to === null ? (s.from > today ? `From ${dayLabel(s.from)}, until stopped` : 'Until stopped') : s.from > today ? `From ${dayLabel(s.from)} until ${dayLabel(s.to)}` : `Until ${dayLabel(s.to)}`;
 
   return (
     <section className="flex flex-col gap-2">
@@ -90,13 +106,13 @@ export function RepeatingJobs(props: {
       {running.map((s) => (
         <div key={s.id} className="flex flex-col gap-1 rounded-btn border-2 border-card-line bg-white px-4 py-3">
           <span className="font-black">
-            {forms.find((f) => f.id === s.formId)?.name ?? 'A deleted form'} · {nameOf(s.assigneeId)}
+            {forms.find((f) => f.id === s.formId)?.name ?? 'A deleted form'} · {whoOf(s)}
           </span>
           <span className="text-sm text-muted">
             {howOften(s)} · {placeOf(s)}
           </span>
           <span className="text-sm text-muted">
-            {s.from > today ? `From ${dayLabel(s.from)} until ${dayLabel(s.to)}` : `Until ${dayLabel(s.to)}`}
+            {datesOf(s)}
             {isAdmin && s.assignedById !== uid ? ` · set by ${nameOf(s.assignedById)}` : ''}
           </span>
           <button

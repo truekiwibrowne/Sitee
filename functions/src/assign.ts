@@ -5,11 +5,10 @@ import {
   ASSIGNS_TO,
   localDateIn,
   MAX_ASSIGN_ROWS,
-  monthEndOf,
   paths,
-  planSchedule,
   projectSchema,
   REPEATS,
+  ROLES,
   taskTemplateSchema,
   userSchema,
   zonedTimeToUtc,
@@ -24,11 +23,14 @@ import {
   type UserDoc,
   type Zone,
 } from '@site-streak/shared';
-import { createMissing } from './daily.js';
+import { fillNow } from './jobs.js';
 
-// Managers hand forms to people in the roles below them (ASSIGNS_TO; admins to anyone): one
-// task at a time (assignTask), or many from the Excel sheet (assignBulk), once or repeating.
-// Tasks are server-only, so both check who may assign what to whom with the same rules.
+// The one place work is handed out (docs/PLAN.md "Assigning"). Managers hand forms to people in
+// the roles below them (ASSIGNS_TO); admins to anyone, and to everyone in a role on a project
+// or on every project. Once makes a task; anything repeating makes a standing job
+// (orgs/{orgId}/schedules), whose tasks to the end of the month are made straight away and by
+// the hourly job after that. From the Assign screen (one job) or the Excel sheet (many), both
+// through assignBulk; assignTask is the older one-task call. Tasks and jobs are server-only.
 
 /** How far ahead a one-off task can be assigned. */
 const MAX_DAYS_AHEAD = 62;
@@ -59,68 +61,90 @@ function rowFrom(d: Record<string, unknown>): AssignRow | null {
   const date = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
   const ints = (v: unknown, lo: number, hi: number) =>
     Array.isArray(v) && v.length <= 31 && v.every((n) => Number.isInteger(n) && n >= lo && n <= hi) ? (v as number[]) : null;
+  const nullable = <T,>(v: unknown, read: (v: unknown) => T | null) => (v === null || v === undefined ? null : (read(v) ?? undefined));
   const repeat = REPEATS.find((r) => r === d.repeat) ?? 'once';
+  const yearDates = Array.isArray(d.yearDates) && d.yearDates.length <= 12 && d.yearDates.every((v) => typeof v === 'string' && /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(v)) ? (d.yearDates as string[]) : d.yearDates === undefined ? [] : null;
   const row = {
-    assigneeId: str(d.assigneeId),
+    assigneeId: nullable(d.assigneeId, str),
+    role: nullable(d.role, (v) => ROLES.find((r) => r === v) ?? null),
     formId: str(d.formId),
-    projectId: str(d.projectId),
-    zoneId: d.zoneId === null || d.zoneId === undefined ? null : str(d.zoneId),
+    projectId: nullable(d.projectId, str),
+    zoneId: nullable(d.zoneId, str),
     from: date(d.from ?? d.date),
-    to: d.to === null || d.to === undefined ? null : date(d.to),
+    to: nullable(d.to, date),
     repeat,
     weekdays: ints(d.weekdays ?? [], 0, 6),
     monthDays: ints(d.monthDays ?? [], 1, 31),
-    dueTime: d.dueTime === null || d.dueTime === undefined ? null : typeof d.dueTime === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(d.dueTime) ? d.dueTime : undefined,
+    weekOfMonth: nullable(d.weekOfMonth, (v) => (Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 5 ? (v as number) : null)),
+    yearDates,
+    dueTime: nullable(d.dueTime, (v) => (typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : null)),
   };
-  if (!row.assigneeId || !row.formId || !row.projectId || row.zoneId === undefined || !row.from || !row.weekdays || !row.monthDays || row.dueTime === undefined) return null;
+  if (Object.values(row).some((v) => v === undefined)) return null;
+  if (!row.formId || !row.from || !row.weekdays || !row.monthDays || !row.yearDates) return null;
+  // One person, or everyone in a role: exactly one of the two.
+  if (!row.assigneeId === !row.role) return null;
   return row as AssignRow;
 }
 
 /** Why this job can't be assigned, or null if it can. */
 function problemWith(ctx: Ctx, row: AssignRow): string | null {
-  const assignee = ctx.people.get(row.assigneeId);
   const form = ctx.forms.get(row.formId);
-  const project = ctx.projects.get(row.projectId);
+  const project = row.projectId ? ctx.projects.get(row.projectId) : null;
   const zone = row.zoneId ? ctx.zones.get(row.zoneId) : null;
-  if (!assignee || !form || !project || zone === undefined) return 'That person, form or place isn’t in your company.';
-  if (!ASSIGNS_TO[ctx.myRole].includes(assignee.role)) return 'You can only assign tasks to the roles below you.';
+  if (!form || project === undefined || zone === undefined) return 'That form or place isn’t in your company.';
   if (form.deleted) return `The form “${form.name}” was deleted.`;
-  // Lessons can go to anyone; forms only to the role they're for.
-  if (!form.lesson && form.role !== assignee.role) return `“${form.name}” is a form for a different role than ${assignee.name}’s.`;
-  if (!assignee.projectIds.includes(row.projectId) || (ctx.myRole !== 'admin' && !ctx.me.projectIds.includes(row.projectId))) {
-    return `You and ${assignee.name} both need to be on ${project.name}.`;
-  }
-  if (zone) {
-    if (zone.projectId !== row.projectId) return 'That zone is on a different project.';
-    if (ctx.myRole === 'siteManager' && !ctx.me.zoneIds.includes(row.zoneId!)) return `You don’t cover ${zone.name}.`;
-  } else if (ctx.myRole === 'siteManager' && ZONE_ROLES.includes(assignee.role)) {
-    return 'Pick one of your zones, not the whole project.';
-  }
 
-  const today = localDateIn(project.timezone);
+  if (row.role) {
+    // Everyone in a role: admins only, as it runs the company's routine.
+    if (ctx.myRole !== 'admin') return 'Only an admin can give a job to everyone in a role.';
+    if (row.role === 'admin') return 'Pick a role that does the work.';
+    if (row.zoneId) return 'A job for everyone in a role goes where each of them works: leave the place as the whole project.';
+  } else {
+    const assignee = ctx.people.get(row.assigneeId!);
+    if (!assignee) return 'That person isn’t in your company.';
+    if (!project) return `Pick one project for ${assignee.name}.`;
+    if (!ASSIGNS_TO[ctx.myRole].includes(assignee.role)) return 'You can only assign tasks to the roles below you.';
+    if (!assignee.projectIds.includes(row.projectId!) || (ctx.myRole !== 'admin' && !ctx.me.projectIds.includes(row.projectId!))) {
+      return `You and ${assignee.name} both need to be on ${project.name}.`;
+    }
+    if (zone) {
+      if (zone.projectId !== row.projectId) return 'That zone is on a different project.';
+      if (ctx.myRole === 'siteManager' && !ctx.me.zoneIds.includes(row.zoneId!)) return `You don’t cover ${zone.name}.`;
+    } else if (ctx.myRole === 'siteManager' && ZONE_ROLES.includes(assignee.role)) {
+      return 'Pick one of your zones, not the whole project.';
+    }
+  }
+  if (!project && ctx.myRole !== 'admin') return 'Pick a project.';
+
+  const today = localDateIn(project?.timezone ?? [...ctx.projects.values()][0]?.timezone ?? 'UTC');
   if (row.repeat === 'once') {
     if (row.from < today || row.from > addDays(today, MAX_DAYS_AHEAD)) return 'Pick a day from today to two months ahead.';
     return null;
   }
-  if (!row.to || row.to < row.from) return 'A repeating job needs an end date on or after its start.';
-  if (row.to < today) return 'That job has already ended.';
-  if (row.to > addDays(row.from, MAX_SCHEDULE_DAYS)) return 'A repeating job can run for up to three years.';
+  if (row.to !== null) {
+    if (row.to < row.from) return 'The end date is before the start.';
+    if (row.to < today) return 'That job has already ended.';
+    if (row.to > addDays(row.from, MAX_SCHEDULE_DAYS)) return 'A repeating job can run for up to three years (or leave the end date blank).';
+  }
   if (row.repeat === 'weekly' && row.weekdays.length === 0) return 'Say which days of the week.';
   if (row.repeat === 'monthly' && row.monthDays.length === 0) return 'Say which days of the month.';
+  if (row.repeat === 'monthlyWeekday' && (row.weekdays.length !== 1 || !row.weekOfMonth)) return 'Say which week and day, e.g. the 2nd Tuesday.';
+  if (row.repeat === 'yearly' && (row.yearDates ?? []).length === 0) return 'Say which dates each year.';
   return null;
 }
 
+/** A one-off task for one person. */
 function oneOffTask(ctx: Ctx, row: AssignRow): Omit<Task, 'createdAt'> & { createdAt: FieldValue } {
   const form = ctx.forms.get(row.formId)!;
-  const project = ctx.projects.get(row.projectId)!;
+  const project = ctx.projects.get(row.projectId!)!;
   return {
     kind: 'assigned',
     title: form.name,
     templateId: row.formId,
-    assigneeId: row.assigneeId,
+    assigneeId: row.assigneeId!,
     assignedById: ctx.myId,
     zoneId: row.zoneId,
-    projectId: row.projectId,
+    projectId: row.projectId!,
     date: row.from,
     dueAt: row.dueTime ? Timestamp.fromMillis(zonedTimeToUtc(row.from, row.dueTime, project.timezone)) : null,
     opensAt: form.allowEarly ? null : Timestamp.fromMillis(zonedTimeToUtc(row.from, '00:00', project.timezone)),
@@ -168,7 +192,7 @@ async function loadCtx(orgId: string, myId: string, myRole: Role): Promise<Ctx> 
 export const assignTask = onCall(async (request) => {
   const { orgId, myRole, myId } = caller(request);
   const row = rowFrom({ ...((request.data ?? {}) as Record<string, unknown>), repeat: 'once' });
-  if (!row) throw new HttpsError('invalid-argument', 'Pick a person, a form, a place and a day.');
+  if (!row || !row.assigneeId) throw new HttpsError('invalid-argument', 'Pick a person, a form, a place and a day.');
   const ctx = await loadCtx(orgId, myId, myRole);
   const problem = problemWith(ctx, row);
   if (problem) throw new HttpsError('failed-precondition', problem);
@@ -203,39 +227,39 @@ export const assignBulk = onCall(async (request) => {
   const db = getFirestore();
   const writer = db.bulkWriter();
   let tasks = 0;
-  const planned: Parameters<typeof createMissing>[0] = [];
+  const jobIds: string[] = [];
   for (const row of rows) {
-    if (row.repeat === 'once') {
+    // One person, once: a task. Everything else is a job (a role once is a job for that one day).
+    if (row.repeat === 'once' && row.assigneeId) {
       void writer.create(db.collection(paths.tasks(orgId)).doc(), oneOffTask(ctx, row));
       tasks++;
       continue;
     }
     const ref = db.collection(paths.schedules(orgId)).doc();
+    const once = row.repeat === 'once';
     const schedule: Omit<Schedule, 'createdAt'> = {
       formId: row.formId,
       assigneeId: row.assigneeId,
+      role: row.role ?? null,
       assignedById: myId,
       projectId: row.projectId,
-      zoneId: row.zoneId,
-      repeat: row.repeat,
-      weekdays: row.repeat === 'weekly' ? row.weekdays : [],
+      zoneId: row.role ? null : row.zoneId,
+      repeat: row.repeat === 'once' ? 'daily' : row.repeat,
+      weekdays: row.repeat === 'weekly' || row.repeat === 'monthlyWeekday' ? row.weekdays : [],
       monthDays: row.repeat === 'monthly' ? row.monthDays : [],
+      weekOfMonth: row.repeat === 'monthlyWeekday' ? (row.weekOfMonth ?? null) : null,
+      yearDates: row.repeat === 'yearly' ? (row.yearDates ?? []) : [],
       dueTime: row.dueTime,
       from: row.from,
-      to: row.to!,
+      to: once ? row.from : row.to,
     };
     void writer.create(ref, { ...schedule, createdAt: FieldValue.serverTimestamp() });
-    const project = ctx.projects.get(row.projectId)!;
-    const today = localDateIn(project.timezone);
-    planned.push(
-      ...planSchedule({ schedule: { ...schedule, id: ref.id }, form: ctx.forms.get(row.formId)!, timezone: project.timezone, from: today, to: monthEndOf(today), toTimestamp: (ms) => Timestamp.fromMillis(ms) }).map(
-        (p) => ({ ...p, ref: db.doc(`${paths.tasks(orgId)}/${p.id}`) }),
-      ),
-    );
+    jobIds.push(ref.id);
   }
   await writer.close();
-  tasks += await createMissing(planned);
-  return { problems: [], tasks, schedules: rows.filter((r) => r.repeat !== 'once').length };
+  // The rest of this month straight away (anything already due today is skipped).
+  if (jobIds.length) tasks += await fillNow(orgId, { jobIds });
+  return { problems: [], tasks, schedules: jobIds.length };
 });
 
 /** Stops a repeating job: deletes it and its tasks still to do; done ones stay. Whoever assigned it, or an admin. */

@@ -3,27 +3,23 @@ import { doc, getDoc } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import {
   answerKeySchema,
-  ASSIGNS_TO,
   lessonXp,
   paths,
-  ROLE_PLURAL,
-  ROLES,
   templateBodySchema,
   videoEmbedUrl,
   type Lesson,
-  type Project,
   type QuizQuestion,
   type Role,
   type TemplateBody,
 } from '@site-streak/shared';
 import { db, functions } from '../lib/firebase';
 import { deleteForm, messageOf } from '../admin/api';
-import { ProjectsSection, scheduleProblem, Section, tidySchedule, WhenSection } from '../admin/FormEditor';
+import { Section, tidySchedule } from '../admin/FormEditor';
 import { Button } from '../ui/Button';
 import { Check, ErrorNote, inputClass, Select, TextField } from '../ui/Field';
 
-// Build or change a lesson: a YouTube or Vimeo video and a multiple-choice quiz, for one
-// role, on the days you set (or assigned by hand). The right answers are sent to saveLesson,
+// Build or change a lesson: a YouTube or Vimeo video and a multiple-choice quiz. Who takes it and
+// how often is set in Assign, like any form. The right answers are sent to saveLesson,
 // which keeps them where the people taking the quiz can't read them.
 
 const saveLesson = httpsCallable<{ formId: string | null; body: TemplateBody; correct: Record<string, number> }, { formId: string }>(functions, 'saveLesson');
@@ -123,23 +119,16 @@ function QuestionEditor({
   );
 }
 
-/**
- * `role` is who's editing: the admin can make lessons for anyone on any project; a construction
- * manager for the roles they assign to, on their own projects (`projects` is already just those).
- */
+/** The admin, or a construction manager (their own lessons), makes and changes a lesson; it's given out in Assign. */
 export function LessonEditor({
   orgId,
-  role,
   formId,
   initial,
-  projects,
   onDone,
 }: {
   orgId: string;
-  role: Role;
   formId: string | null;
   initial: TemplateBody;
-  projects: (Project & { id: string })[];
   onDone: () => void;
 }) {
   const [form, setForm] = useState<TemplateBody>(initial);
@@ -147,7 +136,6 @@ export function LessonEditor({
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const isAdmin = role === 'admin';
   const lesson = form.lesson!;
 
   // The right answers of a lesson already saved.
@@ -167,12 +155,19 @@ export function LessonEditor({
     setLesson('questions', [...lesson.questions, newQuestion(`q${next}`)]);
   }
 
-  const roles = isAdmin ? ROLES.filter((r) => r !== 'admin') : ASSIGNS_TO[role];
   const embed = videoEmbedUrl(lesson.videoUrl);
 
   async function save() {
     const questions = lesson.questions.map((q) => ({ ...q, question: q.question.trim(), options: q.options.map((o) => o.trim()) }));
-    const tidy = tidySchedule({ ...form, name: form.name.trim(), lesson: { ...lesson, videoUrl: lesson.videoUrl.trim(), questions }, xp: lessonXp(lesson) });
+    // A new lesson has no schedule of its own: it's given out in Assign (older ones keep theirs
+    // until the hourly job has moved it there).
+    const tidy = tidySchedule({
+      ...form,
+      ...(formId ? {} : { frequency: 'onDemand' as const, dueTimes: [], projectIds: [] }),
+      name: form.name.trim(),
+      lesson: { ...lesson, videoUrl: lesson.videoUrl.trim(), questions },
+      xp: lessonXp(lesson),
+    });
     const blank = questions.findIndex((q) => !q.question || q.options.some((o) => !o));
     const unmarked = questions.findIndex((q) => {
       const right = correct[q.id] ?? -1;
@@ -182,9 +177,7 @@ export function LessonEditor({
       (!tidy.name && 'Give the lesson a name.') ||
       (!embed && 'Paste a YouTube or Vimeo link to the video.') ||
       (blank >= 0 && `Fill in question ${blank + 1} and all its choices.`) ||
-      (unmarked >= 0 && `Tap the right answer to question ${unmarked + 1}.`) ||
-      (!isAdmin && tidy.projectIds.length === 0 && 'Pick at least one project.') ||
-      scheduleProblem(tidy);
+      (unmarked >= 0 && `Tap the right answer to question ${unmarked + 1}.`);
     const parsed = templateBodySchema.safeParse(tidy);
     if (problem || !parsed.success) {
       const issue = parsed.success ? null : parsed.error.issues[0];
@@ -277,27 +270,7 @@ export function LessonEditor({
         <p className="-mt-1 text-sm text-muted">Worth up to {lessonXp(lesson)} XP. The right answers are never shown to the people taking it.</p>
       </Section>
 
-      <Section title="Who">
-        <fieldset className="flex flex-col">
-          <legend className="mb-1 text-sm">Taken by (when it runs on a schedule; you can assign it to anyone)</legend>
-          {roles.map((r) => {
-            const chosen = [form.role, ...form.alsoRoles];
-            return (
-              <Check
-                key={r}
-                checked={chosen.includes(r)}
-                onChange={(on) => {
-                  const next = on ? [...chosen, r] : chosen.filter((x) => x !== r);
-                  // Always at least one role: the first is the lesson's main role.
-                  if (next.length === 0) return;
-                  setForm((f) => ({ ...f, role: next[0]!, alsoRoles: next.slice(1) }));
-                }}
-              >
-                <span className="font-normal">{ROLE_PLURAL[r]}</span>
-              </Check>
-            );
-          })}
-        </fieldset>
+      <Section title="Retries">
         <Select
           label="If they fail, try again"
           value={lesson.failMovesTo}
@@ -309,13 +282,10 @@ export function LessonEditor({
         />
         <p className="-mt-1 text-sm text-muted">Straight after a fail they can buy one retry with XP. Otherwise it moves, and keeps coming back until it’s passed.</p>
         <Check checked={form.active} onChange={(v) => set('active', v)}>
-          Switched on (creates tasks)
+          Switched on (its jobs in Assign make tasks)
         </Check>
+        <p className="-mt-1 text-sm text-muted">Give it out in Assign: to a person or everyone in a role, once or repeating, e.g. a yearly refresher.</p>
       </Section>
-
-      <ProjectsSection projectIds={form.projectIds} projects={projects} onChange={(ids) => set('projectIds', ids)} allowAll={isAdmin} />
-
-      <WhenSection form={form} set={set} />
 
       <ErrorNote>{error}</ErrorNote>
       <Button variant="ink" className="w-full" disabled={saving} onClick={() => void save()}>
