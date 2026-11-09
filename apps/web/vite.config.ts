@@ -30,7 +30,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg'],
+      includeAssets: ['icon.svg', 'fonts/*.woff2'],
       manifest: {
         name: 'Site Streak',
         short_name: 'Site Streak',
@@ -46,17 +46,6 @@ export default defineConfig({
         navigateFallback: '/index.html',
         // The Excel library is big and only admins and managers use it: fetch it when needed.
         globIgnores: ['**/exceljs*.js'],
-        runtimeCaching: [
-          {
-            urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\/.*/,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'google-fonts',
-              expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 365 },
-              cacheableResponse: { statuses: [0, 200] },
-            },
-          },
-        ],
       },
     }),
   ],

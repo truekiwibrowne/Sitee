@@ -227,6 +227,13 @@ Asked for 3 Nov (to build next, in this order):
      - Reviews, assigning and leaderboards follow their work role like anyone else's. In Admin they can still assign to everyone.
      - On People, an admin can tick "Also company admin" for anyone, but the company must always keep at least one admin.
      - An admin-only account (no work role) gets its own admin character, **Clip the clipboard** (chosen 6 Nov): a clipboard with a pencil behind its ear and a little hard hat, in original art in Brix's style.
+11. **Decide before publishing to the App Store and Google Play (asked for 9 Nov 2026; remind me before the store accounts are made or anything is uploaded).** Full store steps: docs/APP_STORES.md.
+   - **Which company owns the apps.** You have a registered company but might register a different one for Site Streak, and will decide later. The Apple Developer and Google Play accounts are opened in that company's name, as organisation accounts:
+     - the company shows as the seller in both stores;
+     - organisation accounts skip Google's 12-testers-for-14-days rule for new personal accounts;
+     - each needs a D-U-N-S number for that company (free, takes days to weeks) and a company website.
+     - Moving the apps to another company later is possible but slow, so settle this first.
+   - **The store ID.** It is set to `com.sitestreak.app` (in `apps/web/capacitor.config.ts` and the iOS and Android projects). It can never change once an app is in either store. Confirm it, or pick another (often the company's web address backwards, e.g. `com.yourcompany.sitestreak`), before the first upload. Changing it now is a small edit in those three places.
    - **Two roles in one account.** An admin can also be a construction manager, project manager or any other role. Today an admin signs in to the admin app only: they can assign tasks but have no path, streak or XP. Give the account a work role as well, with a simple switch (e.g. "Admin" and "My work"), so one sign-in does both, not two separate accounts. Their character, costume, XP and streak are the same in both. The claims and rules will need to allow an admin role plus a work role; decide how reviews and leaderboards count them.
    - **Company screen order.** The dashboard card is the first thing on the Company screen. It should go below Projects.
    - **Projects show just their names.** On the Company screen, a saved project shows only its name. Opening it shows its details (address, time zone, zones, Procore match), where they can be edited.

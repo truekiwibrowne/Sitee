@@ -1,5 +1,6 @@
+import { Capacitor } from '@capacitor/core';
 import { initializeApp } from 'firebase/app';
-import { connectAuthEmulator, getAuth } from 'firebase/auth';
+import { connectAuthEmulator, getAuth, indexedDBLocalPersistence, initializeAuth } from 'firebase/auth';
 import {
   connectFirestoreEmulator,
   initializeFirestore,
@@ -20,7 +21,10 @@ export const app = initializeApp({
   appId: env.VITE_FIREBASE_APP_ID,
 });
 
-export const auth = getAuth(app);
+// In the iOS and Android apps, getAuth's popup/redirect helper waits on a hidden page that never
+// loads there, so sign-in never starts: set auth up without it. (Google and Apple sign-in in the
+// apps go through native sign-in instead: docs/APP_STORES.md.)
+export const auth = Capacitor.isNativePlatform() ? initializeAuth(app, { persistence: indexedDBLocalPersistence }) : getAuth(app);
 
 // Offline-first: reads and queued writes survive reloads and dead zones on site.
 export const db = initializeFirestore(app, {

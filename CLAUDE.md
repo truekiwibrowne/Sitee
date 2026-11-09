@@ -7,6 +7,7 @@ Gamified construction site-reporting PWA: Duolingo-style streaks, XP, leagues an
 - ExcelJS for the Excel templates (forms, bulk assigning): loaded on demand and kept out of the offline cache
 - Firebase: Hosting, Auth (email + password, Google), Firestore (offline persistence), Storage (photos), Functions v2 (TS, Node 22), scheduled functions, FCM, App Check
 - Firebase Emulator Suite for local dev and tests
+- Capacitor 8 (iOS and Android apps around apps/web; `apps/web/ios`, `apps/web/android`). Steps and status: docs/APP_STORES.md
 - GitHub Actions: lint + typecheck + test (incl. emulator rules tests) on PR and main. No deploys and no Firebase access from GitHub.
 
 ## Deploys and running costs
@@ -33,8 +34,8 @@ Forms (task templates) are built by the admin (Tasks tab, which also holds lesso
 - The app map (`/map` in the back-of-house tool; the list is `apps/ops/src/mapScreens.ts`: screens, who sees them, buttons and where they go) must stay true: when a screen or button is added, moved or removed, update the list in the same change.
 - The privacy policy and terms (`apps/web/src/legal/content.ts`, docs/LEGAL.md) must stay true: when what the app collects, shows or shares changes, update them in the same change.
 
-## App Store and Google Play (later)
-The PWA will be wrapped with Capacitor for both stores. Build so that's a wrap, not a rewrite:
+## App Store and Google Play (in progress, docs/APP_STORES.md)
+The PWA is wrapped with Capacitor for both stores (store ID `com.sitestreak.app`). Build so that's a wrap, not a rewrite:
 - Keep device features (camera, GPS, haptics, push, Google sign-in) behind small wrappers in `apps/web/src/device/` so native plugins can be swapped in.
 - Apple requires Sign in with Apple whenever Google sign-in is offered, and both stores require in-app account deletion. Plan for both.
 - Respect safe areas (`env(safe-area-inset-*)`) on headers and the bottom nav.
