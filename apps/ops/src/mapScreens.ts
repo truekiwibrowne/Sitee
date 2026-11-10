@@ -133,8 +133,9 @@ export const SCREENS: Screen[] = [
       { label: 'Sign out', to: 'signin' },
       { label: 'Privacy policy / Terms of use', to: 'legal' },
     ] },
-  { id: 'deleteAccount', area: 'worker', name: 'Delete my account', who: SIGNED_IN, planned: 'Backlog item 8 (needed for the app stores)',
-    what: 'Confirm, then the account is deleted; the company keeps the work records.', buttons: [{ label: 'Delete', to: 'signin' }] },
+  { id: 'deleteAccount', area: 'worker', name: 'Delete my account', who: SIGNED_IN,
+    what: 'At the bottom of Me (admin-only accounts: Settings → Your account). Says what is deleted (sign-in, character, XP, streak, leaderboard places, tasks to do, help requests) and what the company keeps (reports, photos and reviews, under their name); type DELETE to confirm. The company’s only admin must make someone else admin first; someone alone in their company is warned that the whole company goes too. A demo visitor’s sandbox goes with them. Public page for people without the app: /delete-account.',
+    buttons: [{ label: 'Delete my account', to: 'signin', does: 'Waiting reviews go to the next person up; signs out.' }, { label: 'Cancel', to: 'me' }] },
 
   // Admin app
   { id: 'company', area: 'admin', name: 'Company', who: ['admin'],

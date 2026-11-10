@@ -1,12 +1,12 @@
 import { useEffect } from 'react';
-import { PRIVACY, TERMS, type Block } from './content';
+import { DELETE_ACCOUNT, PRIVACY, TERMS, type Block } from './content';
 
 // /privacy and /terms: open to everyone, signed in or not (the app stores and Procore ask for
 // both to be easy to find). Plain and readable, in the app's colours.
 
 export const legalPathOf = (pathname: string) => {
   const path = pathname.replace(/\/+$/, '');
-  return path === '/privacy' ? PRIVACY : path === '/terms' ? TERMS : null;
+  return path === '/privacy' ? PRIVACY : path === '/terms' ? TERMS : path === '/delete-account' ? DELETE_ACCOUNT : null;
 };
 
 function Blocks({ blocks }: { blocks: Block[] }) {

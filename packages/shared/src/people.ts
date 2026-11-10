@@ -80,6 +80,15 @@ export const trophySchema = z.object({
 export type Trophy = z.infer<typeof trophySchema>;
 
 // orgs/{orgId}/users/{uid}
+// orgs/{orgId}/formerMembers/{uid} — someone who deleted their account: just what the company's
+// work records (their reports, photos, reviews) still show. Written by Cloud Functions.
+export const formerMemberSchema = z.object({
+  name: z.string(),
+  role: roleSchema,
+  leftAt: timestamp,
+});
+export type FormerMember = z.infer<typeof formerMemberSchema>;
+
 export const userSchema = z.object({
   name: z.string().min(1),
   email: z.email(),

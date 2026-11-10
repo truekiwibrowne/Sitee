@@ -58,6 +58,7 @@ import { refreshEvDashboard, saveEvPlanFor } from '../../functions/src/earnedVal
 import { claimStaffFor, cleanupOldDevices, countUsageFor, countUsageIfDue, staffTicketFor } from '../../functions/src/ops.js';
 import { ticketReplyEmail, type Mail, type Mailer } from '../../functions/src/mail.js';
 import { claimInvite, createCompany, inviteBulk, inviteMember, removeMember, updateMember } from '../../functions/src/admin.js';
+import { deleteMyAccountFor } from '../../functions/src/account.js';
 
 beforeAll(() => {
   if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error('Run these inside the emulators: npm run test:emulators');
@@ -1812,5 +1813,79 @@ describe('earned value plans', () => {
     await db().doc(`${paths.projects(orgId)}/riverside`).delete();
     await refreshEvDashboard(orgId, 'riverside');
     expect((await get(`${paths.dashboard(orgId)}/earnedValue`)).projects.riverside).toBeUndefined();
+  });
+});
+
+describe('deleting your account', () => {
+  const me = (uid: string, orgId: string, demo = false) => ({ uid, orgId, demo });
+
+  it('deletes the person and their game, keeps their reports under their name, and passes their waiting reviews up', async () => {
+    const { orgId, uid } = await seedOrg();
+    const reportId = `${today()}-report`;
+    await submit(orgId, reportId, uid('foreman'), 'daily-site-report');
+    const review = `${paths.tasks(orgId)}/review_${reportId}`;
+    expect(await get(review)).toMatchObject({ assigneeId: uid('siteManager') });
+
+    // The site manager leaves: Grace's review goes to the project manager.
+    const sm = uid('siteManager');
+    await db().doc(`${paths.xpEvents(orgId)}/sm-earlier`).set({ userId: sm, source: 'review', base: 30, multiplier: 1, amount: 30, date: today(), taskId: null, reviewId: null, createdAt: Timestamp.now() });
+    const week = `${paths.leagueMembers(orgId, isoWeekId(today()))}/${sm}`;
+    expect((await db().doc(week).get()).exists).toBe(true);
+    await deleteMyAccountFor(me(sm, orgId), {});
+
+    expect(await get(review)).toMatchObject({ assigneeId: uid('projectManager'), status: 'open' });
+    expect((await db().doc(`${paths.users(orgId)}/${sm}`).get()).exists).toBe(false);
+    expect(await get(`${paths.formerMembers(orgId)}/${sm}`)).toMatchObject({ name: 'Sam Site', role: 'siteManager' });
+    const left = await db().collection(paths.tasks(orgId)).where('assigneeId', '==', sm).get();
+    expect(left.docs.filter((d) => ['open', 'locked', 'late'].includes(d.get('status') as string))).toEqual([]);
+    expect((await db().collection(paths.xpEvents(orgId)).where('userId', '==', sm).get()).size).toBe(0);
+    expect((await db().doc(week).get()).exists).toBe(false);
+
+    // Grace leaves too: her sent report stays, and its review still counts (without her XP).
+    await deleteMyAccountFor(me(uid('foreman'), orgId), {});
+    expect((await db().doc(`${paths.submissions(orgId)}/${reportId}`).get()).exists).toBe(true);
+    await db().doc(`${paths.reviews(orgId)}/review_${reportId}`).set({
+      taskId: reportId, submissionId: reportId, authorId: uid('foreman'), reviewerId: uid('projectManager'), stars: 3, checks: {}, comment: '', crossSite: false, auditedBy: null, createdAt: Timestamp.now(),
+    });
+    await handleReview(orgId, `review_${reportId}`);
+    expect(await get(`${paths.tasks(orgId)}/${reportId}`)).toMatchObject({ status: 'reviewed' });
+    expect((await db().doc(`${paths.xpEvents(orgId)}/review_${reportId}_reviewer`).get()).exists).toBe(true);
+  });
+
+  it('with nobody above to pass it to, a waiting review is paid as if unchecked', async () => {
+    const { orgId, uid } = await seedOrg();
+    const pm = uid('projectManager');
+    const taskId = `${today()}-pm-walk`;
+    await db().doc(`${paths.tasks(orgId)}/${taskId}`).set({
+      kind: 'assigned', title: 'Site walk', templateId: 'site-walk', assigneeId: pm, assignedById: null, zoneId: 'zone-a', projectId: 'riverside', date: today(),
+      dueAt: null, opensAt: null, status: 'open', doneOn: null, doneAt: null, dependsOn: [], parentTaskId: null, scheduleId: null, quiz: null, order: 5, xp: 30, submissionId: null, createdAt: Timestamp.now(),
+    });
+    await submit(orgId, taskId, pm, 'site-walk');
+    expect(await get(`${paths.tasks(orgId)}/review_${taskId}`)).toMatchObject({ assigneeId: uid('constructionManager') });
+
+    await deleteMyAccountFor(me(uid('constructionManager'), orgId), {});
+    expect((await db().doc(`${paths.tasks(orgId)}/review_${taskId}`).get()).exists).toBe(false);
+    expect(await get(`${paths.tasks(orgId)}/${taskId}`)).toMatchObject({ status: 'reviewed' });
+    expect(await get(`${paths.xpEvents(orgId)}/auto_${taskId}`)).toMatchObject({ userId: pm, multiplier: expect.any(Number) });
+  });
+
+  it('the only admin hands over first; alone in the company, the company goes too after a second yes', async () => {
+    const { orgId, uid } = await seedOrg();
+    const admin = uid('admin');
+    for (const d of (await db().collection(paths.users(orgId)).get()).docs) if (d.id !== admin) await d.ref.update({ admin: false });
+    await expect(deleteMyAccountFor(me(admin, orgId), {})).rejects.toThrow(/only admin/);
+
+    for (const d of (await db().collection(paths.users(orgId)).get()).docs) if (d.id !== admin) await d.ref.delete();
+    await expect(deleteMyAccountFor(me(admin, orgId), {})).rejects.toThrow(/whole company/);
+    expect((await db().doc(paths.org(orgId)).get()).exists).toBe(true);
+    expect(await deleteMyAccountFor(me(admin, orgId), { deleteCompany: true })).toEqual({ deleted: 'company' });
+    expect((await db().doc(paths.org(orgId)).get()).exists).toBe(false);
+    expect((await db().collection(paths.projects(orgId)).get()).size).toBe(0);
+  });
+
+  it('a demo visitor’s sandbox goes with them', async () => {
+    const { orgId, uid } = await seedOrg({ sandbox: true });
+    expect(await deleteMyAccountFor(me(uid('foreman'), orgId, true), {})).toEqual({ deleted: 'demo' });
+    expect((await db().doc(paths.org(orgId)).get()).exists).toBe(false);
   });
 });

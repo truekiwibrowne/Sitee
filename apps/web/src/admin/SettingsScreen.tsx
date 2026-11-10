@@ -3,6 +3,7 @@ import { collection } from 'firebase/firestore';
 import { orgSchema, paths, projectSchema, userSchema } from '@site-streak/shared';
 import { db } from '../lib/firebase';
 import { useAuth } from '../auth/AuthProvider';
+import { DeleteAccount } from '../auth/DeleteAccount';
 import { useDocData, useQueryData } from '../data/useFirestore';
 import { LegalLinks } from '../legal/LegalPage';
 import { MyTickets } from '../support/MyTickets';
@@ -99,6 +100,7 @@ export function SettingsScreen({ orgId }: { orgId: string }) {
           Sign out
         </Button>
         <LegalLinks />
+        <DeleteAccount />
       </Section>
     </div>
   );

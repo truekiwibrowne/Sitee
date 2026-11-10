@@ -14,6 +14,7 @@ import {
   type UserDoc,
 } from '@site-streak/shared';
 import { useAuth } from '../auth/AuthProvider';
+import { DeleteAccount } from '../auth/DeleteAccount';
 import { useDocData } from '../data/useFirestore';
 import { HistoryList } from '../history/History';
 import { db } from '../lib/firebase';
@@ -155,6 +156,7 @@ export function MeScreen({ onOpenSubmission }: { onOpenSubmission?: (submissionI
         Sign out
       </Button>
       <LegalLinks />
+      <DeleteAccount />
     </div>
   );
 }

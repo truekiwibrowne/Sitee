@@ -217,6 +217,19 @@ describe('repeating jobs (schedules)', () => {
   });
 });
 
+describe('former members (deleted accounts)', () => {
+  it('anyone in the company reads the name their reports keep; nobody outside, and nobody writes it', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc(`${paths.formerMembers(ORG)}/gone`).set({ name: 'Gone Person', role: 'foreman', leftAt: Timestamp.now() });
+    });
+    const doc = (db: firebase.firestore.Firestore) => db.doc(`${paths.formerMembers(ORG)}/gone`);
+    await assertSucceeds(doc(foreman()).get());
+    await assertFails(doc(outsider()).get());
+    await assertFails(doc(admin()).update({ name: 'Someone else' }));
+    await assertFails(foreman().doc(`${paths.formerMembers(ORG)}/f1`).set({ name: 'Me', role: 'foreman', leftAt: Timestamp.now() }));
+  });
+});
+
 describe('submissions', () => {
   const ref = (db: firebase.firestore.Firestore, id = 't1') => db.doc(`${paths.submissions(ORG)}/${id}`);
 

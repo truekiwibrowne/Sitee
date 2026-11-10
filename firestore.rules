@@ -148,6 +148,12 @@ service cloud.firestore {
         return get(/databases/$(database)/documents/orgs/$(orgId)/submissions/$(submissionId)).data;
       }
 
+      // People who deleted their account (Cloud Functions write it): just the name and role
+      // their reports and reviews still show.
+      match /formerMembers/{userId} {
+        allow read: if inOrg(orgId);
+      }
+
       match /users/{userId} {
         allow read: if inOrg(orgId);
         // People may change their own name, character and costume. Role, projects, zones and

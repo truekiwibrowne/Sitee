@@ -76,7 +76,8 @@ Then build and run from Xcode (iOS) or Android Studio (Android).
    - **Sign in with Apple**, which Apple requires because Google sign-in is offered;
    - email and password keep working as they are.
 9. **Delete my account** in the app, which both stores require (docs/PLAN.md, item 8), plus a web page
-   for deletion requests (Google asks for one).
+   for deletion requests (Google asks for one). Built 10 Nov 2026: Me → Delete my account, and
+   `https://<site>/delete-account` for Google Play's "delete account URL".
 10. Push notifications (Firebase Cloud Messaging): reminders before tasks are due. Apple
     is more likely to accept a wrapped web app that uses native features like this.
 11. Turn off the web app's offline service worker inside the apps (the app files are already on the

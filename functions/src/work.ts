@@ -1,6 +1,6 @@
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { logger } from 'firebase-functions';
-import { FieldValue, getFirestore, Timestamp, type QuerySnapshot } from 'firebase-admin/firestore';
+import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore';
 import {
   answersSchemaFor,
   isoWeekId,
@@ -38,7 +38,7 @@ const DONE: Task['status'][] = ['submitted', 'reviewed', 'excused'];
 /** A sync more than this long after capture is treated as arriving when it synced. */
 const LATE_SYNC_MS = 24 * 60 * 60 * 1000;
 /** With no review, a report scores as if it got two stars (×1). */
-const NO_REVIEW_STARS: Stars = 2;
+export const NO_REVIEW_STARS: Stars = 2;
 
 /** Demo sandboxes' made-up colleagues have ids like "demo-{uid}-siteManager". */
 const isDemoColleague = (orgId: string, uid: string) => uid.startsWith(`${orgId}-`);
@@ -53,7 +53,7 @@ export function sentAt(sub: Submission): number {
  * For something done at `at`: the project-local `day`, and the day its XP counts for (daily
  * cap, league week): the task's day, or an earlier day when a made-ahead task is done early.
  */
-async function xpDay(orgId: string, task: Task, at: Date) {
+export async function xpDay(orgId: string, task: Task, at: Date) {
   const day = await projectDay(orgId, task.projectId, at);
   return { xpDate: day < task.date ? day : task.date, day };
 }
@@ -65,7 +65,7 @@ async function projectDay(orgId: string, projectId: string, at: Date) {
 }
 
 /** Stars × earliness (against the task's own due time) × speed. */
-function scoreReport(sub: Submission, task: Task, stars: Stars) {
+export function scoreReport(sub: Submission, task: Task, stars: Stars) {
   const minutesBeforeDue = task.dueAt ? Math.floor((task.dueAt.toMillis() - sentAt(sub)) / 60_000) : null;
   // Earned value reports should be honest, not fast: no speed bonus.
   const speedBonus = !Object.values(sub.answers).some(isEvAnswer);
@@ -80,13 +80,13 @@ function scoreReport(sub: Submission, task: Task, stars: Stars) {
  * has a work role ranks by that role: a project manager who set up a job for construction
  * managers doesn't review them.)
  */
-function findReviewer(projectMembers: QuerySnapshot, task: Task, authorId: string, authorRole: Role) {
+export function findReviewer(projectMembers: { id: string; get: (field: string) => unknown }[], task: Task, authorId: string, authorRole: Role) {
   const rank = (role: unknown) => ROLE_LADDER.indexOf(role as (typeof ROLE_LADDER)[number]);
-  const assigner = task.assignedById ? projectMembers.docs.find((m) => m.id === task.assignedById) : undefined;
+  const assigner = task.assignedById ? projectMembers.find((m) => m.id === task.assignedById) : undefined;
   if (assigner && assigner.id !== authorId && rank(assigner.get('role')) > rank(authorRole)) return assigner.id;
   const above = ROLE_LADDER.slice(rank(authorRole) + 1);
   for (const role of above) {
-    const match = projectMembers.docs.find((m) => {
+    const match = projectMembers.find((m) => {
       if (m.id === authorId || m.get('role') !== role) return false;
       if (role === 'siteManager' && task.zoneId) return (m.get('zoneIds') as string[]).includes(task.zoneId);
       return true;
@@ -150,7 +150,7 @@ export async function handleSubmission(orgId: string, submissionId: string) {
       if (d.get('status') === 'locked' && ready) tx.update(d.ref, { status: 'open' });
     }
 
-    const reviewerId = template?.reviewRule === 'none' ? null : findReviewer(projectMembers, task, sub.authorId, author.role);
+    const reviewerId = template?.reviewRule === 'none' ? null : findReviewer(projectMembers.docs, task, sub.authorId, author.role);
 
     // No reviewer: scores straight away at two stars, with the earliness and speed bonuses.
     if (!reviewerId) {
@@ -270,11 +270,12 @@ export async function handleReview(orgId: string, reviewId: string) {
     if (reviewTask.status === 'reviewed') return null; // Already handled.
     const task = taskSchema.parse(authorTaskSnap.data());
     const org = orgSchema.parse(orgSnap.data());
-    const author = userSchema.parse(authorSnap.data());
+    // The author may have deleted their account since: the review still counts, without their XP.
+    const author = authorSnap.exists ? userSchema.parse(authorSnap.data()) : null;
     const reviewer = userSchema.parse(reviewerSnap.data());
 
     const common = { orgId, date, dailyCap: org.dailyXpCap, reviewId };
-    const toAuthor = awardXp(tx, {
+    const toAuthor = !author ? 0 : awardXp(tx, {
       ...common,
       eventId: `${reviewId}_author`,
       userId: review.authorId,

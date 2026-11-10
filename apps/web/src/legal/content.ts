@@ -10,7 +10,7 @@ export type LegalDoc = { title: string; updated: string; intro: Block[]; section
 export const OWNER = 'Caleb Brown, trading as Site Streak';
 export const CONTACT = '[contact email]';
 const LAW = '[country]';
-const UPDATED = '9 November 2026';
+const UPDATED = '10 November 2026';
 
 export const PRIVACY: LegalDoc = {
   title: 'Privacy policy',
@@ -100,7 +100,7 @@ export const PRIVACY: LegalDoc = {
           'Device check-ins: deleted 90 days after the device was last seen.',
           'Support tickets and our replies: kept so we can see past problems, and deleted on request.',
         ],
-        'If you want your account or information deleted, ask your company’s admin or email us at the address below. We will delete it unless the law or your company’s legitimate records require us to keep some of it, and we will tell you if that is the case.',
+        'You can delete your account yourself in the app: Me → Delete my account (company admins without a work role: Settings → Your account). We then delete your sign-in and email, your character, XP, streak, lunchboxes and trophies, your places on the company and open leaderboards, your tasks still to do, your device check-ins and your help requests with their screenshots. Your company keeps the reports, photos and reviews you sent, with your name and role on them, as its work records; ask your company if you want those removed too. If you are the only person in your company, the whole company is deleted with your account. You can also email us at the address below, or see sitee-eeac7.web.app/delete-account.',
       ],
     },
     {
@@ -247,7 +247,7 @@ export const TERMS: LegalDoc = {
     {
       heading: 'Ending',
       blocks: [
-        `You can stop using Site Streak at any time. To close your account or your company’s, email us at ${CONTACT}. We may suspend or close an account if it breaks these terms, if the law requires it, or if continuing would put other users or Site Streak at risk. Where it is fair to do so, we will warn you first.`,
+        `You can stop using Site Streak at any time. You can delete your account in the app (Me → Delete my account); to close your company’s, or if you can’t use the app, email us at ${CONTACT}. We may suspend or close an account if it breaks these terms, if the law requires it, or if continuing would put other users or Site Streak at risk. Where it is fair to do so, we will warn you first.`,
       ],
     },
     {
@@ -263,6 +263,37 @@ export const TERMS: LegalDoc = {
     {
       heading: 'Contact us',
       blocks: [`${OWNER}. Email: ${CONTACT}.`],
+    },
+  ],
+};
+
+/** How to delete an account, for people without the app (Google Play asks for a web page). */
+export const DELETE_ACCOUNT: LegalDoc = {
+  title: 'Delete your Site Streak account',
+  updated: UPDATED,
+  intro: [`Site Streak is run by ${OWNER}. You can delete your account at any time.`],
+  sections: [
+    {
+      heading: 'In the app',
+      blocks: [
+        [
+          'Open Site Streak and sign in.',
+          'Go to Me (company admins without a work role: Settings), then press Delete my account at the bottom.',
+          'Read what is deleted and what is kept, type DELETE and press the button. It happens straight away.',
+        ],
+      ],
+    },
+    {
+      heading: 'Without the app',
+      blocks: [`Email us at ${CONTACT} from the email address you sign in with, and ask us to delete your account. We will do it within 30 days and tell you when it is done.`],
+    },
+    {
+      heading: 'What is deleted, and what is kept',
+      blocks: [
+        'Deleted: your sign-in and email, your character, XP, streak, lunchboxes and trophies, your places on the leaderboards, your tasks still to do, your device check-ins and your help requests.',
+        'Kept by your company as its work records: the reports, photos and reviews you sent, with your name and role on them. Ask your company if you want those removed too. If you are the only person in your company, the whole company is deleted with your account.',
+        'For more, see the privacy policy at /privacy.',
+      ],
     },
   ],
 };

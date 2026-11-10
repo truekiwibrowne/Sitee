@@ -15,7 +15,7 @@ The structure was informed by Procore's privacy notice, user terms and API terms
   - the African data protection laws the pilot sites fall under (Uganda, Kenya, South Africa), including whether Site Streak must register with a data protection office (Uganda's Personal Data Protection Office registers many organisations that collect personal data);
   - sending data to the United States;
   - the liability cap.
-- **App stores:** both need the privacy policy's web address in the listing (`https://<site>/privacy`). Both also need in-app account deletion, which isn't built yet. Until then, the policy says people can email to have their account deleted.
+- **App stores:** both need the privacy policy's web address in the listing (`https://<site>/privacy`). Both also need in-app account deletion: built 10 Nov 2026 (Me → Delete my account), with a public page at `/delete-account` for Google Play's deletion link.
 - **Procore:** if Site Streak is ever charged for (including freemium), Procore's API terms require a partner agreement with Procore before the Procore connection can be offered (section 5.1). They also require us to:
   - keep a user agreement and a privacy policy where users access the app (done, once live);
   - say which country the data is stored in (done: the United States);
@@ -28,6 +28,7 @@ The structure was informed by Procore's privacy notice, user terms and API terms
 | --- | --- |
 | Device check-ins are deleted 90 days after the device was last seen | `cleanupOldDevices` in the hourly job |
 | Demo sandboxes are deleted after 24 hours | `cleanupExpiredDemos` |
+| Deleting your account removes sign-in, email, character, XP, streak, lunchboxes, trophies, leaderboard places, tasks still to do, device check-ins and help requests; the company keeps reports, photos and reviews under your name; alone in a company, the company goes too | `deleteMyAccountFor` in `functions/src/account.ts` (former members: `orgs/{orgId}/formerMembers`) |
 | Other companies see only first name, character and costume, and league standing, and only with open leagues on | `openLeague.ts`, `OPEN_MEMBER_FIELDS` |
 | Only our servers change XP, streaks and leagues | `firestore.rules` |
 | Staff opening a company's details is logged | `staffCompany` in `functions/src/companies.ts` writes `ops/looks/log` first |

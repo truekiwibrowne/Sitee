@@ -8,6 +8,8 @@ export const paths = {
   projects: (orgId: string) => `${org(orgId)}/projects`,
   zones: (orgId: string) => `${org(orgId)}/zones`,
   users: (orgId: string) => `${org(orgId)}/users`,
+  /** People who deleted their account: just the name and role their reports, photos and reviews still show. */
+  formerMembers: (orgId: string) => `${org(orgId)}/formerMembers`,
   taskTemplates: (orgId: string) => `${org(orgId)}/taskTemplates`,
   tasks: (orgId: string) => `${org(orgId)}/tasks`,
   schedules: (orgId: string) => `${org(orgId)}/schedules`,

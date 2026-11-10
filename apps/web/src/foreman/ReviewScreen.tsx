@@ -4,6 +4,7 @@ import {
   paths,
   submissionSchema,
   taskTemplateSchema,
+  formerMemberSchema,
   userSchema,
   zoneSchema,
   type Stars,
@@ -30,7 +31,10 @@ const STAR_HELP: Record<Stars, string> = {
 
 export function ReviewScreen({ orgId, uid, reviewTask, onBack, onDone }: { orgId: string; uid: string; reviewTask: Task & { id: string }; onBack: () => void; onDone: () => void }) {
   const { data: sub, loading } = useDocData(reviewTask.submissionId ? `${paths.submissions(orgId)}/${reviewTask.submissionId}` : null, submissionSchema);
-  const { data: author } = useDocData(sub ? `${paths.users(orgId)}/${sub.authorId}` : null, userSchema);
+  const { data: author, loading: authorLoading } = useDocData(sub ? `${paths.users(orgId)}/${sub.authorId}` : null, userSchema);
+  // Someone who has since deleted their account: their report keeps their name.
+  const { data: former } = useDocData(sub && !author && !authorLoading ? `${paths.formerMembers(orgId)}/${sub.authorId}` : null, formerMemberSchema);
+  const authorName = author?.name ?? (former ? `${former.name} (left)` : undefined);
   const { data: template } = useDocData(sub?.templateId ? `${paths.taskTemplates(orgId)}/${sub.templateId}` : null, taskTemplateSchema);
   const { data: zone } = useDocData(sub?.zoneId ? `${paths.zones(orgId)}/${sub.zoneId}` : null, zoneSchema);
 
@@ -95,7 +99,7 @@ export function ReviewScreen({ orgId, uid, reviewTask, onBack, onDone }: { orgId
             <div>
               <h1 className="text-2xl font-black">{template?.name ?? 'Task done'}</h1>
               <p className="font-bold text-muted">
-                {[author?.name, zone?.name, when(sub.capturedAt.toMillis())].filter(Boolean).join(' · ')}
+                {[authorName, zone?.name, when(sub.capturedAt.toMillis())].filter(Boolean).join(' · ')}
               </p>
             </div>
           </div>
@@ -151,7 +155,7 @@ export function ReviewScreen({ orgId, uid, reviewTask, onBack, onDone }: { orgId
             </div>
 
             <label className="flex flex-col gap-1.5 font-black">
-              Feedback for {author?.name.split(' ')[0] ?? 'them'}
+              Feedback for {authorName?.split(' ')[0] ?? 'them'}
               <textarea
                 rows={3}
                 className={`${inputClass} py-3 font-bold`}
