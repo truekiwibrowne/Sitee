@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Website concepts</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap">
+<style>
+  /* Concepts for the Site Streak website (PLAN.md backlog 3 and 6). Reference only, not production code.
+     Prices, numbers and quotes are placeholders. */
+  :root {
+    --cream: #FFF7E8; --line: #F1E6CF; --ink: #24324A; --ink-2: #1A2436; --muted: #5A6478;
+    --yellow: #FFC93C; --yellow-shadow: #D69E00; --teal: #2BB3A3; --teal-shadow: #17766C;
+    --coral: #FF7A59; --coral-shadow: #C2410C; --locked: #E6E1D6; --sky: #8EC9F2;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: #EDE4D1; color: var(--ink); font-family: 'Nunito', system-ui, sans-serif; font-weight: 700; }
+  header.bar { position: sticky; top: 0; z-index: 20; background: var(--ink); color: var(--cream); padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  header.bar h1 { margin: 0 10px 0 0; font-size: 18px; font-weight: 900; }
+  .tab { min-height: 40px; border: 2px solid #3A4A66; background: transparent; color: var(--cream); font: inherit; font-weight: 800; font-size: 14px; border-radius: 12px; padding: 0 12px; cursor: pointer; }
+  .tab[aria-pressed="true"] { background: var(--yellow); border-color: var(--yellow); color: var(--ink); box-shadow: 0 3px 0 var(--yellow-shadow); }
+  .spacer { flex: 1; }
+  main.wrap { padding: 16px; max-width: 1280px; margin: 0 auto; }
+  .note { max-width: 980px; margin: 0 auto 14px; font-size: 15px; color: var(--muted); line-height: 1.5; }
+  .note b { color: var(--ink); }
+  .frame { margin: 8px auto 48px; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 2px #C9C2B3, 0 16px 30px rgba(0,0,0,.15); }
+  .frame.phone { width: 390px; max-width: 100%; border-radius: 34px; box-shadow: 0 0 0 10px #1A1A1A, 0 20px 40px rgba(0,0,0,.25); }
+  .frame .url { background: #F4EFE4; border-bottom: 2px solid #E2D9C6; padding: 8px 14px; font-size: 13px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+  .frame .url i { width: 10px; height: 10px; border-radius: 50%; background: #D9CFBC; display: inline-block; }
+  .frame.phone .url { padding-top: 14px; justify-content: center; }
+  .frame.phone .url i { display: none; }
+  .site { container-type: inline-size; }
+
+  /* ---------- shared site parts ---------- */
+  .s-nav { display: flex; align-items: center; gap: 18px; padding: 16px 28px; }
+  .s-logo { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 20px; }
+  .s-logo svg { width: 38px; height: 38px; }
+  .s-links { display: flex; gap: 18px; font-size: 15px; margin-left: auto; align-items: center; }
+  .s-links a { color: inherit; text-decoration: none; opacity: .85; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 22px; border-radius: 14px; font: inherit; font-weight: 900; font-size: 16px; border: 0; cursor: pointer; text-decoration: none; }
+  .btn.y { background: var(--yellow); color: var(--ink); box-shadow: 0 4px 0 var(--yellow-shadow); }
+  .btn.t { background: var(--teal); color: #fff; box-shadow: 0 4px 0 var(--teal-shadow); }
+  .btn.ink { background: var(--ink); color: var(--cream); box-shadow: 0 4px 0 #0F1726; }
+  .btn.ghost { background: #fff; color: var(--ink); box-shadow: 0 0 0 2px var(--line) inset, 0 4px 0 var(--locked); }
+  .btn.sm { min-height: 40px; padding: 0 14px; font-size: 14px; border-radius: 12px; }
+  .btn:active { transform: translateY(3px); box-shadow: none; }
+  .sec { padding: 56px 28px; }
+  .sec h2 { font-size: 34px; line-height: 1.1; margin: 0 0 10px; font-weight: 900; }
+  .sec .lead { font-size: 18px; color: var(--muted); margin: 0 0 28px; max-width: 640px; line-height: 1.5; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .card { background: #fff; border: 2px solid var(--line); border-radius: 22px; padding: 20px; }
+  .card h3 { margin: 6px 0 6px; font-size: 19px; font-weight: 900; }
+  .card p { margin: 0; color: var(--muted); line-height: 1.45; font-size: 15px; }
+  .pill { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 900; letter-spacing: .04em; text-transform: uppercase; }
+  .ph { color: var(--coral-shadow); font-size: 12px; font-weight: 900; }
+  .s-foot { padding: 28px; font-size: 14px; display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: center; }
+  .s-foot a { color: inherit; }
+  .s-foot .legal { font-weight: 900; }
+
+  /* pricing */
+  .prices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; align-items: stretch; }
+  .price { background: #fff; border: 2px solid var(--line); border-radius: 24px; padding: 22px; display: flex; flex-direction: column; gap: 10px; }
+  .price.best { border: 3px solid var(--teal); box-shadow: 0 6px 0 var(--teal-shadow); }
+  .price h3 { margin: 0; font-size: 22px; font-weight: 900; }
+  .price .amt { font-size: 34px; font-weight: 900; }
+  .price .amt small { font-size: 14px; color: var(--muted); font-weight: 800; }
+  .price ul { margin: 0; padding-left: 18px; color: var(--muted); line-height: 1.6; font-size: 15px; flex: 1; }
+  .price .btn { width: 100%; }
+
+  /* forms */
+  .capture { display: flex; gap: 10px; flex-wrap: wrap; }
+  .capture input, .capture select { min-height: 48px; border-radius: 14px; border: 2px solid var(--line); padding: 0 14px; font: inherit; font-weight: 700; font-size: 16px; background: #fff; color: var(--ink); flex: 1 1 200px; }
+
+  /* the in-app path illustration */
+  .path { position: relative; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 10px 0; }
+  .node { width: 70px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-weight: 900; color: #fff; position: relative; }
+  .node.done { background: var(--teal); box-shadow: 0 6px 0 var(--teal-shadow); }
+  .node.now { background: var(--yellow); color: var(--ink); box-shadow: 0 6px 0 var(--yellow-shadow); animation: bob 2.4s ease-in-out infinite; }
+  .node.next { background: var(--locked); color: var(--muted); box-shadow: 0 6px 0 #C9C2B3; }
+  .node .lbl { position: absolute; left: 86px; white-space: nowrap; color: var(--ink); font-size: 14px; text-align: left; }
+  .node .lbl small { display: block; color: var(--muted); font-size: 12px; }
+  .box { width: 56px; height: 44px; border-radius: 12px; background: #F2C46B; border: 3px solid var(--ink); position: relative; }
+  .box::before { content: ''; position: absolute; left: 16px; right: 16px; top: -10px; height: 10px; border: 3px solid var(--ink); border-bottom: 0; border-radius: 8px 8px 0 0; }
+  @keyframes bob { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
+  @keyframes hop { 0%,70%,100% { transform: translateY(0) } 20% { transform: translateY(-14px) } 40% { transform: translateY(-4px) } }
+  .hop { animation: hop 2.6s ease-in-out infinite; transform-origin: 50% 100%; }
+  @media (prefers-reduced-motion: reduce) { .hop, .node.now { animation: none; } }
+
+  /* ---------- A: Brix's site (the app's own look) ---------- */
+  .A { background: var(--cream); }
+  .A .hero { display: grid; grid-template-columns: 1.15fr .85fr; gap: 24px; padding: 32px 28px 56px; align-items: center; }
+  .A .hero h2 { font-size: 54px; line-height: 1.02; margin: 0 0 16px; font-weight: 900; letter-spacing: -.01em; }
+  .A .hero h2 em { font-style: normal; color: var(--teal-shadow); }
+  .A .hero p { font-size: 19px; color: var(--muted); line-height: 1.5; margin: 0 0 24px; max-width: 560px; }
+  .A .stage { position: relative; background: #fff; border: 2px solid var(--line); border-radius: 30px; padding: 22px 18px 26px; }
+  .A .bubble { background: #fff; border: 2px solid var(--line); border-radius: 18px; padding: 10px 14px; font-size: 15px; max-width: 220px; }
+  .A .chips { display: flex; gap: 8px; justify-content: space-between; margin-bottom: 12px; }
+  .A .chip { background: var(--cream); border: 2px solid var(--line); border-radius: 999px; padding: 6px 12px; font-weight: 900; font-size: 14px; }
+  .A .steps .card { position: relative; padding-top: 26px; }
+  .A .num { position: absolute; top: -16px; left: 18px; width: 36px; height: 36px; border-radius: 12px; background: var(--yellow); box-shadow: 0 3px 0 var(--yellow-shadow); display: grid; place-items: center; font-weight: 900; }
+  .A .roles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .A .role { background: #fff; border: 2px solid var(--line); border-radius: 22px; padding: 16px; text-align: center; }
+  .A .role svg { width: 70px; height: 70px; }
+  .A .role b { display: block; font-size: 17px; margin-top: 4px; }
+  .A .role span { color: var(--muted); font-size: 14px; }
+  .A .office { background: var(--ink); color: var(--cream); border-radius: 32px; margin: 0 20px; }
+  .A .office .lead { color: #C7CEDA; }
+  .A .office .card { background: #2C3B57; border-color: #3A4C6D; }
+  .A .office .card p { color: #C7CEDA; }
+  .A .early { background: var(--yellow); border-radius: 32px; margin: 0 20px; box-shadow: 0 6px 0 var(--yellow-shadow); }
+  .A .early .lead { color: var(--ink); }
+  .A .s-foot { color: var(--muted); }
+
+  /* ---------- B: The manager's case (serious, proof-led) ---------- */
+  .B { background: #F7F4EE; }
+  .B .s-nav { background: var(--ink-2); color: var(--cream); }
+  .B .hero { background: var(--ink-2); color: var(--cream); padding: 40px 28px 64px; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: center; }
+  .B .hero h2 { font-size: 50px; line-height: 1.04; margin: 0 0 16px; font-weight: 900; }
+  .B .hero h2 span { color: var(--yellow); }
+  .B .hero p { font-size: 19px; color: #C7CEDA; line-height: 1.5; margin: 0 0 24px; }
+  .B .proofbar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; background: #fff; border-bottom: 2px solid var(--line); }
+  .B .proofbar div { padding: 20px 22px; border-right: 2px solid var(--line); }
+  .B .proofbar div:last-child { border-right: 0; }
+  .B .proofbar b { display: block; font-size: 30px; font-weight: 900; }
+  .B .proofbar span { color: var(--muted); font-size: 14px; }
+  .B .report { background: #fff; color: var(--ink); border-radius: 22px; padding: 18px; box-shadow: 0 18px 40px rgba(0,0,0,.35); max-width: 420px; justify-self: end; width: 100%; }
+  .B .report .hd { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .B .shot { height: 130px; border-radius: 14px; background: linear-gradient(160deg, #9CB7C9 0%, #C9B79A 55%, #8C7B66 100%); position: relative; overflow: hidden; }
+  .B .shot::after { content: '0.3412° N, 32.5825° E · 09:42 · 9 Nov'; position: absolute; left: 10px; bottom: 8px; background: rgba(15,23,38,.75); color: #fff; font-size: 11px; padding: 3px 8px; border-radius: 8px; }
+  .B .rows { margin-top: 12px; display: grid; gap: 8px; font-size: 14px; }
+  .B .rows div { display: flex; justify-content: space-between; border-bottom: 2px solid var(--line); padding-bottom: 6px; }
+  .B .rows div span:last-child { color: var(--muted); }
+  .B .stars { color: var(--yellow-shadow); font-size: 18px; letter-spacing: 2px; }
+  .B .ev { background: #fff; border: 2px solid var(--line); border-radius: 22px; padding: 18px; }
+  .B .split { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: center; }
+  .B .badges { display: flex; flex-wrap: wrap; gap: 10px; }
+  .B .badge { border: 2px solid var(--ink); border-radius: 12px; padding: 8px 12px; font-weight: 900; font-size: 14px; background: #fff; }
+  .B .quote { background: var(--ink); color: var(--cream); border-radius: 26px; padding: 28px; font-size: 22px; line-height: 1.4; }
+  .B .quote small { display: block; margin-top: 12px; color: #C7CEDA; font-size: 14px; }
+  .B .s-foot { background: var(--ink-2); color: #C7CEDA; }
+
+  /* ---------- C: Play it first (demo-led) ---------- */
+  .C { background: linear-gradient(180deg, #DDEFF9 0%, var(--cream) 46%); }
+  .C .hero { text-align: center; padding: 26px 24px 18px; }
+  .C .hero h2 { font-size: 48px; line-height: 1.04; margin: 0 auto 12px; max-width: 760px; font-weight: 900; }
+  .C .hero p { font-size: 19px; color: var(--muted); margin: 0 auto 22px; max-width: 620px; line-height: 1.5; }
+  .C .pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; padding: 0 28px; max-width: 980px; margin: 0 auto; }
+  .C .pickc { background: #fff; border: 3px solid var(--line); border-radius: 24px; padding: 16px 12px 18px; text-align: center; cursor: pointer; box-shadow: 0 5px 0 var(--locked); }
+  .C .pickc:hover { border-color: var(--teal); box-shadow: 0 5px 0 var(--teal-shadow); }
+  .C .pickc svg { width: 84px; height: 84px; }
+  .C .pickc b { display: block; font-size: 18px; }
+  .C .pickc span { display: block; font-size: 14px; color: var(--muted); margin-top: 4px; }
+  .C .pickc .btn { margin-top: 12px; width: 100%; }
+  .C .demoNote { text-align: center; color: var(--muted); font-size: 14px; margin: 14px 0 0; }
+  .C .what { display: grid; grid-template-columns: 360px 1fr; gap: 28px; align-items: start; }
+  .C .phone { background: #fff; border: 8px solid var(--ink); border-radius: 36px; padding: 16px 14px; }
+  .C .feat { display: grid; gap: 14px; }
+  .C .feat .card { display: grid; grid-template-columns: 44px 1fr; gap: 12px; align-items: start; }
+  .C .ic { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font-weight: 900; color: #fff; }
+  .C .founders { background: #fff; border: 3px dashed var(--coral); border-radius: 28px; margin: 0 20px; }
+  .C .s-foot { color: var(--muted); }
+
+  /* ---------- the guide above the concepts ---------- */
+  .guide { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: 1100px; margin: 0 auto 18px; }
+  .gcard { background: #fff; border-radius: 18px; padding: 16px 18px; border: 2px solid #E2D9C6; }
+  .gcard h3 { margin: 0 0 8px; font-size: 17px; font-weight: 900; }
+  .gcard ol, .gcard ul { margin: 0; padding-left: 20px; color: var(--muted); line-height: 1.55; font-size: 14.5px; }
+  .gcard li b { color: var(--ink); }
+  .funnel { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 14px; }
+  .funnel span { background: var(--cream); border: 2px solid var(--line); border-radius: 12px; padding: 6px 10px; font-weight: 900; }
+  .funnel i { font-style: normal; color: var(--muted); }
+
+  /* ---------- narrow (phone) ---------- */
+  @container (max-width: 760px) {
+    .s-nav { padding: 14px 16px; gap: 10px; }
+    .s-links a { display: none; }
+    .s-links .keep { display: inline-flex; }
+    .sec { padding: 40px 16px; }
+    .sec h2 { font-size: 28px; }
+    .grid3, .grid4, .prices, .A .roles, .B .split, .C .what { grid-template-columns: 1fr; }
+    .A .roles, .C .pick { grid-template-columns: 1fr 1fr; }
+    .A .hero, .B .hero { grid-template-columns: 1fr; padding: 18px 16px 40px; }
+    .A .hero h2 { font-size: 40px; }
+    .B .hero h2, .C .hero h2 { font-size: 36px; }
+    .A .hero p, .B .hero p, .C .hero p { font-size: 17px; }
+    .A .office, .A .early, .C .founders { margin: 0 10px; border-radius: 24px; }
+    .B .proofbar { grid-template-columns: 1fr 1fr; }
+    .B .proofbar div:nth-child(2) { border-right: 0; }
+    .B .proofbar div { border-bottom: 2px solid var(--line); }
+    .B .report { justify-self: stretch; }
+    .C .pick { padding: 0 16px; }
+    .s-foot { padding: 24px 16px; }
+  }
+  @media (max-width: 760px) {
+    .guide { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<header class="bar">
+  <h1>Website concepts</h1>
+  <button class="tab" data-c="A" aria-pressed="true">A · Brix’s site</button>
+  <button class="tab" data-c="B" aria-pressed="false">B · The manager’s case</button>
+  <button class="tab" data-c="C" aria-pressed="false">C · Play it first</button>
+  <span class="spacer"></span>
+  <button class="tab" data-v="pc" aria-pressed="true">Computer</button>
+  <button class="tab" data-v="phone" aria-pressed="false">Phone</button>
+</header>
+
+<main class="wrap">
+  <p class="note"><b>Three ways to open the website.</b> They share the same pages and the same path from “interested” to “paying”; they differ in who they talk to first and how hard they push the demo. Prices, numbers and the quote are placeholders. Mix and match is fine: e.g. A’s look with C’s demo picker.</p>
+
+  <div class="guide">
+    <div class="gcard">
+      <h3>Same in every concept</h3>
+      <ul>
+        <li><b>Pages:</b> Home · How it works · Pricing · Try the demo · Sign in · Privacy · Terms (privacy and terms in every footer, and on sign-up and pricing).</li>
+        <li><b>Get early access:</b> name, company, email, role, size. Saved straight to the database (no email needed yet); you see the list in the back-of-house tool. Welcome emails once there’s a domain.</li>
+        <li><b>Start free:</b> opens the app’s sign-up, makes the company on the free plan.</li>
+        <li><b>Upgrade:</b> on the website (Pricing, or the admin’s Settings → Plan opens it), through the payment provider’s checkout. A Cloud Function hears “paid” and lifts the limits.</li>
+      </ul>
+    </div>
+    <div class="gcard">
+      <h3>From interest to paying</h3>
+      <div class="funnel"><span>See it</span><i>→</i><span>Try the demo</span><i>→</i><span>Get early access</span><i>or</i><span>Start free</span><i>→</i><span>Invite the team</span><i>→</i><span>Upgrade</span></div>
+      <ol style="margin-top:10px">
+        <li><b>Free:</b> 1 project, up to ~10 people, the starter forms.</li>
+        <li><b>Team:</b> per active person per month: every project, lessons, Excel, earned value.</li>
+        <li><b>Company:</b> Team plus Procore and other connections, the company dashboard and office TVs.</li>
+      </ol>
+    </div>
+  </div>
+
+  <div id="frame" class="frame"><div class="url"><i></i><i></i><i></i><span id="url">sitestreak.com</span></div><div id="site" class="site"></div></div>
+</main>
+
+<script>
+// Brix: the app's own drawing (apps/web/src/ui/Brix.tsx), simplified for a static page.
+const face = `<circle cx="46" cy="72" r="9" fill="#fff" stroke="#24324A" stroke-width="3"/><circle cx="74" cy="72" r="9" fill="#fff" stroke="#24324A" stroke-width="3"/><circle cx="47" cy="73" r="4" fill="#24324A"/><circle cx="75" cy="73" r="4" fill="#24324A"/><path d="M50 86q10 10 20 0" fill="none" stroke="#24324A" stroke-width="4" stroke-linecap="round"/>`;
+const L = 'stroke="#24324A" stroke-width="4" stroke-linejoin="round"';
+const chars = {
+  brix: `<rect x="22" y="44" width="76" height="62" rx="20" fill="#FF8C5A" ${L}/><path d="M32 97h12M76 97h12" stroke="#D9573A" stroke-width="4" stroke-linecap="round"/><path d="M24 50a36 30 0 0 1 72 0z" fill="#FFC93C" ${L}/><rect x="14" y="46" width="92" height="10" rx="5" fill="#FFC93C" ${L}/><path d="M60 22v24" stroke="#24324A" stroke-width="4" stroke-linecap="round"/>`,
+  blocx: `<rect x="18" y="44" width="84" height="62" rx="12" fill="#B9C0C9" ${L}/><path d="M26 98h10M84 98h10" stroke="#8E97A3" stroke-width="3.5" stroke-linecap="round"/><path d="M26 50a34 28 0 0 1 68 0z" fill="#FFFFFF" ${L}/><rect x="16" y="46" width="88" height="10" rx="5" fill="#FFFFFF" ${L}/><path d="M50 30h20" stroke="#2BB3A3" stroke-width="5" stroke-linecap="round"/>`,
+  plank: `<rect x="30" y="40" width="60" height="70" rx="10" fill="#E2A86B" ${L}/><path d="M42 58q8 6 0 14M74 80q-8 6 0 14" fill="none" stroke="#B9783E" stroke-width="3" stroke-linecap="round"/><path d="M30 46a30 26 0 0 1 60 0z" fill="#FF8C5A" ${L}/><rect x="22" y="42" width="76" height="10" rx="5" fill="#FF8C5A" ${L}/>`,
+  cona: `<path d="M60 22L98 106H22z" fill="#FF7A59" ${L}/><path d="M44 58h32M36 78h48" stroke="#fff" stroke-width="7" stroke-linecap="round"/><rect x="14" y="102" width="92" height="10" rx="5" fill="#FF7A59" ${L}/>`,
+};
+const char = (k, cls = '') => `<svg viewBox="0 0 120 120" class="${cls}" aria-hidden="true"><ellipse cx="60" cy="114" rx="34" ry="5" fill="#24324A" opacity=".12"/>${chars[k]}${face}</svg>`;
+const logo = `<span class="s-logo">${char('brix')}<span>Site Streak</span></span>`;
+
+const prices = (best = 'Team', cta = 'y') => `
+  <div class="prices">
+    <div class="price"><span class="pill" style="background:var(--locked)">Free</span><h3>Starter</h3><div class="amt">$0</div>
+      <ul><li>1 project, up to 10 people</li><li>Daily reports, reviews, streaks and XP</li><li>The starter forms</li></ul><a class="btn ghost">Start free</a></div>
+    <div class="price ${best === 'Team' ? 'best' : ''}"><span class="pill" style="background:var(--teal);color:#fff">Most teams</span><h3>Team</h3><div class="amt">$— <small>per active person / month</small></div>
+      <ul><li>Every project and zone</li><li>Your own forms and lessons</li><li>Assigning by Excel</li><li>Earned value per project</li></ul><a class="btn ${cta}">Start a free month</a></div>
+    <div class="price"><span class="pill" style="background:var(--ink);color:var(--cream)">Company</span><h3>Company</h3><div class="amt">$— <small>per active person / month</small></div>
+      <ul><li>Everything in Team</li><li>Procore and other connections</li><li>Company dashboard and office TVs</li><li>Help setting up</li></ul><a class="btn ghost">Talk to us</a></div>
+  </div>
+  <p class="ph" style="margin-top:12px">Prices to set. “Active person” = anyone who sent a report that month, so quiet months cost less.</p>`;
+
+const early = (btn = 'ink') => `
+  <div class="capture">
+    <input placeholder="Your name"><input placeholder="Company"><input placeholder="Work email">
+    <select><option>Your role…</option><option>Foreman</option><option>Site manager</option><option>Project manager</option><option>Construction manager</option><option>Owner / director</option></select>
+    <select><option>Team size…</option><option>1–10</option><option>11–50</option><option>51–200</option><option>200+</option></select>
+    <a class="btn ${btn}">Get early access</a>
+  </div>
+  <p style="font-size:13px;margin:10px 0 0;opacity:.8">We’ll only use this to tell you about Site Streak. <u>Privacy policy</u>.</p>`;
+
+const foot = `<footer class="s-foot">${logo}<span class="spacer"></span><a>How it works</a><a>Pricing</a><a>Try the demo</a><a>Sign in</a><a class="legal">Privacy policy</a><a class="legal">Terms of use</a><span style="width:100%;font-size:13px">© 2026 Site Streak. Original art and characters.</span></footer>`;
+
+const pathDemo = `
+  <div class="chips"><span class="chip" style="color:var(--coral-shadow)">● 12</span><span class="chip" style="color:var(--teal-shadow)">◆ 1,240</span><span class="chip">Gold #2</span></div>
+  <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px">${char('brix', 'hop').replace('<svg', '<svg style="width:64px;height:64px;flex:none"')}<div class="bubble">Two to go before lunch, Grace. Gold lunchbox if you finish by 12:30!</div></div>
+  <div class="path">
+    <div class="node done" style="margin-left:-90px">✓<span class="lbl">Toolbox talk<small>Done · +45 XP</small></span></div>
+    <div class="node now" style="margin-left:-10px">GO<span class="lbl">Daily site report<small>Due 18:00 · +50 XP</small></span></div>
+    <div class="box" style="margin-left:70px"></div>
+    <div class="node next" style="margin-left:-60px">3<span class="lbl">Rebar hold point<small>Block A · locked</small></span></div>
+  </div>`;
+
+const concepts = {
+  A: () => `<div class="A">
+    <nav class="s-nav">${logo}<div class="s-links"><a>How it works</a><a>For managers</a><a>Pricing</a><a>Sign in</a><a class="btn y sm keep">Try the demo</a></div></nav>
+    <section class="hero">
+      <div>
+        <span class="pill" style="background:#fff;border:2px solid var(--line)">For construction sites</span>
+        <h2 style="margin-top:12px">Site reports your crew <em>actually want</em> to do.</h2>
+        <p>Daily reports, hold points and inspections become a path with streaks, XP and lunchboxes. Your crew keep their streak; you get every report on time, with photos, GPS and a review.</p>
+        <div style="display:flex;gap:12px;flex-wrap:wrap"><a class="btn y">Try the demo · no sign-up</a><a class="btn ghost">Start free</a></div>
+        <p style="font-size:14px;margin-top:14px">Works on any phone, offline on site. iPhone and Android apps coming.</p>
+      </div>
+      <div class="stage">${pathDemo}</div>
+    </section>
+    <section class="sec steps"><h2>How it works</h2><p class="lead">Three steps, the same for a ten-person crew or a company with twenty sites.</p>
+      <div class="grid3">
+        <div class="card"><span class="num">1</span><h3>Assign the work</h3><p>Pick a form, who does it and how often: “every work day at 6 pm for every foreman”. Or start with ready-made forms that follow ISO 9001, 14001 and 45001.</p></div>
+        <div class="card"><span class="num">2</span><h3>They do it on the path</h3><p>Each task is a stop. Done early earns more. Finish the half by lunch for a gold lunchbox. Miss a day and the streak needs a rain day.</p></div>
+        <div class="card"><span class="num">3</span><h3>The role above checks it</h3><p>Site manager rates the foreman’s report, project manager the site manager’s. Stars set the XP, so care pays, not speed alone.</p></div>
+      </div></section>
+    <section class="sec" style="padding-top:0"><h2>Something for every role</h2><p class="lead">Everyone has their own path, their own character and a place on the leaderboard.</p>
+      <div class="roles">
+        <div class="role">${char('brix')}<b>Foremen</b><span>Daily reports, toolbox talks, hold points</span></div>
+        <div class="role">${char('blocx')}<b>Site managers</b><span>Site walks, inspections, reviews</span></div>
+        <div class="role">${char('plank')}<b>Project managers</b><span>Progress and earned value</span></div>
+        <div class="role">${char('cona')}<b>Construction managers</b><span>Visits, audits, every project at once</span></div>
+      </div></section>
+    <section class="sec office"><h2>And for the office</h2><p class="lead">The game is for the crew. The data is for you.</p>
+      <div class="grid3">
+        <div class="card"><h3>Company dashboard</h3><p>Leaderboards, today’s reports, H&S and your own charts, live on a TV in head office.</p></div>
+        <div class="card"><h3>Earned value</h3><p>Weekly % per work package against the plan: done, schedule and forecast finish per project.</p></div>
+        <div class="card"><h3>Procore and more</h3><p>Reports go to Procore’s Daily Log. Budgets come back in as work packages.</p></div>
+      </div></section>
+    <section class="sec" id="pricing"><h2>Pricing</h2><p class="lead">Start free. Pay per person who actually reports.</p>${prices('Team', 'y')}</section>
+    <section class="sec early"><h2>Be one of the first sites</h2><p class="lead">We’re opening to a few companies at a time. Leave your details and we’ll set you up.</p>${early('ink')}</section>
+    ${foot}</div>`,
+
+  B: () => `<div class="B">
+    <nav class="s-nav">${logo}<div class="s-links"><a>Product</a><a>Compliance</a><a>Pricing</a><a>Sign in</a><a class="btn y sm keep">Book a walkthrough</a></div></nav>
+    <section class="hero">
+      <div>
+        <h2>Every site report. <span>On time.</span> On every project.</h2>
+        <p>Site Streak gets daily reports, inspections and hold points done on time, with photos, GPS and a review by the role above, by making the paperwork something your people want to keep up.</p>
+        <div style="display:flex;gap:12px;flex-wrap:wrap"><a class="btn y">Book a 20-minute walkthrough</a><a class="btn ghost">Start free</a></div>
+        <p style="font-size:14px;margin-top:16px;color:#C7CEDA">Or <u>try the demo</u> as a foreman, site manager or project manager.</p>
+      </div>
+      <div class="report">
+        <div class="hd"><b>Daily site report · Block A</b><span class="pill" style="background:var(--teal);color:#fff">Reviewed</span></div>
+        <div class="shot"></div>
+        <div class="rows"><div><span>Labour on site</span><span>23</span></div><div><span>Weather</span><span>Light rain</span></div><div><span>Sent</span><span>16:12 · 1 h 48 m early</span></div><div><span>Review</span><span class="stars">★★★</span></div></div>
+      </div>
+    </section>
+    <div class="proofbar"><div><b>96%</b><span>reports on time</span></div><div><b>0</b><span>missed hold points</span></div><div><b>4 min</b><span>median to send</span></div><div><b>SPI 0.97</b><span>this week</span></div></div>
+    <p class="ph" style="padding:8px 28px">Example figures: replace with your first customers’ real ones.</p>
+    <section class="sec split">
+      <div><h2>Proof, not paperwork</h2><p class="lead">Every report carries the time it was taken, where, photos that can’t be swapped, and who checked it. Late or missing work shows the same day, not at month end.</p>
+        <div class="badges"><span class="badge">ISO 9001 · Quality</span><span class="badge">ISO 14001 · Environment</span><span class="badge">ISO 45001 · H&S</span><span class="badge">ISO 21508 · Earned value</span></div></div>
+      <div class="ev"><b>Earned value · BCH Phase 2</b>
+        <svg viewBox="0 0 400 170" style="width:100%;margin-top:10px" aria-label="Planned against earned">
+          <path d="M30 150H390M30 90H390M30 30H390" stroke="#EFE7D6" stroke-width="2"/>
+          <path d="M30 150L120 128L210 96L300 60L390 30" fill="none" stroke="#5A6478" stroke-width="3" stroke-dasharray="7 6"/>
+          <path d="M30 150L120 132L210 104L262 82" fill="none" stroke="#2BB3A3" stroke-width="4"/>
+          <circle cx="262" cy="82" r="6" fill="#2BB3A3" stroke="#17766C" stroke-width="2"/>
+          <text x="270" y="78" font-size="13" font-weight="900" fill="#24324A">84% · plan 86%</text>
+        </svg>
+        <p style="margin:6px 0 0;color:var(--muted);font-size:14px">Weekly % per work package from the project manager; money only for managers.</p></div>
+    </section>
+    <section class="sec" style="padding-top:0"><div class="grid4">
+      <div class="card"><h3>Offline on site</h3><p>Reports and photos wait on the phone and send when there’s signal.</p></div>
+      <div class="card"><h3>Reviews up the ladder</h3><p>Foreman → site manager → project manager → construction manager.</p></div>
+      <div class="card"><h3>Procore</h3><p>Reports to the Daily Log; budgets in as work packages.</p></div>
+      <div class="card"><h3>Your data</h3><p>Your company’s data stays yours. Privacy policy and terms on every page.</p></div>
+    </div></section>
+    <section class="sec split" style="padding-top:0">
+      <div class="quote">“Our foremen argue about who’s top of the leaderboard. I haven’t chased a daily report since.”<small>— Placeholder: a site manager at your first customer</small></div>
+      <div><h2>Why it works</h2><p class="lead" style="margin:0">People keep a streak going. Every report done on time, early or with care earns XP, keeps the streak, and opens lunchboxes with characters and costumes to win. Nothing about it slows the report down.</p></div>
+    </section>
+    <section class="sec" style="padding-top:0"><h2>Pricing</h2><p class="lead">Free for one project. Then per person who reports.</p>${prices('Team', 't')}</section>
+    <section class="sec" style="background:#fff;border-top:2px solid var(--line)"><h2>See it on your own sites</h2><p class="lead">A 20-minute walkthrough with your forms and roles. Or leave your details and we’ll be in touch.</p>${early('y')}</section>
+    ${foot}</div>`,
+
+  C: () => `<div class="C">
+    <nav class="s-nav">${logo}<div class="s-links"><a>What you get</a><a>Pricing</a><a>Sign in</a><a class="btn ink sm keep">Start free</a></div></nav>
+    <section class="hero">
+      <h2>Don’t take our word for it. Play a day on site.</h2>
+      <p>Pick a role and get a real copy of a demo company to try for a day. No sign-up, no email. It deletes itself after 24 hours.</p>
+    </section>
+    <div class="pick">
+      <div class="pickc">${char('brix', 'hop')}<b>Foreman</b><span>Send a daily report, open a lunchbox</span><a class="btn y sm">Play</a></div>
+      <div class="pickc">${char('blocx')}<b>Site manager</b><span>Walk the site, review a report</span><a class="btn y sm">Play</a></div>
+      <div class="pickc">${char('plank')}<b>Project manager</b><span>Report progress, see earned value</span><a class="btn y sm">Play</a></div>
+      <div class="pickc">${char('cona')}<b>Admin</b><span>Build a form, assign it, see the dashboard</span><a class="btn y sm">Play</a></div>
+    </div>
+    <p class="demoNote">Opens the real app in a private demo company · takes about 5 minutes</p>
+    <section class="sec"><div class="what">
+      <div class="phone">${pathDemo}</div>
+      <div><h2>What you just saw</h2><p class="lead">Or will see, once you press Play.</p><div class="feat">
+        <div class="card"><span class="ic" style="background:var(--yellow);color:var(--ink)">1</span><div><h3>A path for the whole month</h3><p>Every task, review and lesson is a stop. Two lunchboxes a day for finishing on time.</p></div></div>
+        <div class="card"><span class="ic" style="background:var(--teal)">2</span><div><h3>Streaks that mean something</h3><p>A day counts when everything due is done. Miss one and it costs a rain day.</p></div></div>
+        <div class="card"><span class="ic" style="background:var(--coral)">3</span><div><h3>Checked by the role above</h3><p>Stars set the XP, so careful reports beat rushed ones.</p></div></div>
+        <div class="card"><span class="ic" style="background:var(--ink)">4</span><div><h3>Everything the office needs</h3><p>Dashboard and TVs, earned value, Procore, ISO-ready forms.</p></div></div>
+      </div></div>
+    </div></section>
+    <section class="sec founders"><span class="pill" style="background:var(--coral);color:#fff">Founding companies</span><h2 style="margin-top:10px">The first 20 companies keep their price for life</h2><p class="lead">Tell us about your sites. We’ll set you up ourselves and lock in the founding price.</p>${early('t')}</section>
+    <section class="sec"><h2>Pricing</h2><p class="lead">Free to start. Upgrade when the whole company is in.</p>${prices('Team', 'y')}</section>
+    ${foot}</div>`,
+};
+
+const site = document.getElementById('site');
+const frame = document.getElementById('frame');
+let c = 'A', v = 'pc';
+function show() {
+  site.innerHTML = concepts[c]();
+  frame.classList.toggle('phone', v === 'phone');
+  document.querySelectorAll('.tab[data-c]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.c === c)));
+  document.querySelectorAll('.tab[data-v]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+}
+document.querySelectorAll('.tab[data-c]').forEach((b) => b.addEventListener('click', () => { c = b.dataset.c; show(); }));
+document.querySelectorAll('.tab[data-v]').forEach((b) => b.addEventListener('click', () => { v = b.dataset.v; show(); }));
+if (window.innerWidth < 700) v = 'phone';
+show();
+</script>
+</body>
+</html>

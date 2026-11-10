@@ -200,7 +200,7 @@ Asked for 3 Nov (to build next, in this order):
    - usage and metrics: active people and companies, reports sent, retention;
    - app versions and devices: which app versions are running, number of devices, iPhone vs Android vs web, rough location from the internet provider (city-level at best, not exact).
    Needs its own sign-in with your account only, and care with privacy: companies' data is theirs; record what's collected in the privacy policy.
-3. **Website to sell Site Streak.** Marketing pages (what it is, for whom, pricing, try the demo, contact or sign up), and the way in for company admins to their dashboard (4). The privacy policy and terms of use (7) are most prominent here, e.g. in every page's footer and on the sign-up and pricing pages.
+3. **Website to sell Site Streak.** Marketing pages (what it is, for whom, pricing, try the demo, contact or sign up), and the way in for company admins to their dashboard (4). The privacy policy and terms of use (7) are most prominent here, e.g. in every page's footer and on the sign-up and pricing pages. Mocked up 10 Nov 2026: see item 12 below.
 4. **Company dashboard (web, signed in as the company admin, through the website).** Live company metrics, playful like the app but serious:
    - leaderboards, earned value per project, task completion, H&S metrics;
    - the admin builds a limited set of fun charts from their own data (their own forms and questions differ from the defaults): pick a form and a question, then a chart type;
@@ -253,6 +253,39 @@ Asked for 3 Nov (to build next, in this order):
    - **Admin settings.** Tidy up and arrange the admin's settings more clearly. Decide the groups when this is designed, e.g. company, leaderboards, prices, connections, dashboard and TVs.
    - **Tasks tab buttons.** Put "New form" and "New lesson" together at the top, so lessons can be reached without scrolling past every form. Consider two sections or a toggle between Forms and Lessons.
    - **No game on the admin's Me screen.** An admin has no tasks, so they can't open lunchboxes, earn XP or win characters and costumes, yet Me still offers them. Rename the admin's Me tab to **Settings**, drop the character and costume pickers, and give admins their own custom admin character (original art). An admin who also has a work role (above) uses their work character everywhere, the same in both.
+
+### Backlog: website, getting companies in, export and merch (asked for 10 Nov 2026; not started, design each before building)
+
+Site Streak only works for whole teams, so nobody will use it alone: the website has to win over the person who runs the team, and the crew become the reason they say yes and keep paying.
+
+12. **The website (mockup: `docs/mockups/website.html`; the earlier three concepts are in `docs/mockups/website-concepts.html`).** One site with two sides, switched by "For companies | For crews" in the top bar on every page.
+   - **Company side** (serious, proof-led, for whoever pays): every report on time with photos, GPS and a review; a proof bar of real before-and-after figures; a free 30-day pilot on one site that we set up from their own forms; founding companies (first 20) keep their price for life; play a role in the demo; ISO and earned value; leaderboards as a management tool (office TV with a QR code back to the site, so visitors see it); "Fits the tools you already use"; pricing; the pilot form.
+   - **Crew side** (Brix's playful look, for the people on site): the path, the whole cast, lunchboxes, streaks and the Diamond final; open-leaderboard totals; a few shop items; **"Send this to your boss"**: a ready-made message by WhatsApp, text, copy-link or QR code, no email needed, landing them on the company side.
+   - **Integrations page:** what comes in, what goes out and the export promise, each labelled **Works now**, **Coming soon** or **Planned**. Keep the labels honest: "Works now" only once tried for real (Procore stays "Coming soon" until it passes in Procore's sandbox). Other companies' tool names as plain text; their logos only if their brand rules or a partner programme allow it. "Which tools does your company use?" tick boxes, saved with the details, to decide which connection to build next.
+   - **Leaderboards page:** company leaderboards are private (shown with made-up names); **open leaderboards show totals only on the website** (players per tier, companies playing, most-picked characters), never names (decided 10 Nov 2026).
+   - **Shop page:** item 16.
+   - **Capturing interest:** the pilot and early-access forms (name, company, email or phone, role, sites running) are saved straight to the database and listed in the back-of-house tool, so no email is needed until there's a domain.
+   - **Before building, decide:** the domain; hosting (e.g. a separate Firebase Hosting site, like the back-of-house tool); the payment provider (Stripe, or a merchant of record like Paddle that handles sales tax and VAT; a new library, so ask first; check it works in each country you sell in); real prices and what "active person" means for billing.
+13. **"Your data is yours": exporting reports (build before launch; managers will check this first).** Today only forms, jobs and earned-value plans go to and from Excel. Add, on every plan including Free:
+   - every report to Excel or CSV, picked by project, form and dates: one row per report with who, when, where, every answer, the review and its stars, and links to the photos;
+   - PDFs of reports with the company logo (see "PDF export" under Later), one at a time or a whole month in one file;
+   - a project's photos with their time and place stamps, in folders by date and zone;
+   - training records: each person's lessons, scores and sign-offs;
+   - leaving: one download of everything the company has, then we delete it.
+   - Keep the privacy policy and terms true when it's built (who can export what; export is for company admins and the roles above).
+14. **Getting companies in (mostly not code).**
+   - Use your own sites as the first case study: 6–8 weeks on Localworks sites, with before-and-after figures (reports on time, hold points missed, reports chased).
+   - The free pilot: one site, 30 days, set up by us. Until importing PDF/Word forms is built (Later), build their forms by hand as part of the pilot.
+   - Founding companies keep their price for life; a free month for a company that brings in another.
+   - Go where managers already are: LinkedIn, industry and safety bodies (e.g. Site Safe, Master Builders, Civil Contractors NZ), and head contractors and developers who can ask their subcontractors to use it.
+15. **Reliability badge (idea, needs your OK).** Companies opt in to show their name and on-time rate (e.g. "97% on time, last 90 days, checked") for tenders and client reports, and maybe a "most reliable sites" table on the website. It shows company names, which goes past the league privacy rule (first name, character and standing only), so it must be a separate opt-in, with the privacy policy updated in the same change.
+16. **Merch shop: Brix and friends for the site and the site office.** Each item does a real job, uses the character's own shape, and is something people on site recognise. Mocked up on the website's Shop page.
+   - **Stickers (first: cheap, print on demand, and they advertise):** a hard-hat sticker pack of all ten characters (reflective, weatherproof); leaderboard tier stickers, Bronze to Diamond, dated by year (idea).
+   - **Desk:** Brix phone and pen holder (a perforated brick: pens in the holes, phone in a slot; the first pre-order to test demand); Lev phone and tablet stand with a working bubble; Digga card and clip scoop; Cona desk status cone with a write-on tag ("On site, back at 2"); Mixa spinning desk tidy. Other ideas from 10 Nov: Blocx in real concrete as a paperweight or bookends, Bolt bottle opener, Plank ruler or monitor riser.
+   - **Safety and directional signs:** "Hard hats must be worn", "Site office this way", "Hold point: wait for sign-off", toolbox talk meeting point; company logo optional. Safety signs must follow the local standard (AS/NZS 1319 in New Zealand and Australia): the character sits beside the standard symbol, never in place of it; the printer confirms they comply.
+   - **Small hand tools, branded by a supplier (not our own factory):** Tapey tape measure (5 m or 8 m), Bolt multi-bit screwdriver with bits in the handle, Lev 300 mm spirit level, Plank carpenter's pencils and folding rule.
+   - **For companies, on a company account with an invoice:** an engraved Diamond final trophy (Brix on a plinth, winner and month) to go with the in-app trophy; a new-site pack (signs plus stickers for 20); stickers for new starters.
+   - **Before making anything:** check the character names and designs can be trademarked; start with stickers and one pre-order rather than holding stock; the shop needs its own checkout, decided with the payment provider (item 12), and shop terms and returns in the footer.
 
 ### Later (recorded, not yet built)
 

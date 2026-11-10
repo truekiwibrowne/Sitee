@@ -1,0 +1,775 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Website mockup</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap">
+<style>
+  /* One website, two sides: the company side (the manager's case + play it first) and the crew side
+     (Brix's site), plus Leaderboards and the Shop. Reference only, not production code.
+     Prices, numbers, names and quotes are placeholders. Replaces the three concepts in website-concepts.html. */
+  :root {
+    --cream: #FFF7E8; --line: #F1E6CF; --ink: #24324A; --ink-2: #1A2436; --muted: #5A6478;
+    --yellow: #FFC93C; --yellow-shadow: #D69E00; --teal: #2BB3A3; --teal-shadow: #17766C;
+    --coral: #FF7A59; --coral-shadow: #C2410C; --locked: #E6E1D6; --blue: #5BA7E8;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: #EDE4D1; color: var(--ink); font-family: 'Nunito', system-ui, sans-serif; font-weight: 700; }
+  header.bar { position: sticky; top: 0; z-index: 20; background: var(--ink); color: var(--cream); padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  header.bar h1 { margin: 0 10px 0 0; font-size: 18px; font-weight: 900; }
+  .tab { min-height: 40px; border: 2px solid #3A4A66; background: transparent; color: var(--cream); font: inherit; font-weight: 800; font-size: 14px; border-radius: 12px; padding: 0 12px; cursor: pointer; }
+  .tab[aria-pressed="true"] { background: var(--yellow); border-color: var(--yellow); color: var(--ink); box-shadow: 0 3px 0 var(--yellow-shadow); }
+  .spacer { flex: 1; }
+  main.wrap { padding: 16px; max-width: 1280px; margin: 0 auto; }
+  .note { max-width: 1100px; margin: 0 auto 14px; font-size: 15px; color: var(--muted); line-height: 1.5; }
+  .note b { color: var(--ink); }
+  .guide { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; max-width: 1100px; margin: 0 auto 18px; }
+  .gcard { background: #fff; border-radius: 18px; padding: 16px 18px; border: 2px solid #E2D9C6; }
+  .gcard h3 { margin: 0 0 8px; font-size: 17px; font-weight: 900; }
+  .gcard ul, .gcard ol { margin: 0; padding-left: 20px; color: var(--muted); line-height: 1.55; font-size: 14.5px; }
+  .gcard li b { color: var(--ink); }
+  .frame { margin: 8px auto 48px; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 2px #C9C2B3, 0 16px 30px rgba(0,0,0,.15); }
+  .frame.phone { width: 390px; max-width: 100%; border-radius: 34px; box-shadow: 0 0 0 10px #1A1A1A, 0 20px 40px rgba(0,0,0,.25); }
+  .frame .url { background: #F4EFE4; border-bottom: 2px solid #E2D9C6; padding: 8px 14px; font-size: 13px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+  .frame .url i { width: 10px; height: 10px; border-radius: 50%; background: #D9CFBC; display: inline-block; }
+  .frame.phone .url { padding-top: 14px; justify-content: center; }
+  .frame.phone .url i { display: none; }
+  .site { container-type: inline-size; }
+
+  /* ---------- shared site parts ---------- */
+  .s-nav { display: flex; align-items: center; gap: 16px; padding: 14px 28px; flex-wrap: wrap; }
+  .s-logo { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 20px; cursor: pointer; }
+  .s-logo svg { width: 38px; height: 38px; }
+  .side { display: inline-flex; background: rgba(36,50,74,.08); border-radius: 999px; padding: 3px; }
+  .dark .side { background: rgba(255,255,255,.1); }
+  .side button { border: 0; background: transparent; color: inherit; font: inherit; font-weight: 900; font-size: 14px; min-height: 36px; padding: 0 14px; border-radius: 999px; cursor: pointer; opacity: .75; }
+  .side button[aria-pressed="true"] { background: var(--yellow); color: var(--ink); opacity: 1; }
+  .s-links { display: flex; gap: 18px; font-size: 15px; margin-left: auto; align-items: center; }
+  .s-links a { color: inherit; text-decoration: none; opacity: .85; cursor: pointer; }
+  .s-links a[aria-current="page"] { opacity: 1; text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 3px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 22px; border-radius: 14px; font: inherit; font-weight: 900; font-size: 16px; border: 0; cursor: pointer; text-decoration: none; }
+  .btn.y { background: var(--yellow); color: var(--ink); box-shadow: 0 4px 0 var(--yellow-shadow); }
+  .btn.t { background: var(--teal); color: #fff; box-shadow: 0 4px 0 var(--teal-shadow); }
+  .btn.ink { background: var(--ink); color: var(--cream); box-shadow: 0 4px 0 #0F1726; }
+  .btn.ghost { background: #fff; color: var(--ink); box-shadow: 0 0 0 2px var(--line) inset, 0 4px 0 var(--locked); }
+  .btn.sm { min-height: 40px; padding: 0 14px; font-size: 14px; border-radius: 12px; }
+  .btn:active { transform: translateY(3px); box-shadow: none; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  .sec { padding: 56px 28px; }
+  .sec h2 { font-size: 34px; line-height: 1.1; margin: 0 0 10px; font-weight: 900; }
+  .sec .lead { font-size: 18px; color: var(--muted); margin: 0 0 28px; max-width: 660px; line-height: 1.5; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .card { background: #fff; border: 2px solid var(--line); border-radius: 22px; padding: 20px; }
+  .card h3 { margin: 6px 0 6px; font-size: 19px; font-weight: 900; }
+  .card p { margin: 0; color: var(--muted); line-height: 1.45; font-size: 15px; }
+  .pill { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 900; letter-spacing: .04em; text-transform: uppercase; }
+  .ph { color: var(--coral-shadow); font-size: 12px; font-weight: 900; }
+  .idea { display: inline-block; background: #FFF1B8; color: #7A5A00; border: 2px dashed var(--yellow-shadow); border-radius: 10px; padding: 3px 8px; font-size: 12px; font-weight: 900; }
+  .num { width: 36px; height: 36px; border-radius: 12px; background: var(--yellow); box-shadow: 0 3px 0 var(--yellow-shadow); display: grid; place-items: center; font-weight: 900; }
+  .s-foot { padding: 28px; font-size: 14px; display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: center; color: var(--muted); }
+  .s-foot a { color: inherit; cursor: pointer; }
+  .s-foot .legal { font-weight: 900; }
+  .dark.s-foot { background: var(--ink-2); color: #C7CEDA; }
+
+  /* pricing + capture */
+  .prices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; align-items: stretch; }
+  .price { background: #fff; border: 2px solid var(--line); border-radius: 24px; padding: 22px; display: flex; flex-direction: column; gap: 10px; }
+  .price.best { border: 3px solid var(--teal); box-shadow: 0 6px 0 var(--teal-shadow); }
+  .price h3 { margin: 0; font-size: 22px; font-weight: 900; }
+  .price .amt { font-size: 34px; font-weight: 900; }
+  .price .amt small { font-size: 14px; color: var(--muted); font-weight: 800; }
+  .price ul { margin: 0; padding-left: 18px; color: var(--muted); line-height: 1.6; font-size: 15px; flex: 1; }
+  .price .btn { width: 100%; }
+  .capture { display: flex; gap: 10px; flex-wrap: wrap; }
+  .capture input, .capture select { min-height: 48px; border-radius: 14px; border: 2px solid var(--line); padding: 0 14px; font: inherit; font-weight: 700; font-size: 16px; background: #fff; color: var(--ink); flex: 1 1 200px; min-width: 0; }
+
+  /* the path illustration */
+  .chips { display: flex; gap: 8px; justify-content: space-between; margin-bottom: 12px; }
+  .chip { background: var(--cream); border: 2px solid var(--line); border-radius: 999px; padding: 6px 12px; font-weight: 900; font-size: 14px; }
+  .bubble { background: #fff; border: 2px solid var(--line); border-radius: 18px; padding: 10px 14px; font-size: 15px; max-width: 220px; }
+  .path { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 10px 0; }
+  .node { width: 70px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-weight: 900; color: #fff; position: relative; }
+  .node.done { background: var(--teal); box-shadow: 0 6px 0 var(--teal-shadow); }
+  .node.now { background: var(--yellow); color: var(--ink); box-shadow: 0 6px 0 var(--yellow-shadow); animation: bob 2.4s ease-in-out infinite; }
+  .node.next { background: var(--locked); color: var(--muted); box-shadow: 0 6px 0 #C9C2B3; }
+  .node .lbl { position: absolute; left: 86px; white-space: nowrap; color: var(--ink); font-size: 14px; text-align: left; }
+  .node .lbl small { display: block; color: var(--muted); font-size: 12px; }
+  .box { width: 56px; height: 44px; border-radius: 12px; background: #F2C46B; border: 3px solid var(--ink); position: relative; }
+  .box::before { content: ''; position: absolute; left: 16px; right: 16px; top: -10px; height: 10px; border: 3px solid var(--ink); border-bottom: 0; border-radius: 8px 8px 0 0; }
+  @keyframes bob { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
+  @keyframes hop { 0%,70%,100% { transform: translateY(0) } 20% { transform: translateY(-14px) } 40% { transform: translateY(-4px) } }
+  .hop { animation: hop 2.6s ease-in-out infinite; transform-origin: 50% 100%; }
+  @media (prefers-reduced-motion: reduce) { .hop, .node.now { animation: none; } }
+
+  /* leaderboard tables */
+  .lb { background: #fff; border: 2px solid var(--line); border-radius: 22px; padding: 16px; }
+  .lb .hd { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+  .lb ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .lb li { display: grid; grid-template-columns: 26px 40px 1fr auto; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 14px; }
+  .lb li:nth-child(-n+3) { background: #E8F7F4; }
+  .lb li .rk { font-weight: 900; color: var(--muted); text-align: center; }
+  .lb li svg { width: 40px; height: 40px; }
+  .lb li .pts { font-weight: 900; }
+  .lb li.cut { display: block; background: none; border-top: 3px dashed var(--teal); border-radius: 0; margin: 4px 0; font-size: 12px; color: var(--teal-shadow); padding: 2px 8px 0; }
+  .tiers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .tier { border-radius: 18px; padding: 14px; color: var(--ink); text-align: center; border: 2px solid rgba(0,0,0,.08); }
+  .tier b { display: block; font-size: 26px; font-weight: 900; }
+  .tier span { font-size: 13px; font-weight: 900; }
+  .tv { background: #0F1726; border-radius: 22px; padding: 12px; box-shadow: 0 14px 30px rgba(0,0,0,.25); }
+  .tv .scr { background: var(--ink); color: var(--cream); border-radius: 12px; padding: 14px; display: grid; grid-template-columns: 1fr 90px; gap: 12px; }
+  .tv .scr ol { margin: 0; padding-left: 20px; line-height: 1.7; font-size: 15px; }
+  .qr { width: 90px; height: 90px; background: #fff; border-radius: 10px; padding: 8px; display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; align-self: start; }
+  .qr i { background: var(--ink); border-radius: 1px; }
+  .qr i.o { background: transparent; }
+  .badge-rel { display: inline-grid; grid-template-columns: 54px auto; gap: 10px; align-items: center; background: #fff; border: 3px solid var(--ink); border-radius: 18px; padding: 10px 14px; }
+  .badge-rel svg { width: 54px; height: 54px; }
+  .badge-rel b { display: block; font-size: 20px; }
+  .badge-rel span { font-size: 13px; color: var(--muted); }
+
+  /* ---------- company side (serious, proof-led) ---------- */
+  .co { background: #F7F4EE; }
+  .co .s-nav { background: var(--ink-2); color: var(--cream); }
+  .co .hero { background: var(--ink-2); color: var(--cream); padding: 36px 28px 64px; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: center; }
+  .co .hero h2 { font-size: 50px; line-height: 1.04; margin: 0 0 16px; font-weight: 900; }
+  .co .hero h2 span { color: var(--yellow); }
+  .co .hero p { font-size: 19px; color: #C7CEDA; line-height: 1.5; margin: 0 0 24px; }
+  .co .proofbar { display: grid; grid-template-columns: repeat(4, 1fr); background: #fff; border-bottom: 2px solid var(--line); }
+  .co .proofbar div { padding: 20px 22px; border-right: 2px solid var(--line); }
+  .co .proofbar div:last-child { border-right: 0; }
+  .co .proofbar b { display: block; font-size: 30px; font-weight: 900; }
+  .co .proofbar span { color: var(--muted); font-size: 14px; }
+  .report { background: #fff; color: var(--ink); border-radius: 22px; padding: 18px; box-shadow: 0 18px 40px rgba(0,0,0,.35); max-width: 420px; justify-self: end; width: 100%; }
+  .report .hd { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; }
+  .shot { height: 130px; border-radius: 14px; background: linear-gradient(160deg, #9CB7C9 0%, #C9B79A 55%, #8C7B66 100%); position: relative; overflow: hidden; }
+  .shot::after { content: '36.8485° S, 174.7633° E · 09:42 · 9 Nov'; position: absolute; left: 10px; bottom: 8px; background: rgba(15,23,38,.75); color: #fff; font-size: 11px; padding: 3px 8px; border-radius: 8px; }
+  .report .rows { margin-top: 12px; display: grid; gap: 8px; font-size: 14px; }
+  .report .rows div { display: flex; justify-content: space-between; border-bottom: 2px solid var(--line); padding-bottom: 6px; }
+  .report .rows div span:last-child { color: var(--muted); }
+  .stars { color: var(--yellow-shadow); font-size: 18px; letter-spacing: 2px; }
+  .pilot { background: #fff; border: 3px solid var(--teal); border-radius: 28px; margin: 0 20px; box-shadow: 0 6px 0 var(--teal-shadow); }
+  .pilot .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 24px; }
+  .pilot .steps div { display: grid; grid-template-columns: 36px 1fr; gap: 12px; align-items: start; }
+  .pilot .steps p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.45; }
+  .pilot .steps b { display: block; color: var(--ink); font-size: 17px; margin-bottom: 2px; }
+  .pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .pickc { background: #fff; border: 3px solid var(--line); border-radius: 24px; padding: 16px 12px 18px; text-align: center; box-shadow: 0 5px 0 var(--locked); }
+  .pickc svg { width: 80px; height: 80px; }
+  .pickc b { display: block; font-size: 18px; }
+  .pickc span { display: block; font-size: 14px; color: var(--muted); margin-top: 4px; min-height: 38px; }
+  .pickc .btn { margin-top: 12px; width: 100%; }
+  .isob { display: flex; flex-wrap: wrap; gap: 10px; }
+  .isob span { border: 2px solid var(--ink); border-radius: 12px; padding: 8px 12px; font-weight: 900; font-size: 14px; background: #fff; }
+  .toCrew { margin: 0 20px 20px; background: var(--cream); border: 2px solid var(--line); border-radius: 28px; padding: 22px 24px; display: grid; grid-template-columns: auto 1fr auto; gap: 18px; align-items: center; }
+  .toCrew svg { width: 72px; height: 72px; }
+  .toCrew h3 { margin: 0 0 4px; font-size: 22px; font-weight: 900; }
+  .toCrew p { margin: 0; color: var(--muted); }
+
+  /* ---------- integrations ---------- */
+  .st { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 900; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+  .st.now { background: var(--teal); color: #fff; }
+  .st.soon { background: var(--yellow); color: var(--ink); }
+  .st.plan { background: var(--locked); color: var(--muted); }
+  .flow { display: grid; grid-template-columns: 1fr 200px 1fr; gap: 18px; align-items: center; }
+  .flow .col { display: grid; gap: 8px; }
+  .flow .col h3 { margin: 0 0 4px; font-size: 14px; letter-spacing: .06em; text-transform: uppercase; color: #C7CEDA; }
+  .flow .it { background: #2C3B57; border: 2px solid #3A4C6D; border-radius: 14px; padding: 10px 12px; display: flex; justify-content: space-between; gap: 8px; align-items: center; font-size: 15px; }
+  .flow .hub { background: var(--cream); color: var(--ink); border-radius: 26px; padding: 18px 12px; text-align: center; box-shadow: 0 6px 0 var(--yellow-shadow); border: 3px solid var(--yellow); }
+  .flow .hub svg { width: 70px; height: 70px; }
+  .flow .hub b { display: block; font-size: 18px; }
+  .flow .hub span { font-size: 13px; color: var(--muted); }
+  .flow .arr { color: var(--yellow); font-size: 22px; text-align: center; display: none; }
+  .tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .tool { background: #fff; border: 2px solid var(--line); border-radius: 22px; padding: 18px; display: flex; flex-direction: column; gap: 8px; }
+  .tool .top { display: flex; justify-content: space-between; align-items: start; gap: 10px; }
+  .tool h3 { margin: 0; font-size: 19px; font-weight: 900; }
+  .tool small { color: var(--muted); font-size: 13px; }
+  .tool ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 14.5px; line-height: 1.5; }
+  .tool ul b { color: var(--ink); }
+  .toolchips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .toolchips span { background: #fff; border: 2px solid var(--line); border-radius: 12px; padding: 8px 12px; font-weight: 900; font-size: 15px; }
+  .exp { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .exp .card { display: flex; flex-direction: column; gap: 6px; }
+  .sendlog { background: #fff; border: 2px solid var(--line); border-radius: 22px; padding: 16px; display: grid; gap: 8px; font-size: 14px; }
+  .sendlog div { display: grid; grid-template-columns: 1fr auto; gap: 10px; border-bottom: 2px solid var(--line); padding-bottom: 8px; align-items: center; }
+  .sendlog div:last-child { border-bottom: 0; padding-bottom: 0; }
+  .sendlog small { display: block; color: var(--muted); }
+  .chk { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .chk label { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; padding: 0 14px; border: 2px solid var(--line); border-radius: 14px; background: #fff; font-size: 15px; cursor: pointer; }
+  .chk input { width: 18px; height: 18px; accent-color: var(--teal); }
+
+  /* ---------- crew side (Brix's site) ---------- */
+  .crew { background: var(--cream); }
+  .crew .hero { display: grid; grid-template-columns: 1.15fr .85fr; gap: 24px; padding: 28px 28px 56px; align-items: center; }
+  .crew .hero h2 { font-size: 56px; line-height: 1.02; margin: 0 0 16px; font-weight: 900; }
+  .crew .hero h2 em { font-style: normal; color: var(--teal-shadow); }
+  .crew .hero p { font-size: 19px; color: var(--muted); line-height: 1.5; margin: 0 0 24px; max-width: 560px; }
+  .stage { background: #fff; border: 2px solid var(--line); border-radius: 30px; padding: 22px 18px 26px; }
+  .cast { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+  .castc { background: #fff; border: 2px solid var(--line); border-radius: 22px; padding: 12px 10px 14px; text-align: center; position: relative; }
+  .castc svg { width: 72px; height: 72px; }
+  .castc b { display: block; font-size: 16px; }
+  .castc span { display: block; font-size: 13px; color: var(--muted); line-height: 1.35; margin-top: 2px; }
+  .castc .won { position: absolute; top: 8px; right: 8px; background: var(--coral); color: #fff; font-size: 11px; padding: 2px 7px; border-radius: 999px; font-weight: 900; }
+  .boxes { display: flex; gap: 12px; align-items: end; }
+  .lbox { width: 64px; height: 50px; border-radius: 12px; border: 3px solid var(--ink); position: relative; }
+  .lbox::before { content: ''; position: absolute; left: 18px; right: 18px; top: -11px; height: 10px; border: 3px solid var(--ink); border-bottom: 0; border-radius: 8px 8px 0 0; }
+  .ask { background: var(--yellow); border-radius: 32px; margin: 0 20px; box-shadow: 0 6px 0 var(--yellow-shadow); }
+  .ask .lead { color: var(--ink); }
+  .ask .msg { background: #fff; border-radius: 20px; padding: 16px 18px; font-size: 16px; line-height: 1.5; max-width: 560px; margin-bottom: 18px; border: 2px solid var(--yellow-shadow); }
+
+  /* ---------- shop ---------- */
+  .shop { background: var(--cream); }
+  .shop .hero { padding: 28px 28px 8px; display: grid; grid-template-columns: 1fr auto; gap: 20px; align-items: end; }
+  .shop .hero h2 { font-size: 46px; line-height: 1.04; margin: 0 0 10px; font-weight: 900; }
+  .shop .hero p { font-size: 18px; color: var(--muted); margin: 0; max-width: 640px; line-height: 1.5; }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; padding: 18px 28px 0; }
+  .filters button { min-height: 40px; border-radius: 999px; border: 2px solid var(--line); background: #fff; font: inherit; font-weight: 900; font-size: 14px; padding: 0 16px; cursor: pointer; color: var(--ink); }
+  .filters button[aria-pressed="true"] { background: var(--ink); color: var(--cream); border-color: var(--ink); }
+  .products { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .prod { background: #fff; border: 2px solid var(--line); border-radius: 22px; overflow: hidden; display: flex; flex-direction: column; }
+  .prod .art { aspect-ratio: 4 / 3; display: grid; place-items: center; }
+  .prod .art svg { width: 100%; height: 100%; }
+  .prod .bd { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+  .prod .cat { font-size: 11px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .prod h3 { margin: 0; font-size: 17px; font-weight: 900; }
+  .prod p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.4; flex: 1; }
+  .prod .buy { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+  .prod .buy b { font-size: 18px; }
+  .shopnote { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+
+  /* ---------- narrow (phone) ---------- */
+  @container (max-width: 760px) {
+    .s-nav { padding: 12px 16px; gap: 10px; }
+    .s-links a:not(.keep) { display: none; }
+    .s-links { margin-left: auto; }
+    .side { order: 3; width: 100%; }
+    .side button { flex: 1; }
+    .sec { padding: 40px 16px; }
+    .sec h2 { font-size: 28px; }
+    .grid2, .grid3, .grid4, .prices, .shopnote, .pilot .steps, .tools, .exp, .flow { grid-template-columns: 1fr; }
+    .flow .arr { display: block; }
+    .pick, .tiers, .products { grid-template-columns: 1fr 1fr; }
+    .cast { grid-template-columns: repeat(3, 1fr); }
+    .co .hero, .crew .hero, .shop .hero { grid-template-columns: 1fr; padding: 18px 16px 40px; }
+    .shop .hero { padding-bottom: 4px; }
+    .co .hero h2, .crew .hero h2 { font-size: 38px; }
+    .shop .hero h2 { font-size: 34px; }
+    .co .hero p, .crew .hero p { font-size: 17px; }
+    .co .proofbar { grid-template-columns: 1fr 1fr; }
+    .co .proofbar div:nth-child(2) { border-right: 0; }
+    .co .proofbar div { border-bottom: 2px solid var(--line); }
+    .report { justify-self: stretch; }
+    .pilot, .ask { margin: 0 10px; border-radius: 24px; }
+    .toCrew { margin: 0 10px 16px; grid-template-columns: auto 1fr; padding: 18px; }
+    .toCrew .btn { grid-column: 1 / -1; }
+    .filters { padding: 14px 16px 0; }
+    .tv .scr { grid-template-columns: 1fr; }
+    .s-foot { padding: 24px 16px; }
+    .pickc span { min-height: 0; }
+  }
+  @container (max-width: 420px) {
+    .products { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .prod .bd { padding: 10px; }
+    .prod h3 { font-size: 15px; }
+    .prod p { font-size: 13px; }
+    .prod .buy { flex-direction: column; align-items: stretch; gap: 6px; }
+  }
+  @media (max-width: 900px) { .guide { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header class="bar">
+  <h1>Website</h1>
+  <button class="tab" data-p="company" aria-pressed="true">Company side</button>
+  <button class="tab" data-p="crew" aria-pressed="false">Crew side</button>
+  <button class="tab" data-p="integrations" aria-pressed="false">Integrations</button>
+  <button class="tab" data-p="leaderboards" aria-pressed="false">Leaderboards</button>
+  <button class="tab" data-p="shop" aria-pressed="false">Shop</button>
+  <span class="spacer"></span>
+  <button class="tab" data-v="pc" aria-pressed="true">Computer</button>
+  <button class="tab" data-v="phone" aria-pressed="false">Phone</button>
+</header>
+
+<main class="wrap">
+  <p class="note"><b>One website with two sides.</b> The company side talks to the people who pay: proof, a free pilot, the demo and pricing. The crew side talks to the people who use it: Brix and the cast, lunchboxes, the open leaderboards, the shop, and a way to get their boss on it. The “For companies | For crews” switch sits in the site’s top bar on every page. Prices, figures and names are placeholders; anything marked <span class="idea">Idea</span> needs your OK first.</p>
+
+  <div class="guide">
+    <div class="gcard">
+      <h3>From interest to paying</h3>
+      <ol>
+        <li><b>Company:</b> see the proof → try the demo → ask for a free 30-day pilot on one site (saved to the database; you see it in back-of-house) → we set it up → upgrade through checkout.</li>
+        <li><b>Crew:</b> try the demo → “Send this to your boss” (WhatsApp, text or a QR code, no email needed) → the boss lands on the company side.</li>
+        <li><b>Office TV:</b> the leaderboard on the site-office screen carries a small QR code to the company side, so visitors see it too.</li>
+      </ol>
+    </div>
+    <div class="gcard">
+      <h3>Leaderboards on the website</h3>
+      <ul>
+        <li><b>Company leaderboards stay private.</b> The site only shows what they do, with made-up names.</li>
+        <li><b>Open leaderboards: totals only</b> (players per tier, companies playing, most-picked characters). No names on the website (decided 10 Nov).</li>
+        <li><span class="idea">Idea</span> <b>Reliability badge:</b> companies opt in to show their name and on-time rate, e.g. for tenders. Goes past today’s “first name only” rule.</li>
+      </ul>
+    </div>
+    <div class="gcard">
+      <h3>Integrations and export</h3>
+      <ul>
+        <li><b>The message:</b> the game is how the work gets done; the data goes wherever the company already keeps it, and can be taken out at any time.</li>
+        <li><b>Labels stay honest:</b> <span class="st now">Works now</span> only for what’s built and tried. Procore is built but not yet tried on real Procore, so it says <span class="st soon">Coming soon</span> until it passes in Procore’s sandbox.</li>
+        <li><b>Exporting reports is not built yet</b> (only forms, assigning and earned-value plans go to Excel today). It’s the promise managers will check first, so it should be built before launch.</li>
+        <li>Other companies’ tool names are written as plain text. Their logos only if their brand rules or a partner programme allow it.</li>
+        <li>“Which tools do you use?” on the page tells you what to build next.</li>
+      </ul>
+    </div>
+    <div class="gcard">
+      <h3>The shop</h3>
+      <ul>
+        <li><b>Stickers</b> first: cheap, print on demand, and they double as marketing.</li>
+        <li><b>Desk, signs and tools</b> next, starting with a pre-order to test demand.</li>
+        <li><b>For companies:</b> site packs and the monthly trophy, bought on the company account.</li>
+        <li><b>Safety signs</b> must follow the local sign standard (AS/NZS 1319 in NZ and Australia). The character sits beside the standard symbol, never in place of it.</li>
+        <li>The shop needs its own checkout, decided with the payment provider.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div id="frame" class="frame"><div class="url"><i></i><i></i><i></i><span id="url">sitestreak.com</span></div><div id="site" class="site"></div></div>
+</main>
+
+<script>
+// The cast, from the app's own drawings (apps/web/src/ui/Brix.tsx), simplified for a static page.
+const face = `<circle cx="46" cy="72" r="9" fill="#fff" stroke="#24324A" stroke-width="3"/><circle cx="74" cy="72" r="9" fill="#fff" stroke="#24324A" stroke-width="3"/><circle cx="47" cy="73" r="4" fill="#24324A"/><circle cx="75" cy="73" r="4" fill="#24324A"/><path d="M50 86q10 10 20 0" fill="none" stroke="#24324A" stroke-width="4" stroke-linecap="round"/>`;
+const L = 'stroke="#24324A" stroke-width="4" stroke-linejoin="round"';
+const chars = {
+  brix: `<rect x="22" y="44" width="76" height="62" rx="20" fill="#FF8C5A" ${L}/><path d="M32 97h12M76 97h12" stroke="#D9573A" stroke-width="4" stroke-linecap="round"/><path d="M24 50a36 30 0 0 1 72 0z" fill="#FFC93C" ${L}/><rect x="14" y="46" width="92" height="10" rx="5" fill="#FFC93C" ${L}/><path d="M60 22v24" stroke="#24324A" stroke-width="4" stroke-linecap="round"/>`,
+  blocx: `<rect x="18" y="44" width="84" height="62" rx="12" fill="#B9C0C9" ${L}/><path d="M26 98h10M84 98h10M58 100h6" stroke="#8E97A3" stroke-width="3.5" stroke-linecap="round"/><path d="M26 50a34 28 0 0 1 68 0z" fill="#FFFFFF" ${L}/><rect x="16" y="46" width="88" height="10" rx="5" fill="#FFFFFF" ${L}/><path d="M50 30h20" stroke="#2BB3A3" stroke-width="5" stroke-linecap="round"/>`,
+  plank: `<rect x="28" y="36" width="64" height="72" rx="10" fill="#E3B072" ${L}/><path d="M36 50q8 12 0 26M84 60q-6 14 2 30M58 92q6 6 14 6" fill="none" stroke="#B9824A" stroke-width="3" stroke-linecap="round"/><path d="M32 40a28 22 0 0 1 56 0z" fill="#FF7A59" ${L}/><rect x="24" y="36" width="72" height="9" rx="4.5" fill="#FF7A59" ${L}/>`,
+  bolt: `<path d="M38 40h44l22 34-22 34H38L16 74z" fill="#AEB7C2" ${L}/><path d="M24 74h8M88 74h8" stroke="#8E97A3" stroke-width="3.5" stroke-linecap="round"/><path d="M30 44a30 24 0 0 1 60 0z" fill="#5BA7E8" ${L}/><rect x="22" y="40" width="76" height="9" rx="4.5" fill="#5BA7E8" ${L}/>`,
+  mixa: `<ellipse cx="60" cy="76" rx="44" ry="34" fill="#2BB3A3" ${L}/><path d="M24 60q20 10 22 46M44 44q22 14 22 64M70 43q18 18 14 60" fill="none" stroke="#17766C" stroke-width="4" stroke-linecap="round" opacity="0.7"/><ellipse cx="60" cy="44" rx="18" ry="7" fill="#24324A" opacity="0.75" ${L}/>`,
+  cona: `<path d="M52 22h16l38 82H14z" fill="#FF7A59" ${L}/><path d="M44 42h32l4 9H40zM28 92h64l3 7H25z" fill="#FFFFFF"/><rect x="10" y="102" width="100" height="10" rx="4" fill="#E25C3B" ${L}/>`,
+  digga: `<path d="M42 106l4 8 4-8M56 106l4 8 4-8M70 106l4 8 4-8" fill="#B9C0C9" ${L}/><path d="M18 42h84v38q0 26-26 26H44q-26 0-26-26z" fill="#FFC93C" ${L}/><path d="M18 54h84" stroke="#D69E00" stroke-width="4"/><circle cx="38" cy="34" r="7" fill="#8E97A3" ${L}/><circle cx="82" cy="34" r="7" fill="#8E97A3" ${L}/>`,
+  barrow: `<path d="M100 52l14-10" stroke="#24324A" stroke-width="5" stroke-linecap="round"/><circle cx="60" cy="104" r="11" fill="#5A6478" ${L}/><circle cx="60" cy="104" r="3" fill="#FFFFFF"/><path d="M12 48h96l-16 46H28z" fill="#4CB860" ${L}/><path d="M20 58h80" stroke="#2F8A43" stroke-width="3.5" stroke-linecap="round"/>`,
+  tapey: `<rect x="50" y="32" width="20" height="10" rx="4" fill="#E25C3B" ${L}/><rect x="22" y="40" width="76" height="68" rx="24" fill="#FFC93C" ${L}/><rect x="90" y="94" width="26" height="10" rx="2" fill="#FFF1B8" ${L}/><path d="M98 94v5M104 94v4M110 94v5" stroke="#24324A" stroke-width="2"/>`,
+  lev: `<rect x="6" y="54" width="108" height="42" rx="8" fill="#5BA7E8" ${L}/><path d="M8 58h10v34H8M112 58h-10v34h10" fill="#24324A" opacity="0.65"/><rect x="46" y="42" width="28" height="16" rx="8" fill="#C8F2C2" ${L}/><circle cx="62" cy="50" r="4" fill="#FFFFFF" stroke="#24324A" stroke-width="2"/>`,
+};
+const INFO = {
+  brix: ['Brix', 'A brick in a hard hat. Never misses a report.'],
+  blocx: ['Blocx', 'A concrete block. Solid, steady, unshakeable.'],
+  plank: ['Plank', 'A timber board. Straight, true and level-headed.'],
+  bolt: ['Bolt', 'A steel nut. Tightens up every loose end.'],
+  mixa: ['Mixa', 'A cement mixer. Always turning, never stops.'],
+  cona: ['Cona', 'A traffic cone. Keeps everyone safe.'],
+  digga: ['Digga', 'A digger bucket. Gets stuck in first thing.'],
+  barrow: ['Barrow', 'A wheelbarrow. Carries the team.'],
+  tapey: ['Tapey', 'A tape measure. Measures twice, cuts once.'],
+  lev: ['Lev', 'A spirit level. Keeps everything on the level.'],
+};
+const PRIZE = ['digga', 'barrow', 'tapey', 'lev'];
+const char = (k, cls = '') => `<svg viewBox="0 0 120 120" class="${cls}" aria-hidden="true"><ellipse cx="60" cy="114" rx="34" ry="5" fill="#24324A" opacity=".12"/>${chars[k]}${face}</svg>`;
+const cg = (k, x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})">${chars[k]}${face}</g>`;
+const logo = `<span class="s-logo" data-go="company">${char('brix')}<span>Site Streak</span></span>`;
+
+// ---------- shared parts ----------
+let page = 'company', view = 'pc', shopCat = 'all';
+const sideOf = (p) => (p === 'company' || p === 'integrations' ? 'company' : p === 'crew' || p === 'shop' ? 'crew' : lastSide);
+let lastSide = 'company';
+
+function nav(dark) {
+  const s = sideOf(page);
+  const cur = (p) => (page === p ? 'aria-current="page"' : '');
+  const cta = s === 'company' ? `<a class="btn y sm keep" data-go="company" data-to="pilot">Free pilot</a>` : `<a class="btn y sm keep">Try the demo</a>`;
+  return `<nav class="s-nav ${dark ? 'dark' : ''}">${logo}
+    <div class="side" role="group" aria-label="Which side"><button data-go="company" aria-pressed="${s === 'company'}">For companies</button><button data-go="crew" aria-pressed="${s === 'crew'}">For crews</button></div>
+    <div class="s-links"><a data-go="integrations" ${cur('integrations')}>Integrations</a><a data-go="leaderboards" ${cur('leaderboards')}>Leaderboards</a><a data-go="shop" ${cur('shop')}>Shop</a><a data-go="company" data-to="pricing">Pricing</a><a>Sign in</a>${cta}</div></nav>`;
+}
+const foot = (dark) => `<footer class="s-foot ${dark ? 'dark' : ''}">${logo}<span class="spacer"></span><a data-go="company">For companies</a><a data-go="crew">For crews</a><a data-go="integrations">Integrations</a><a data-go="leaderboards">Leaderboards</a><a data-go="shop">Shop</a><a>Try the demo</a><a>Sign in</a><a class="legal">Privacy policy</a><a class="legal">Terms of use</a><a class="legal">Shop terms and returns</a><span style="width:100%;font-size:13px">© 2026 Site Streak. Original art and characters.</span></footer>`;
+
+const prices = () => `
+  <div class="prices">
+    <div class="price"><span class="pill" style="background:var(--locked)">Free</span><h3>Starter</h3><div class="amt">$0</div>
+      <ul><li>1 project, up to 10 people</li><li>Daily reports, reviews, streaks and XP</li><li>The starter forms</li><li>Company leaderboards</li><li>Export every report, on every plan</li></ul><a class="btn ghost">Start free</a></div>
+    <div class="price best"><span class="pill" style="background:var(--teal);color:#fff">Most teams</span><h3>Team</h3><div class="amt">$— <small>per active person / month</small></div>
+      <ul><li>Every project and zone</li><li>Your own forms and lessons</li><li>Assigning by Excel</li><li>Earned value per project</li><li>Open leaderboards</li></ul><a class="btn t">Start a free month</a></div>
+    <div class="price"><span class="pill" style="background:var(--ink);color:var(--cream)">Company</span><h3>Company</h3><div class="amt">$— <small>per active person / month</small></div>
+      <ul><li>Everything in Team</li><li>Procore, Microsoft 365 and other connections</li><li>Webhook for Zapier, Make and Power Automate</li><li>Company dashboard and office TVs</li><li>We set it up with your forms</li></ul><a class="btn ghost">Talk to us</a></div>
+  </div>
+  <p class="ph" style="margin-top:12px">Prices to set. “Active person” = anyone who sent a report that month, so quiet months cost less.</p>`;
+
+const capture = (btn, label) => `
+  <div class="capture">
+    <input placeholder="Your name"><input placeholder="Company"><input placeholder="Work email or phone">
+    <select><option>Your role…</option><option>Site manager</option><option>Project manager</option><option>Construction manager</option><option>H&amp;S or quality manager</option><option>Owner / director</option></select>
+    <select><option>Sites running now…</option><option>1</option><option>2–5</option><option>6–20</option><option>20+</option></select>
+    <a class="btn ${btn}">${label}</a>
+  </div>
+  <p style="font-size:13px;margin:10px 0 0;opacity:.8">We’ll only use this to set up your pilot and tell you about Site Streak. <u>Privacy policy</u>.</p>`;
+
+const pathDemo = `
+  <div class="chips"><span class="chip" style="color:var(--coral-shadow)">● 12</span><span class="chip" style="color:var(--teal-shadow)">◆ 1,240</span><span class="chip">Gold #2</span></div>
+  <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px">${char('brix', 'hop').replace('<svg', '<svg style="width:64px;height:64px;flex:none"')}<div class="bubble">Two to go before lunch, Grace. Gold lunchbox if you finish by 12:30!</div></div>
+  <div class="path">
+    <div class="node done" style="margin-left:-90px">✓<span class="lbl">Toolbox talk<small>Done · +45 XP</small></span></div>
+    <div class="node now" style="margin-left:-10px">GO<span class="lbl">Daily site report<small>Due 18:00 · +50 XP</small></span></div>
+    <div class="box" style="margin-left:70px"></div>
+    <div class="node next" style="margin-left:-60px">3<span class="lbl">Rebar hold point<small>Block A · locked</small></span></div>
+  </div>`;
+
+const qr = () => {
+  const on = [1,1,1,0,1,1,1, 1,0,1,0,1,0,1, 1,1,1,0,1,1,1, 0,0,0,1,0,1,0, 1,0,1,1,0,0,1, 0,1,0,0,1,1,0, 1,1,0,1,0,1,1];
+  return `<div class="qr" aria-label="QR code">${on.map((b) => `<i class="${b ? '' : 'o'}"></i>`).join('')}</div>`;
+};
+const officeTv = `
+  <div class="tv"><div class="scr">
+    <div><b style="font-size:17px">BCH Phase 2 · This week</b>
+      <ol><li>Grace · Gold · 132 pts</li><li>Tama · Gold · 118 pts</li><li>Leilani · Silver · 104 pts</li><li>Sam · Silver · 97 pts</li></ol>
+      <span style="font-size:13px;color:#C7CEDA">Reports today: 14 of 15 · Next hold point 14:00</span></div>
+    <div style="text-align:center;font-size:11px;color:#C7CEDA">${qr()}<div style="margin-top:6px">sitestreak.com</div></div>
+  </div></div>`;
+
+const lbRow = (rk, k, name, pts, sub = '') => `<li><span class="rk">${rk}</span>${char(k)}<span>${name}${sub ? `<small style="display:block;color:var(--muted);font-size:12px">${sub}</small>` : ''}</span><span class="pts">${pts}</span></li>`;
+const relBadge = (pct = '97%') => `<div class="badge-rel">${char('brix')}<div><b>${pct} on time</b><span>Site Streak · last 90 days · checked</span></div></div>`;
+
+// ---------- pages ----------
+const pages = {
+  company: () => `<div class="co">
+    ${nav(true)}
+    <section class="hero">
+      <div>
+        <h2>Every site report. <span>On time.</span> On every project.</h2>
+        <p>Daily reports, inspections and hold points done on time, with photos, GPS and a review by the role above. Site Streak makes the paperwork something your people want to keep up, so you stop chasing it.</p>
+        <div class="row"><a class="btn y" data-to="pilot">Start a free pilot on one site</a><a class="btn ghost" data-to="play">Try the demo</a></div>
+        <p style="font-size:14px;margin-top:16px;color:#C7CEDA">Works on any phone, offline on site. iPhone and Android apps coming.</p>
+      </div>
+      <div class="report">
+        <div class="hd"><b>Daily site report · Block A</b><span class="pill" style="background:var(--teal);color:#fff">Reviewed</span></div>
+        <div class="shot"></div>
+        <div class="rows"><div><span>Labour on site</span><span>23</span></div><div><span>Weather</span><span>Light rain</span></div><div><span>Sent</span><span>16:12 · 1 h 48 m early</span></div><div><span>Review</span><span class="stars">★★★</span></div></div>
+      </div>
+    </section>
+    <div class="proofbar"><div><b>96%</b><span>reports on time</span></div><div><b>0</b><span>missed hold points</span></div><div><b>4 min</b><span>median to send</span></div><div><b>0</b><span>reports chased by phone</span></div></div>
+    <p class="ph" style="padding:8px 28px">Placeholder: replace with your own sites’ before-and-after figures (e.g. “Localworks, 8 weeks on two sites”).</p>
+
+    <section class="sec" id="pilot">
+      <div class="pilot sec" style="margin:0">
+        <span class="pill" style="background:var(--teal);color:#fff">Free pilot</span>
+        <h2 style="margin-top:10px">One site. 30 days. We set it up.</h2>
+        <p class="lead">You don’t have to rebuild your forms or train anyone. Send us what you use now and we do the rest.</p>
+        <div class="steps">
+          <div><span class="num">1</span><p><b>Send us your forms</b>Daily report, inspections, hold points: the PDFs or Word files you already use.</p></div>
+          <div><span class="num">2</span><p><b>We build them and invite your crew</b>Roles, places and due times set up. Your crew join with a link.</p></div>
+          <div><span class="num">3</span><p><b>See the numbers</b>After 30 days: on time, late, missed, against what you had before. Keep it or walk away.</p></div>
+        </div>
+        <p style="margin:0 0 14px;font-weight:900"><span class="pill" style="background:var(--coral);color:#fff">Founding companies</span>&nbsp; The first 20 companies keep their price for life.</p>
+        ${capture('t', 'Ask for a pilot')}
+      </div>
+    </section>
+
+    <section class="sec" id="play" style="padding-top:0"><h2>Don’t take our word for it. Play a day on site.</h2><p class="lead">Pick a role and get a private copy of a demo company. No sign-up, no email. It deletes itself after 24 hours.</p>
+      <div class="pick">
+        <div class="pickc">${char('brix', 'hop')}<b>Foreman</b><span>Send a daily report, open a lunchbox</span><a class="btn y sm">Play</a></div>
+        <div class="pickc">${char('blocx')}<b>Site manager</b><span>Walk the site, review a report</span><a class="btn y sm">Play</a></div>
+        <div class="pickc">${char('plank')}<b>Project manager</b><span>Report progress, see earned value</span><a class="btn y sm">Play</a></div>
+        <div class="pickc">${char('cona')}<b>Admin</b><span>Build a form, assign it, see the dashboard</span><a class="btn y sm">Play</a></div>
+      </div></section>
+
+    <section class="sec grid2" style="padding-top:0;align-items:center">
+      <div><h2>Proof, not paperwork</h2><p class="lead">Every report carries the time it was taken, where, photos that can’t be swapped, and who checked it. Late or missing work shows the same day, not at month end.</p>
+        <div class="isob"><span>ISO 9001 · Quality</span><span>ISO 14001 · Environment</span><span>ISO 45001 · H&amp;S</span><span>ISO 21508 · Earned value</span></div></div>
+      <div class="card"><b>Earned value · BCH Phase 2</b>
+        <svg viewBox="0 0 400 170" style="width:100%;margin-top:10px" aria-label="Planned against earned">
+          <path d="M30 150H390M30 90H390M30 30H390" stroke="#EFE7D6" stroke-width="2"/>
+          <path d="M30 150L120 128L210 96L300 60L390 30" fill="none" stroke="#5A6478" stroke-width="3" stroke-dasharray="7 6"/>
+          <path d="M30 150L120 132L210 104L262 82" fill="none" stroke="#2BB3A3" stroke-width="4"/>
+          <circle cx="262" cy="82" r="6" fill="#2BB3A3" stroke="#17766C" stroke-width="2"/>
+          <text x="270" y="78" font-size="13" font-weight="900" fill="#24324A">84% · plan 86%</text>
+        </svg>
+        <p style="margin:6px 0 0;color:var(--muted);font-size:14px">Weekly % per work package from the project manager. Only the company admin sees it.</p></div>
+    </section>
+
+    <section class="sec" style="padding-top:0">
+      <div class="card" style="padding:28px;border-width:3px;border-color:var(--ink)">
+        <div class="grid2" style="align-items:center">
+          <div><span class="pill" style="background:var(--ink);color:var(--cream)">Integrations</span><h2 style="margin-top:10px">Fits the tools you already use</h2>
+            <p class="lead" style="margin-bottom:16px">Nobody types a report twice. Each one goes on to where your company keeps it, and everything can be exported whenever you want. Your data is yours.</p>
+            <div class="row"><a class="btn ink" data-go="integrations">See every integration</a></div></div>
+          <div>
+            <div class="toolchips" style="margin-bottom:14px"><span>Procore</span><span>Excel</span><span>Microsoft 365</span><span>Google Sheets</span><span>Smartsheet</span><span>Autodesk Construction Cloud</span><span>SafetyCulture</span><span>Zapier · Make · Power Automate</span></div>
+            <div class="grid3" style="grid-template-columns:1fr 1fr;gap:10px">
+              <div class="card" style="padding:14px"><h3 style="font-size:16px;margin:0 0 4px">Sends on</h3><p style="font-size:14px">Reports, with photos and the review, go to Procore’s Daily Log or your own lists, sheets and channels.</p></div>
+              <div class="card" style="padding:14px"><h3 style="font-size:16px;margin:0 0 4px">Brings in</h3><p style="font-size:14px">Projects and locations from Procore. Forms, jobs and budgets from Excel.</p></div>
+            </div>
+          </div>
+        </div>
+      </div></section>
+
+    <section class="sec" style="padding-top:0"><h2>Leaderboards that run your sites for you</h2><p class="lead">The game is for the crew. What it tells you is for the office.</p>
+      <div class="grid2">
+        <div>${officeTv}<p style="color:var(--muted);font-size:14px;margin:12px 0 0">On the site-office TV. Points are fair across roles: each person is scored on doing <i>their own</i> tasks well and on time.</p></div>
+        <div class="grid3" style="grid-template-columns:1fr;gap:12px">
+          <div class="card"><h3>Your company’s leaderboard</h3><p>Weekly groups from Bronze to Diamond, a final at month end, trophies. Only your company sees it.</p></div>
+          <div class="card"><h3>Open leaderboards</h3><p>Switch them on and your people also play against other companies. Other companies only ever see a first name and a character, never a surname or your company’s name.</p></div>
+          <div class="card"><span class="idea">Idea</span><h3>Show you’re reliable</h3><p>Opt in to a checked badge for tenders and client reports. Your name only appears if you choose.</p><div style="margin-top:12px">${relBadge()}</div></div>
+        </div>
+      </div></section>
+
+    <section class="sec grid4" style="padding-top:0">
+      <div class="card"><h3>Offline on site</h3><p>Reports and photos wait on the phone and send when there’s signal.</p></div>
+      <div class="card"><h3>Reviews up the ladder</h3><p>Foreman → site manager → project manager → construction manager.</p></div>
+      <div class="card"><h3>Procore</h3><p>Reports go to the Daily Log; budgets come in as work packages.</p></div>
+      <div class="card"><h3>Your data</h3><p>Your company’s data stays yours. Privacy policy and terms on every page.</p></div>
+    </section>
+
+    <section class="sec" id="pricing" style="padding-top:0"><h2>Pricing</h2><p class="lead">Free for one project. Then per person who reports.</p>${prices()}</section>
+
+    <div class="toCrew">${char('brix', 'hop')}<div><h3>Work on site?</h3><p>Meet Brix and the crew, see this week’s open leaderboards, and get your boss on Site Streak.</p></div><a class="btn y" data-go="crew">For crews</a></div>
+    ${foot(true)}</div>`,
+
+  crew: () => `<div class="crew">
+    ${nav(false)}
+    <section class="hero">
+      <div>
+        <span class="pill" style="background:#fff;border:2px solid var(--line)">For the people on site</span>
+        <h2 style="margin-top:12px">Keep the streak. <em>Open the lunchbox.</em></h2>
+        <p>Your daily report, toolbox talk and hold points become a path. Do them early to earn more XP, finish by lunch for a gold lunchbox, and climb your company’s leaderboard.</p>
+        <div class="row"><a class="btn y">Try the demo · no sign-up</a><a class="btn ghost" data-to="ask">Get your crew on it</a></div>
+      </div>
+      <div class="stage">${pathDemo}</div>
+    </section>
+
+    <section class="sec" style="padding-top:0"><h2>Meet the crew</h2><p class="lead">Pick your character. Six are free; the rest, and their costumes, are won in lunchboxes.</p>
+      <div class="cast">${Object.keys(chars).map((k) => `<div class="castc">${PRIZE.includes(k) ? '<span class="won">Won</span>' : ''}${char(k, k === 'brix' ? 'hop' : '')}<b>${INFO[k][0]}</b><span>${INFO[k][1]}</span></div>`).join('')}</div></section>
+
+    <section class="sec grid3" style="padding-top:0">
+      <div class="card"><div class="boxes"><span class="lbox" style="background:#F2C46B"></span><span class="lbox" style="background:#D8DDE3"></span><span class="lbox" style="background:#D9A070"></span></div><h3 style="margin-top:12px">Two lunchboxes a day</h3><p>One for each half of the day. Gold, silver or bronze by how soon after lunch and knock-off you finished.</p></div>
+      <div class="card"><b style="font-size:40px;color:var(--coral-shadow)">● 12</b><h3>A streak that means something</h3><p>A day counts when everything due is done. Miss one and it costs a rain day. 7, 30 and 100 days win a gold lunchbox.</p></div>
+      <div class="card">${char('brix').replace('<svg', '<svg style="width:56px;height:56px"')}<h3>The Diamond final</h3><p>The last week of every month. The top 3 in Diamond win a trophy, and your company can give you a real one.</p></div>
+    </section>
+
+    <section class="sec grid2" style="padding-top:0;align-items:center">
+      <div><h2>This week in the open leaderboards</h2><p class="lead">Crews from companies that switch them on play each other. Everyone else only sees your first name and your character.</p><a class="btn ink" data-go="leaderboards">See the leaderboards</a></div>
+      <div class="card"><div class="tiers">
+        <div class="tier" style="background:#E7C9A9"><b>842</b><span>Bronze</span></div>
+        <div class="tier" style="background:#DCE1E7"><b>516</b><span>Silver</span></div>
+        <div class="tier" style="background:#FFE08A"><b>271</b><span>Gold</span></div>
+        <div class="tier" style="background:#BDEBF2"><b>64</b><span>Diamond</span></div></div>
+        <p style="margin:12px 0 0;color:var(--muted)">1,693 people played this week · most picked: <b style="color:var(--ink)">Mixa</b></p><p class="ph" style="margin-top:4px">Example figures</p></div>
+    </section>
+
+    <section class="sec ask" id="ask"><h2>It works best with the whole crew</h2><p class="lead">Site Streak is run by your company, so your boss sets it up. Send them this. It takes them to the company side, with a free pilot on one site.</p>
+      <div class="msg">“Have a look at Site Streak. Our daily reports and hold points become a game the crew actually keeps up with, with photos, GPS and reviews for you. Free pilot on one site: sitestreak.com/pilot”</div>
+      <div class="row"><a class="btn ink">Send on WhatsApp</a><a class="btn ghost">Send as a text</a><a class="btn ghost">Copy the link</a><a class="btn ghost">Show a QR code</a></div>
+      <p style="font-size:13px;margin:12px 0 0">No email or sign-up needed. We don’t see who you send it to.</p></section>
+
+    <section class="sec"><div class="row" style="justify-content:space-between;margin-bottom:18px"><div><h2>Brix and friends, for real</h2><p class="lead" style="margin:0">Hard-hat stickers, desk gear, site signs and tools with the crew on them.</p></div><a class="btn y" data-go="shop">Visit the shop</a></div>
+      <div class="products">${PRODUCTS.filter((p) => p.feature).map(prodCard).join('')}</div></section>
+    ${foot(false)}</div>`,
+
+  integrations: () => `<div class="co">
+    ${nav(true)}
+    <section class="hero" style="grid-template-columns:1fr;padding-bottom:48px">
+      <div style="max-width:780px"><h2>Fits the tools you <span>already use.</span></h2>
+        <p>The game is how the work gets done on site. Where the reports end up is up to you: Procore, SharePoint, a spreadsheet, or anything Zapier can reach. And you can take all of it out, whenever you want.</p></div>
+      <div class="flow">
+        <div class="col"><h3>Comes in</h3>
+          <div class="it">Projects and locations from Procore <span class="st soon">Coming soon</span></div>
+          <div class="it">Budgets from Procore, for earned value <span class="st soon">Coming soon</span></div>
+          <div class="it">Your forms, from Excel <span class="st now">Works now</span></div>
+          <div class="it">Who does what, and when, from Excel <span class="st now">Works now</span></div>
+          <div class="it">Earned value plans, from Excel <span class="st now">Works now</span></div>
+        </div>
+        <div class="arr">↓</div>
+        <div class="hub">${char('brix', 'hop')}<b>Site Streak</b><span>Reports, photos, GPS, reviews, training</span></div>
+        <div class="arr">↓</div>
+        <div class="col"><h3>Goes out</h3>
+          <div class="it">Procore Daily Log, with photos <span class="st soon">Coming soon</span></div>
+          <div class="it">Webhook: Zapier, Make, Power Automate <span class="st plan">Planned</span></div>
+          <div class="it">SharePoint, Excel and Teams <span class="st plan">Planned</span></div>
+          <div class="it">Every report to Excel or CSV <span class="st plan">Planned</span></div>
+          <div class="it">PDF of every report, with your logo <span class="st plan">Planned</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec"><h2>Connections</h2><p class="lead">The company admin connects each one once, then picks per form where its reports go. Only your company’s data goes to your company’s own accounts.</p>
+      <div class="tools">
+        <div class="tool"><div class="top"><div><h3>Procore</h3><small>Most used by contractors</small></div><span class="st soon">Coming soon</span></div>
+          <ul><li><b>Out:</b> daily site reports to the Daily Log, with photos</li><li><b>In:</b> projects, locations as zones, budgets for earned value</li><li>Next: inspections and observations</li></ul></div>
+        <div class="tool"><div class="top"><div><h3>Excel</h3><small>Every company</small></div><span class="st now">Works now</span></div>
+          <ul><li><b>In:</b> forms, jobs for many people at once, earned value plans</li><li><b>Out:</b> any form or plan as a spreadsheet</li><li>Next: every report, filtered by project and date</li></ul></div>
+        <div class="tool"><div class="top"><div><h3>Zapier, Make, Power Automate</h3><small>Thousands of other programs</small></div><span class="st plan">Planned</span></div>
+          <ul><li><b>Out:</b> every report as it’s sent, with answers, review and photo links</li><li>Signed, so the receiver knows it came from you</li></ul></div>
+        <div class="tool"><div class="top"><div><h3>Microsoft 365</h3><small>SharePoint, Excel, Teams</small></div><span class="st plan">Planned</span></div>
+          <ul><li><b>Out:</b> a row per report in a SharePoint list or Excel table</li><li>A message in a Teams channel when a hold point is signed off</li><li>PDFs to a SharePoint folder</li></ul></div>
+        <div class="tool"><div class="top"><div><h3>Google Workspace</h3><small>Sheets and Drive</small></div><span class="st plan">Planned</span></div>
+          <ul><li><b>Out:</b> a row per report in a Google Sheet</li><li>PDFs and photos to a Drive folder</li></ul></div>
+        <div class="tool"><div class="top"><div><h3>Smartsheet</h3><small>Project teams</small></div><span class="st plan">Planned</span></div>
+          <ul><li><b>Out:</b> a row per report, one column per question, photos attached</li></ul></div>
+        <div class="tool"><div class="top"><div><h3>Autodesk Construction Cloud</h3><small>Autodesk Build</small></div><span class="st plan">Planned</span></div>
+          <ul><li><b>Out:</b> daily logs and inspections</li><li><b>In:</b> projects and locations</li></ul></div>
+        <div class="tool"><div class="top"><div><h3>SafetyCulture</h3><small>H&amp;S inspections</small></div><span class="st plan">Planned</span></div>
+          <ul><li><b>Out:</b> H&amp;S and quality inspections, with photos</li></ul></div>
+        <div class="tool"><div class="top"><div><h3>Something else?</h3><small>Fieldwire, Aconex, HammerTech…</small></div><a class="btn ghost sm" data-to="ask-tools">Tell us</a></div>
+          <ul><li>The webhook reaches most programs. Tell us what you use and it goes up our list.</li></ul></div>
+      </div></section>
+
+    <section class="sec" style="padding-top:0"><h2>Your data is yours</h2><p class="lead">Take it out whenever you like, in formats anyone can open. On every plan, including the free one.</p>
+      <div class="exp">
+        <div class="card"><span class="st plan" style="align-self:start">Planned</span><h3>Every report to Excel or CSV</h3><p>Pick a project, a form and dates. One row per report: who, when, where, every answer, the review and its stars, links to the photos.</p></div>
+        <div class="card"><span class="st plan" style="align-self:start">Planned</span><h3>PDFs with your logo</h3><p>Any report as a tidy PDF, ready to print, file or hand to a client. Or a whole month as one file.</p></div>
+        <div class="card"><span class="st plan" style="align-self:start">Planned</span><h3>Photos, by project</h3><p>All of a project’s photos with their time and place stamps, in folders by date and zone.</p></div>
+        <div class="card"><span class="st plan" style="align-self:start">Planned</span><h3>Training records</h3><p>Each person’s lessons, scores and sign-offs, for HR, audits and client reports.</p></div>
+        <div class="card"><span class="st now" style="align-self:start">Works now</span><h3>Forms, jobs and plans</h3><p>Your forms, who does what, and earned value plans, downloaded as Excel and brought back in.</p></div>
+        <div class="card"><span class="st plan" style="align-self:start">Planned</span><h3>Leaving? Take it all</h3><p>One download of everything your company has, then we delete it. No lock-in.</p></div>
+      </div></section>
+
+    <section class="sec grid2" style="padding-top:0;align-items:center">
+      <div><h2>Sent, and you can see it</h2><p class="lead" style="margin-bottom:0">Every report waits in a queue until the other program says it has it. If that program is down, Site Streak keeps trying for three days, and the admin sees each one: sent, waiting, or “Try again”. Keys and passwords for your connections are stored encrypted and never reach anyone’s phone.</p></div>
+      <div class="sendlog">
+        <b>Send log · Procore</b>
+        <div><span>Daily site report · Block A<small>Grace · today 16:12</small></span><span class="st now">Sent</span></div>
+        <div><span>Daily site report · Civil<small>Priya · today 16:40</small></span><span class="st now">Sent</span></div>
+        <div><span>Daily site report · Block B<small>Leilani · today 17:05 · Procore didn’t answer</small></span><span class="st soon">Retrying</span></div>
+        <p class="ph" style="margin:4px 0 0">Example names</p>
+      </div>
+    </section>
+
+    <section class="sec" id="ask-tools" style="background:#fff;border-top:2px solid var(--line)"><h2>Which tools does your company use?</h2><p class="lead">Tick them and we’ll tell you when each connection is ready. It also tells us what to build next.</p>
+      <div class="chk">${['Procore', 'Autodesk Construction Cloud', 'Microsoft 365 / SharePoint', 'Google Workspace', 'Smartsheet', 'SafetyCulture', 'Fieldwire', 'Oracle Aconex', 'Excel only', 'Something else'].map((t) => `<label><input type="checkbox">${t}</label>`).join('')}</div>
+      ${capture('y', 'Keep me posted')}</section>
+    ${foot(true)}</div>`,
+
+  leaderboards: () => `<div class="crew">
+    ${nav(false)}
+    <section class="sec" style="padding-bottom:20px"><h2 style="font-size:44px">Leaderboards</h2><p class="lead">Two kinds. Your company’s leaderboard is private to your company. The open leaderboards let crews from different companies play each other, sharing only a first name and a character.</p></section>
+    <section class="sec grid2" style="padding-top:0">
+      <div>
+        <h3 style="font-size:22px;margin:0 0 6px">Your company</h3><p style="color:var(--muted);margin:0 0 14px">What your crew sees in the app, and on the office TV. Example names.</p>
+        <div class="lb"><div class="hd"><b>Gold · Group 1</b><span class="pill" style="background:var(--yellow)">3 days left</span></div>
+          <ol>${lbRow(1, 'brix', 'Grace Taufa', '132', 'Foreman · Block A')}${lbRow(2, 'mixa', 'Tama Rewiti', '118', 'Site manager')}${lbRow(3, 'cona', 'Leilani Fifita', '104', 'Foreman · Block B')}<li class="cut">Top 3 move up to Diamond</li>${lbRow(4, 'plank', 'Sam O’Neill', '97', 'Project manager')}${lbRow(5, 'blocx', 'Priya Nair', '91', 'Foreman · Civil')}</ol></div>
+        <div style="margin-top:16px">${officeTv}</div>
+      </div>
+      <div>
+        <h3 style="font-size:22px;margin:0 0 6px">Open leaderboards</h3><p style="color:var(--muted);margin:0 0 14px">This week, across every company that plays.</p>
+        <div class="card"><div class="tiers">
+          <div class="tier" style="background:#E7C9A9"><b>842</b><span>Bronze</span></div>
+          <div class="tier" style="background:#DCE1E7"><b>516</b><span>Silver</span></div>
+          <div class="tier" style="background:#FFE08A"><b>271</b><span>Gold</span></div>
+          <div class="tier" style="background:#BDEBF2"><b>64</b><span>Diamond</span></div></div>
+          <p style="margin:12px 0 0;color:var(--muted)">1,693 people · 41 companies · most picked: <b style="color:var(--ink)">Mixa</b></p></div>
+        <div class="card" style="margin-top:16px"><h3>Most picked characters this week</h3>
+          <div class="row" style="margin-top:8px">${['mixa', 'brix', 'cona', 'tapey'].map((k, i) => `<div style="text-align:center">${char(k).replace('<svg', '<svg style="width:56px;height:56px"')}<div style="font-size:13px;font-weight:900">${INFO[k][0]}</div><div style="font-size:12px;color:var(--muted)">${[23, 19, 14, 9][i]}%</div></div>`).join('')}</div>
+          <p style="margin:10px 0 0;color:var(--muted);font-size:14px">The website shows totals only, never names. In the app, players see each other’s first name and character, nothing more.</p></div>
+        <div class="card" style="margin-top:16px"><span class="idea">Idea · companies opt in</span><h3>Most reliable sites</h3><p>For the company side: companies that choose to show their name, ranked by reports on time over 90 days.</p>
+          <div class="lb" style="border:0;padding:8px 0 0"><ol>${lbRow(1, 'brix', 'Example Builders Ltd', '98%')}${lbRow(2, 'blocx', 'Example Civil', '97%')}${lbRow(3, 'cona', 'Example Construction', '95%')}</ol></div></div>
+      </div>
+    </section>
+    ${foot(false)}</div>`,
+
+  shop: () => `<div class="shop">
+    ${nav(false)}
+    <section class="hero">
+      <div><span class="pill" style="background:#fff;border:2px solid var(--line)">The Site Streak shop</span><h2 style="margin-top:12px">Brix and friends, for the site and the site office.</h2>
+        <p>Every item does a real job on site or on the desk. Stickers for hard hats, phone holders, safety and directional signs, and small hand tools, with the crew on them.</p></div>
+      <div class="row"><a class="btn ghost sm">Company account</a><a class="btn ink sm">Cart · 0</a></div>
+    </section>
+    <div class="filters">${CATS.map(([k, n]) => `<button data-cat="${k}" aria-pressed="${shopCat === k}">${n}</button>`).join('')}</div>
+    <section class="sec" style="padding-top:20px"><div class="products">${PRODUCTS.filter((p) => shopCat === 'all' || p.cat === shopCat).map(prodCard).join('')}</div>
+      <p class="ph" style="margin-top:14px">Prices to set. Items marked “Pre-order” are made once enough are ordered.</p></section>
+    <section class="sec shopnote" style="padding-top:0">
+      <div class="card"><h3>For your company</h3><p>Buy on the company account with an invoice: site packs for a new project, stickers for every new starter, and engraved trophies for each month’s Diamond final.</p></div>
+      <div class="card"><h3>Signs that meet the standard</h3><p>Safety signs follow AS/NZS 1319: the standard colours, shapes and symbols, with the character beside them. Add your company logo on any sign.</p></div>
+      <div class="card"><h3>Made to last on site</h3><p>Reflective, weatherproof stickers. Signs on aluminium composite or corflute. Tools you’d actually use, not just look at.</p></div>
+    </section>
+    ${foot(false)}</div>`,
+};
+
+// ---------- shop products ----------
+const CATS = [['all', 'All'], ['stickers', 'Stickers'], ['desk', 'Desk'], ['signs', 'Signs'], ['tools', 'Tools'], ['company', 'For companies']];
+const CATNAME = Object.fromEntries(CATS);
+const sticker = (k, x, y, r, s = 0.42) => `<g transform="rotate(${r} ${x + 25} ${y + 25})"><circle cx="${x + 25}" cy="${y + 25}" r="30" fill="#fff" stroke="#E2D9C6" stroke-width="3"/>${cg(k, x, y, s)}</g>`;
+const phone = (x, y, w = 34, h = 62, r = 0) => `<g transform="rotate(${r} ${x + w / 2} ${y + h / 2})"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="#24324A"/><rect x="${x + 3}" y="${y + 5}" width="${w - 6}" height="${h - 12}" rx="3" fill="#8EC9F2"/><path d="M${x + 8} ${y + 20}h${w - 16}M${x + 8} ${y + 28}h${w - 22}" stroke="#fff" stroke-width="3" stroke-linecap="round"/></g>`;
+const sign = ({ bg = '#fff', band, bandText, text, symbol = '', k, tc = '#24324A' }) => `
+  <rect x="22" y="10" width="116" height="100" rx="6" fill="${bg}" stroke="#24324A" stroke-width="3"/>
+  ${band ? `<rect x="22" y="10" width="116" height="22" rx="6" fill="${band}"/><rect x="22" y="24" width="116" height="8" fill="${band}"/><text x="80" y="26" text-anchor="middle" font-size="12" font-weight="900" fill="#fff" font-family="Nunito">${bandText}</text>` : ''}
+  ${symbol}
+  ${text.map((t, i) => `<text x="${k ? 66 : 80}" y="${band ? 86 + i * 12 : 80 + i * 12}" text-anchor="middle" font-size="10.5" font-weight="900" fill="${tc}" font-family="Nunito">${t}</text>`).join('')}
+  ${k ? cg(k, 104, 66, 0.3) : ''}`;
+const ART = {
+  hardhat: `${sticker('brix', 14, 14, -10)}${sticker('cona', 58, 8, 6)}${sticker('mixa', 100, 18, 12)}${sticker('lev', 34, 58, 4)}${sticker('tapey', 80, 60, -8)}`,
+  tiers: [['#C98A55', 'B'], ['#AEB7C2', 'S'], ['#E8B21E', 'G'], ['#5CC9D9', 'D']].map(([c, l], i) => `<g transform="translate(${18 + i * 32} ${30 + (i % 2) * 14})"><path d="M14 0l14 8v16l-14 8-14-8V8z" fill="${c}" stroke="#24324A" stroke-width="3"/><text x="14" y="21" text-anchor="middle" font-size="13" font-weight="900" fill="#fff" font-family="Nunito">${l}</text></g>`).join('') + `<text x="80" y="104" text-anchor="middle" font-size="11" font-weight="900" fill="#5A6478" font-family="Nunito">Bronze to Diamond 2026</text>`,
+  brixPhone: `${phone(84, 6, 36, 66, 8)}<path d="M42 30l-4-16M52 28l2-18M62 30l6-14" stroke="#24324A" stroke-width="4" stroke-linecap="round"/><path d="M38 14l-2-6M54 10l1-6M68 16l3-5" stroke="#FF7A59" stroke-width="5" stroke-linecap="round"/>${cg('brix', 12, 18, 0.82)}`,
+  levStand: `${phone(62, 2, 36, 60, -6)}${cg('lev', 18, 18, 1.0)}`,
+  diggaCards: `<rect x="44" y="18" width="40" height="26" rx="3" fill="#fff" stroke="#24324A" stroke-width="2.5" transform="rotate(-8 64 31)"/><rect x="60" y="16" width="40" height="26" rx="3" fill="#fff" stroke="#24324A" stroke-width="2.5" transform="rotate(6 80 29)"/><path d="M70 26h18M70 32h12" stroke="#2BB3A3" stroke-width="3" stroke-linecap="round"/>${cg('digga', 26, 22, 0.86)}`,
+  conaStatus: `${cg('cona', 22, 4, 0.92)}<g transform="rotate(-6 128 50)"><rect x="104" y="34" width="50" height="30" rx="6" fill="#fff" stroke="#24324A" stroke-width="3"/><text x="129" y="47" text-anchor="middle" font-size="9" font-weight="900" fill="#24324A" font-family="Nunito">ON SITE</text><text x="129" y="58" text-anchor="middle" font-size="7" font-weight="800" fill="#5A6478" font-family="Nunito">back at 2</text></g>`,
+  mixaTidy: `<path d="M64 30l-6-22M76 28l2-24M88 30l8-20" stroke="#24324A" stroke-width="4" stroke-linecap="round"/><path d="M58 8l-1-5M78 4v-4M96 10l2-5" stroke="#FFC93C" stroke-width="5" stroke-linecap="round"/>${cg('mixa', 22, 10, 0.92)}`,
+  signHat: sign({ text: ['HARD HATS MUST', 'BE WORN'], k: 'brix', symbol: `<circle cx="66" cy="44" r="24" fill="#0B5CAD"/><path d="M50 50a16 13 0 0 1 32 0z" fill="#fff"/><rect x="46" y="49" width="40" height="6" rx="3" fill="#fff"/>` }),
+  signOffice: `<rect x="10" y="30" width="140" height="56" rx="8" fill="#0E7A45" stroke="#24324A" stroke-width="3"/><text x="56" y="56" text-anchor="middle" font-size="13" font-weight="900" fill="#fff" font-family="Nunito">SITE OFFICE</text><text x="56" y="72" text-anchor="middle" font-size="10" font-weight="800" fill="#D9F2E3" font-family="Nunito">sign in here</text><path d="M108 58h22m-9-10l10 10-10 10" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>${cg('cona', 116, 64, 0.32)}`,
+  signHold: sign({ band: '#24324A', bandText: 'HOLD POINT', text: ['WAIT FOR', 'SIGN-OFF'], k: 'lev', bg: '#FFE08A', symbol: `<rect x="44" y="40" width="44" height="26" rx="4" fill="#fff" stroke="#24324A" stroke-width="3"/><path d="M54 54l6 6 12-12" fill="none" stroke="#17766C" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>` }),
+  signTalk: sign({ band: '#0E7A45', bandText: 'MEETING POINT', text: ['TOOLBOX TALK', '7:00 AM HERE'], k: 'plank', symbol: `<circle cx="56" cy="50" r="7" fill="#0E7A45"/><circle cx="76" cy="50" r="7" fill="#0E7A45"/><path d="M46 70q10-14 20 0M66 70q10-14 20 0" fill="#0E7A45"/>` }),
+  tape: `<rect x="96" y="80" width="56" height="12" rx="2" fill="#FFF1B8" stroke="#24324A" stroke-width="3"/><path d="M104 80v6M112 80v4M120 80v6M128 80v4M136 80v6M144 80v4" stroke="#24324A" stroke-width="2"/>${cg('tapey', 18, 6, 0.9)}`,
+  driver: `<g transform="rotate(-24 80 60)"><rect x="18" y="46" width="64" height="28" rx="12" fill="#5BA7E8" stroke="#24324A" stroke-width="3"/><path d="M30 50v20M42 50v20M54 50v20" stroke="#3C82C4" stroke-width="3"/><rect x="82" y="55" width="50" height="10" rx="3" fill="#AEB7C2" stroke="#24324A" stroke-width="3"/><path d="M132 56l12 4-12 4z" fill="#5A6478" stroke="#24324A" stroke-width="2"/></g>${cg('bolt', 4, 56, 0.46)}`,
+  level: `${cg('lev', 10, 18, 1.18)}<path d="M18 94h124" stroke="#24324A" stroke-width="3" opacity=".25"/>`,
+  pencil: `<g transform="rotate(-18 110 60)"><rect x="80" y="54" width="62" height="12" rx="2" fill="#FF7A59" stroke="#24324A" stroke-width="3"/><path d="M142 54l14 6-14 6z" fill="#E3B072" stroke="#24324A" stroke-width="2.5"/></g>${cg('plank', 8, 14, 0.82)}`,
+  trophy: `<rect x="44" y="92" width="72" height="18" rx="4" fill="#24324A"/><rect x="54" y="96" width="52" height="9" rx="2" fill="#FFC93C"/><text x="80" y="103.5" text-anchor="middle" font-size="7" font-weight="900" fill="#24324A" font-family="Nunito">DIAMOND · MARCH</text><rect x="52" y="80" width="56" height="14" rx="3" fill="#5CC9D9" stroke="#24324A" stroke-width="3"/>${cg('brix', 44, 2, 0.62)}`,
+  pack: `<rect x="26" y="46" width="108" height="62" rx="8" fill="#E3B072" stroke="#24324A" stroke-width="3"/><path d="M26 62h108" stroke="#B9824A" stroke-width="3"/><rect x="36" y="14" width="40" height="40" rx="4" fill="#fff" stroke="#24324A" stroke-width="3" transform="rotate(-8 56 34)"/><circle cx="56" cy="32" r="11" fill="#0B5CAD" transform="rotate(-8 56 34)"/><rect x="74" y="20" width="44" height="30" rx="4" fill="#0E7A45" stroke="#24324A" stroke-width="3" transform="rotate(6 96 35)"/>${sticker('brix', 82, 60, 0, 0.36)}<text x="56" y="92" text-anchor="middle" font-size="11" font-weight="900" fill="#24324A" font-family="Nunito">NEW SITE</text>`,
+};
+const PRODUCTS = [
+  { cat: 'stickers', art: 'hardhat', bg: '#E8F7F4', name: 'Hard-hat sticker pack', note: 'All ten characters. Reflective, weatherproof, sized for a hard hat.', feature: true },
+  { cat: 'stickers', art: 'tiers', bg: '#FFF7E8', name: 'Leaderboard tier stickers', note: 'Bronze, Silver, Gold and Diamond, dated by year. Wear what you reached.', tag: 'Idea' },
+  { cat: 'desk', art: 'brixPhone', bg: '#FFF1E0', name: 'Brix phone and pen holder', note: 'A perforated brick: pens in the holes, phone in the slot at the back.', feature: true, tag: 'Pre-order' },
+  { cat: 'desk', art: 'levStand', bg: '#E6F1FB', name: 'Lev phone and tablet stand', note: 'Holds a phone or tablet upright, with a working bubble to level it.' },
+  { cat: 'desk', art: 'diggaCards', bg: '#FFF7E8', name: 'Digga card and clip scoop', note: 'Business cards in the bucket, clips and SD cards in the tray.' },
+  { cat: 'desk', art: 'conaStatus', bg: '#FFEDE6', name: 'Cona desk status cone', note: 'Write-on tag: “On site, back at 2” or “In a meeting”.' },
+  { cat: 'desk', art: 'mixaTidy', bg: '#E8F7F4', name: 'Mixa spinning desk tidy', note: 'The drum turns. Pens, markers and a ruler stand in the opening.' },
+  { cat: 'signs', art: 'signHat', bg: '#EEF2F6', name: 'Hard hats must be worn', note: 'Mandatory sign to the standard, with Brix beside it. Logo optional.', feature: true },
+  { cat: 'signs', art: 'signOffice', bg: '#EEF2F6', name: 'Site office this way', note: 'Directional sign, left or right arrow, with Cona. Add your company logo.' },
+  { cat: 'signs', art: 'signHold', bg: '#EEF2F6', name: 'Hold point: wait for sign-off', note: 'For pours and inspections, with Lev. Matches the hold points in the app.' },
+  { cat: 'signs', art: 'signTalk', bg: '#EEF2F6', name: 'Toolbox talk meeting point', note: 'Write-on time. Plank keeps everyone on time.' },
+  { cat: 'tools', art: 'tape', bg: '#FFF7E8', name: 'Tapey tape measure', note: '5 m or 8 m, metric, belt clip and a magnetic hook.', feature: true },
+  { cat: 'tools', art: 'driver', bg: '#E6F1FB', name: 'Bolt multi-bit screwdriver', note: 'Ratchet handle with 12 bits stored inside. Nut-shaped end cap.' },
+  { cat: 'tools', art: 'level', bg: '#E6F1FB', name: 'Lev 300 mm spirit level', note: 'Aluminium, magnetic base, three vials. Fits a toolbelt.' },
+  { cat: 'tools', art: 'pencil', bg: '#FFF1E0', name: 'Plank pencils and rule', note: 'Carpenter’s pencils and a folding rule in Plank’s colours.' },
+  { cat: 'company', art: 'trophy', bg: '#E8F8FA', name: 'Diamond final trophy', note: 'Brix on a plinth, engraved with the winner and month. One a month.' },
+  { cat: 'company', art: 'pack', bg: '#FFF7E8', name: 'New site pack', note: 'Site office, hard hats and hold point signs, plus stickers for 20.' },
+];
+function prodCard(p) {
+  return `<div class="prod"><div class="art" style="background:${p.bg}"><svg viewBox="0 0 160 120" aria-hidden="true">${ART[p.art]}</svg></div>
+    <div class="bd"><span class="cat">${CATNAME[p.cat]}${p.tag ? ` · <span style="color:var(--coral-shadow)">${p.tag}</span>` : ''}</span><h3>${p.name}</h3><p>${p.note}</p>
+      <div class="buy"><b>$—</b><a class="btn y sm">${p.tag === 'Pre-order' ? 'Pre-order' : 'Add'}</a></div></div></div>`;
+}
+
+// ---------- show ----------
+const site = document.getElementById('site');
+const frame = document.getElementById('frame');
+const URLS = { company: 'sitestreak.com', integrations: 'sitestreak.com/integrations', crew: 'sitestreak.com/crew', leaderboards: 'sitestreak.com/leaderboards', shop: 'sitestreak.com/shop' };
+function go(p, to) {
+  page = p;
+  if (p === 'company' || p === 'crew' || p === 'shop') lastSide = p === 'company' ? 'company' : 'crew';
+  show();
+  if (to) { const el = site.querySelector('#' + to); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  else frame.scrollIntoView({ block: 'start' });
+}
+function show() {
+  site.innerHTML = pages[page]();
+  frame.classList.toggle('phone', view === 'phone');
+  document.getElementById('url').textContent = URLS[page];
+  document.querySelectorAll('.tab[data-p]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.p === page)));
+  document.querySelectorAll('.tab[data-v]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === view)));
+}
+document.querySelectorAll('.tab[data-p]').forEach((b) => b.addEventListener('click', () => go(b.dataset.p)));
+document.querySelectorAll('.tab[data-v]').forEach((b) => b.addEventListener('click', () => { view = b.dataset.v; show(); }));
+site.addEventListener('click', (e) => {
+  const cat = e.target.closest('[data-cat]');
+  if (cat) { shopCat = cat.dataset.cat; show(); return; }
+  const el = e.target.closest('[data-go], [data-to]');
+  if (!el) return;
+  go(el.dataset.go || page, el.dataset.to);
+});
+if (window.innerWidth < 700) view = 'phone';
+show();
+</script>
+</body>
+</html>
