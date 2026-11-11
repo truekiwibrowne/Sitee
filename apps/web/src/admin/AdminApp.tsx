@@ -87,7 +87,8 @@ export function AdminApp({ orgId, uid, modeSwitch }: { orgId: string; uid: strin
       <SideNav orgId={orgId} tabs={tabs} active={tab} onChange={setTab} modeSwitch={modeSwitch} />
       <div className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col lg:max-w-[1120px] lg:px-6 lg:py-4">
         {modeSwitch && <div className="px-5 pt-[max(12px,env(safe-area-inset-top))] lg:hidden">{modeSwitch}</div>}
-        <main className="flex flex-1 flex-col pt-[env(safe-area-inset-top)]">
+        {/* The frame leaves room for the phone's cutout (or the switch does); tab screens don't again. */}
+        <main className={`flex flex-1 flex-col ${modeSwitch ? '' : 'pt-[env(safe-area-inset-top)]'}`}>
           {tab === 'company' && <CompanyScreen orgId={orgId} />}
           {tab === 'forms' && <FormsScreen orgId={orgId} />}
           {tab === 'assign' && <AssignScreen orgId={orgId} uid={uid} asAdmin />}

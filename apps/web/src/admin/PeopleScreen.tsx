@@ -289,7 +289,7 @@ export function PeopleScreen({ orgId, uid }: { orgId: string; uid: string }) {
     ids.map((id) => list.find((x) => x.id === id)?.name).filter(Boolean).join(', ');
 
   return (
-    <div className="flex flex-col gap-6 px-5 pt-[max(20px,env(safe-area-inset-top))] pb-8">
+    <div className="flex flex-col gap-6 px-5 pt-[20px] pb-8">
       <h1 className="text-3xl font-black">People</h1>
 
       {inviting ? (

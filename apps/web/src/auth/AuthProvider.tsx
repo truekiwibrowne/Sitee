@@ -16,6 +16,25 @@ type AuthState = {
 
 const AuthContext = createContext<AuthState | null>(null);
 
+/** Sign-in errors that mean the account itself is gone or switched off. */
+const GONE = ['auth/user-not-found', 'auth/user-disabled', 'auth/user-token-expired', 'auth/invalid-user-token'];
+
+/** The last role and company this phone saw for someone, for opening the app with no signal. */
+function remember(uid: string, claims: Record<string, unknown>) {
+  try {
+    localStorage.setItem(`siteStreak.claims.${uid}`, JSON.stringify({ orgId: claims.orgId, role: claims.role, demo: claims.demo, admin: claims.admin }));
+  } catch {
+    /* Private window: nothing to remember. */
+  }
+}
+function recalled(uid: string): Record<string, unknown> {
+  try {
+    return JSON.parse(localStorage.getItem(`siteStreak.claims.${uid}`) ?? '{}') as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<{ loading: boolean; user: User | null; claims: UserClaims | null }>({
     loading: true,
@@ -30,7 +49,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setState({ loading: false, user: null, claims: null });
           return;
         }
-        const { claims } = await user.getIdTokenResult();
+        let claims: Record<string, unknown>;
+        try {
+          claims = (await user.getIdTokenResult()).claims;
+          remember(user.uid, claims);
+        } catch (err) {
+          // The account is gone (deleted, perhaps on another phone) or switched off: back to sign-in.
+          const code = (err as { code?: string }).code ?? '';
+          if (GONE.includes(code)) {
+            await signOut(auth).catch(() => undefined);
+            return;
+          }
+          // No signal and the sign-in needs renewing: carry on with what this phone last saw, so
+          // reports still work offline on site. It renews when the signal comes back.
+          claims = recalled(user.uid);
+        }
         const valid = typeof claims.orgId === 'string' && isRole(claims.role);
         setState({
           loading: false,

@@ -80,7 +80,8 @@ export function WorkerApp({ orgId, uid, modeSwitch }: { orgId: string; uid: stri
       {/* Today stays mounted under the form, so it sees the report land and celebrates. */}
       <div className={`mx-auto min-h-dvh max-w-[430px] flex-col ${overlay ? 'hidden' : 'flex'}`}>
         {modeSwitch && <div className="px-5 pt-[max(12px,env(safe-area-inset-top))]">{modeSwitch}</div>}
-        <main className="flex flex-1 flex-col pt-[env(safe-area-inset-top)]">
+        {/* The frame leaves room for the phone's cutout (or the switch does); tab screens don't again. */}
+        <main className={`flex flex-1 flex-col ${modeSwitch ? '' : 'pt-[env(safe-area-inset-top)]'}`}>
           {tab === 'today' && <TodayScreen orgId={orgId} uid={uid} visible={!overlay} onOpenTask={setOpenTask} onViewSubmission={setViewing} onReview={setReviewing} onStreak={() => setProgress('streak')} onXp={() => setProgress('xp')} onLeague={() => setTab('league')} />}
           {tab === 'assign' && (
             <AssignScreen

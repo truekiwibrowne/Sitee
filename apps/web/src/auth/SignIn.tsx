@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import {
   createUserWithEmailAndPassword,
@@ -49,19 +50,23 @@ export function SignIn() {
         <p className="text-muted">Sign in to start today’s tasks.</p>
       </div>
 
-      {/* Social sign-in first. Apple and Microsoft join Google here later. */}
-      <Button
-        variant="ghost"
-        caps={false}
-        className="flex items-center justify-center gap-3"
-        onClick={() => {
-          setError('');
-          signInWithPopup(auth, new GoogleAuthProvider()).catch((err) => setError(friendlyError(err)));
-        }}
-      >
-        <GoogleMark />
-        Continue with Google
-      </Button>
+      {/* Social sign-in first, on the website. Not in the iPhone and Android apps for now: the web
+          pop-up can't open there, and offering Google there means Apple also requires Sign in with
+          Apple (docs/APP_STORES.md, step 8). Email and password work everywhere. */}
+      {!Capacitor.isNativePlatform() && (
+        <Button
+          variant="ghost"
+          caps={false}
+          className="flex items-center justify-center gap-3"
+          onClick={() => {
+            setError('');
+            signInWithPopup(auth, new GoogleAuthProvider()).catch((err) => setError(friendlyError(err)));
+          }}
+        >
+          <GoogleMark />
+          Continue with Google
+        </Button>
+      )}
 
       {showEmail ? (
         <EmailPasswordForm onError={setError} />

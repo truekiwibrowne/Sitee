@@ -24,6 +24,12 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Site Streak uses the camera to take photos for your site reports and checks.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Site Streak lets you add a photo you've already taken to a site report.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Site Streak stamps report photos with where they were taken, so your reviewer can see they're from site.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
@@ -54,8 +60,6 @@
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
-		<string>UIInterfaceOrientationLandscapeLeft</string>
-		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array>

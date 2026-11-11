@@ -76,7 +76,7 @@ export function FormsScreen({ orgId }: { orgId: string }) {
   const bodyOf = (f: TaskTemplate): TemplateBody => templateBodySchema.parse(f);
 
   return (
-    <div className="flex flex-col gap-5 px-5 pt-[max(20px,env(safe-area-inset-top))] pb-8">
+    <div className="flex flex-col gap-5 px-5 pt-[20px] pb-8">
       <h1 className="text-3xl font-black">Tasks</h1>
       <p className="text-muted">What the work is: the questions, the XP and who checks it. Give it to people in Assign: one person or everyone in a role, once or repeating.</p>
 

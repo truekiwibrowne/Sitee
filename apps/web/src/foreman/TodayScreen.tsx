@@ -369,7 +369,7 @@ export function TodayScreen({ orgId, uid, visible, onOpenTask, onViewSubmission,
   return (
     <div className="flex flex-col gap-3.5 px-5 pb-8">
       {/* Stays in view while the path scrolls. */}
-      <div className="sticky top-0 z-10 -mx-5 flex flex-col gap-3 bg-cream px-5 pt-4 pb-3">
+      <div className="sticky top-[env(safe-area-inset-top)] z-10 -mx-5 flex flex-col gap-3 bg-cream px-5 pt-4 pb-3">
         <StatusChips streak={user.streak} xp={xp} tier={league?.tier ?? user.league} rank={league?.rank ?? null} onStreak={onStreak} onXp={onXp} onLeague={onLeague} />
         <div className="relative flex items-center gap-2.5">
           <Character id={user.avatar} mood={mood} costume={user.costume} size={76} />

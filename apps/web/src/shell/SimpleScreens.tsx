@@ -111,7 +111,7 @@ export function MeScreen({ onOpenSubmission }: { onOpenSubmission?: (submissionI
   if (!user || !claims) return null;
 
   return (
-    <div className="flex flex-col gap-5 px-5 pt-[max(20px,env(safe-area-inset-top))] pb-6">
+    <div className="flex flex-col gap-5 px-5 pt-[20px] pb-6">
       <div className="flex items-center gap-3">
         {me && <Avatar id={me.avatar} size={64} costume={me.costume} />}
         <div>

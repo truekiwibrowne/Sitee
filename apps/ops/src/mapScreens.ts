@@ -43,9 +43,9 @@ export const SCREENS: Screen[] = [
   // Getting in
   { id: 'splash', area: 'start', name: 'Splash', who: ['anyone'], what: 'Brix doing flips with a loading bar, at least 4 seconds, only on a cold start.',
     buttons: [{ label: '(nothing to tap)', to: 'signin', does: 'Moves on by itself: to Sign in, or straight into the app if already signed in.' }] },
-  { id: 'signin', area: 'start', name: 'Sign in', who: ['anyone'], what: 'Sign in with Google, or with an email and password.',
+  { id: 'signin', area: 'start', name: 'Sign in', who: ['anyone'], what: 'Sign in with Google (website only, not in the iPhone and Android apps for now), or with an email and password.',
     buttons: [
-      { label: 'Continue with Google', to: 'welcome', does: 'Signs in. Someone already in a company goes straight to their app.' },
+      { label: 'Continue with Google (website only)', to: 'welcome', does: 'Signs in. Someone already in a company goes straight to their app.' },
       { label: 'Use email instead', does: 'Shows the email and password form (sign in, or create an account).' },
       { label: 'Just looking? Try the demo', to: 'today', does: 'Pick a role; a private copy of the demo company is made for you and deleted after 24 hours.' },
       { label: 'Terms of use / privacy policy', to: 'legal' },

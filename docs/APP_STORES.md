@@ -67,22 +67,30 @@ Then build and run from Xcode (iOS) or Android Studio (Android).
 
 ## Phase 2: make it a proper phone app (Claude)
 
-6. Safe areas.
-   - On the iPhone the top bar on Today sits under the camera cutout.
-   - Check every screen's header and the bottom nav.
-7. Native camera, GPS, haptics, through the wrappers in `apps/web/src/device/`.
-8. Sign-in:
-   - Google sign-in through a native plugin (the web popup can't work inside an app);
-   - **Sign in with Apple**, which Apple requires because Google sign-in is offered;
-   - email and password keep working as they are.
+6. Safe areas. **Done 11 Nov 2026:** a strip of page colour sits behind the clock on every screen, the
+   Today header sticks below it, and tab screens no longer leave the gap twice. Checked in the iPhone
+   17 simulator (Today, Me, a report form). Phones are locked to portrait (iPads aren't).
+7. Camera and GPS. **Done 11 Nov 2026 without new libraries:** the apps declare the camera, photos
+   and location (iOS `Info.plist`, Android manifest), and the web view's photo button opens the
+   phone's own camera. In the simulator "Take photo" opens the iPhone camera screen (no camera there,
+   so test real photos and the GPS stamp on a phone). Native plugins through the wrappers in
+   `apps/web/src/device/` stay optional, for later.
+8. Sign-in. **For the first release:** Google sign-in is hidden in the apps (the web popup can't open
+   there), so Apple doesn't require Sign in with Apple either. Email and password work in the apps;
+   Google stays on the website. Later: native Google sign-in plus Sign in with Apple (new libraries).
+   Also fixed: an account that has gone (deleted, perhaps on another phone) goes back to sign-in, and
+   with no signal the app opens with the role and company it last saw, instead of waiting on the splash.
 9. **Delete my account** in the app, which both stores require (docs/PLAN.md, item 8), plus a web page
    for deletion requests (Google asks for one). Built 10 Nov 2026: Me → Delete my account, and
    `https://<site>/delete-account` for Google Play's "delete account URL".
 10. Push notifications (Firebase Cloud Messaging): reminders before tasks are due. Apple
     is more likely to accept a wrapped web app that uses native features like this.
 11. Turn off the web app's offline service worker inside the apps (the app files are already on the
-    phone), and check offline reports and photo uploads still queue.
-12. App icon and launch screen in every size the stores want, from Brix.
+    phone), and check offline reports and photo uploads still queue. **Done 11 Nov 2026** (the apps
+    don't register it and remove any old one); offline queuing still to try on a phone.
+12. App icon and launch screen in every size the stores want, from Brix. **Done 11 Nov 2026:** Brix on
+    cream, made from `apps/web/public/icon.svg` (iOS icon has no transparency, as Apple requires;
+    Android has the round, square and adaptive icons; launch screens for both).
 13. Update the privacy policy (`apps/web/src/legal/content.ts`) for anything new the apps collect (push
     tokens, Apple sign-in).
 

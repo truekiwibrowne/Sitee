@@ -225,7 +225,7 @@ export function FormEditor({ orgId, formId, isNew, initial, onDone }: { orgId: s
   }
 
   return (
-    <div className="flex flex-col gap-4 px-5 pt-[max(16px,env(safe-area-inset-top))] pb-8">
+    <div className="flex flex-col gap-4 px-5 pt-[16px] pb-8">
       <button type="button" onClick={onDone} className="min-h-11 self-start font-bold text-muted underline">
         ← Tasks
       </button>

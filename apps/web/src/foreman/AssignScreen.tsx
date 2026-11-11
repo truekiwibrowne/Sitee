@@ -316,7 +316,7 @@ export function AssignScreen({ orgId, uid, onBack, onDone, lessons, asAdmin = fa
   const chip = (on: boolean) => `min-h-11 min-w-11 rounded-btn border-2 px-2 text-sm font-black ${on ? 'border-ink bg-ink text-white' : 'border-card-line bg-white text-muted'}`;
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-[430px] flex-col gap-4 px-5 pt-[max(16px,env(safe-area-inset-top))] pb-8">
+    <div className="mx-auto flex min-h-dvh max-w-[430px] flex-col gap-4 px-5 pt-[16px] pb-8">
       {onBack && (
         <button type="button" onClick={onBack} className="min-h-11 self-start font-bold text-muted underline">
           ← Back

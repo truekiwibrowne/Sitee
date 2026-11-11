@@ -133,3 +133,15 @@ input[type='time']::-webkit-date-and-time-value {
   text-align: left;
   min-height: 1.5em;
 }
+
+/* Phones with a notch or camera cutout (the iPhone and Android apps): a strip of page colour
+   behind the clock, so anything scrolled up slides under it, not under the status bar. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: env(safe-area-inset-top);
+  background: var(--color-cream);
+  z-index: 40;
+  pointer-events: none;
+}

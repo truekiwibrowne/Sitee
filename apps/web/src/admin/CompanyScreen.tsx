@@ -444,7 +444,7 @@ function ProjectPage({
   onBack: (note?: string) => void;
 }) {
   return (
-    <div className="flex flex-col gap-5 px-5 pt-[max(16px,env(safe-area-inset-top))] pb-8">
+    <div className="flex flex-col gap-5 px-5 pt-[16px] pb-8">
       <button
         type="button"
         onClick={() => onBack()}
@@ -548,7 +548,7 @@ export function CompanyScreen({ orgId }: { orgId: string }) {
   }
 
   return (
-    <div className="flex flex-col gap-6 px-5 pt-[max(20px,env(safe-area-inset-top))] pb-8">
+    <div className="flex flex-col gap-6 px-5 pt-[20px] pb-8">
       <div>
         <h1 className="text-3xl font-black">Company</h1>
         {org && <p className="font-bold text-muted">{org.name}</p>}

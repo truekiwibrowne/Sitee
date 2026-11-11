@@ -31,7 +31,7 @@ export function SettingsScreen({ orgId }: { orgId: string }) {
   if (!user || !claims) return null;
 
   return (
-    <div className="flex flex-col gap-6 px-5 pt-[max(20px,env(safe-area-inset-top))] pb-8">
+    <div className="flex flex-col gap-6 px-5 pt-[20px] pb-8">
       <div className="flex items-center gap-3">
         {/* Admins with a work role keep their own character; admin-only accounts have Clip. */}
         {me && me.role !== 'admin' ? <Avatar id={me.avatar} size={64} costume={me.costume} /> : <Clip size={64} />}
