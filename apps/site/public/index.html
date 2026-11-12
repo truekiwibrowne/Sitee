@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Site Streak · Coming soon</title>
+<meta name="description" content="Site Streak turns daily site reports, hold points and inspections into a game your crew actually keeps up with. Coming soon.">
+<meta name="theme-color" content="#FFF7E8">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  /* The holding page for sitestreak.app until the website (docs/mockups/website.html) is built.
+     Static, no scripts, no cookies, nothing collected. */
+  @font-face { font-family: 'Nunito'; font-style: normal; font-weight: 700 900; font-display: swap; src: url('/fonts/nunito-latin.woff2') format('woff2'); }
+  :root { --cream: #FFF7E8; --line: #F1E6CF; --ink: #24324A; --muted: #5A6478; --yellow: #FFC93C; --yellow-shadow: #D69E00; --teal-shadow: #17766C; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; background: var(--cream); color: var(--ink);
+    font-family: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif; font-weight: 700;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+    text-align: center;
+  }
+  main { max-width: 560px; display: flex; flex-direction: column; align-items: center; }
+  .brix { width: 150px; height: 150px; animation: hop 2.6s ease-in-out infinite; transform-origin: 50% 100%; }
+  .eyes { animation: look 6s ease-in-out infinite; }
+  @keyframes hop { 0%, 70%, 100% { transform: translateY(0); } 20% { transform: translateY(-16px); } 40% { transform: translateY(-4px); } }
+  @keyframes look { 0%, 40%, 100% { transform: translateX(0); } 50%, 60% { transform: translateX(-3px); } 70%, 80% { transform: translateX(3px); } }
+  @media (prefers-reduced-motion: reduce) { .brix, .eyes { animation: none; } }
+  .name { margin: 18px 0 0; font-size: 22px; font-weight: 900; letter-spacing: .01em; }
+  h1 { margin: 6px 0 14px; font-size: clamp(44px, 12vw, 76px); line-height: 1; font-weight: 900; }
+  h1 span { color: var(--teal-shadow); }
+  p { margin: 0; font-size: 19px; line-height: 1.5; color: var(--muted); }
+  .chip {
+    display: inline-block; margin-top: 26px; padding: 10px 18px; border-radius: 14px;
+    background: var(--yellow); box-shadow: 0 4px 0 var(--yellow-shadow); font-weight: 900; font-size: 15px;
+  }
+  footer { margin-top: 48px; font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <svg class="brix" viewBox="0 0 120 120" role="img" aria-label="Brix, a brick in a yellow hard hat, hopping">
+    <ellipse cx="60" cy="114" rx="34" ry="5" fill="#24324A" opacity=".12"/>
+    <rect x="22" y="44" width="76" height="62" rx="20" fill="#FF8C5A" stroke="#24324A" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M32 97h12M76 97h12" stroke="#D9573A" stroke-width="4" stroke-linecap="round"/>
+    <path d="M24 50a36 30 0 0 1 72 0z" fill="#FFC93C" stroke="#24324A" stroke-width="4" stroke-linejoin="round"/>
+    <rect x="14" y="46" width="92" height="10" rx="5" fill="#FFC93C" stroke="#24324A" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M60 22v24" stroke="#24324A" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="46" cy="72" r="9" fill="#fff" stroke="#24324A" stroke-width="3"/>
+    <circle cx="74" cy="72" r="9" fill="#fff" stroke="#24324A" stroke-width="3"/>
+    <g class="eyes"><circle cx="47" cy="73" r="4" fill="#24324A"/><circle cx="75" cy="73" r="4" fill="#24324A"/></g>
+    <path d="M50 86q10 10 20 0" fill="none" stroke="#24324A" stroke-width="4" stroke-linecap="round"/>
+  </svg>
+  <div class="name">Site Streak</div>
+  <h1>Coming <span>soon</span></h1>
+  <p>Daily site reports, hold points and inspections, turned into a game your crew actually keeps up with.</p>
+  <span class="chip">Brix is still on the tools</span>
+</main>
+<footer>© 2026 Site Streak</footer>
+</body>
+</html>

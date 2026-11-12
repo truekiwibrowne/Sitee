@@ -27,7 +27,8 @@
     "deploy:rules": "firebase deploy --project sitee-eeac7 --only firestore,storage",
     "deploy:all": "npm run build && firebase deploy --project sitee-eeac7",
     "dev:ops": "npm run build -w packages/shared && npm run dev -w apps/ops",
-    "deploy:ops": "npm run build -w packages/shared && npm run build -w apps/ops && firebase deploy --project sitee-eeac7 --only hosting:sitee-ops"
+    "deploy:ops": "npm run build -w packages/shared && npm run build -w apps/ops && firebase deploy --project sitee-eeac7 --only hosting:sitee-ops",
+    "deploy:site": "firebase deploy --project sitee-eeac7 --only hosting:sitestreak-www"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
