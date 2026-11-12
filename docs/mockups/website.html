@@ -336,7 +336,7 @@
     </div>
   </div>
 
-  <div id="frame" class="frame"><div class="url"><i></i><i></i><i></i><span id="url">sitestreak.com</span></div><div id="site" class="site"></div></div>
+  <div id="frame" class="frame"><div class="url"><i></i><i></i><i></i><span id="url">sitestreak.app</span></div><div id="site" class="site"></div></div>
 </main>
 
 <script>
@@ -426,7 +426,7 @@ const officeTv = `
     <div><b style="font-size:17px">BCH Phase 2 · This week</b>
       <ol><li>Grace · Gold · 132 pts</li><li>Tama · Gold · 118 pts</li><li>Leilani · Silver · 104 pts</li><li>Sam · Silver · 97 pts</li></ol>
       <span style="font-size:13px;color:#C7CEDA">Reports today: 14 of 15 · Next hold point 14:00</span></div>
-    <div style="text-align:center;font-size:11px;color:#C7CEDA">${qr()}<div style="margin-top:6px">sitestreak.com</div></div>
+    <div style="text-align:center;font-size:11px;color:#C7CEDA">${qr()}<div style="margin-top:6px">sitestreak.app</div></div>
   </div></div>`;
 
 const lbRow = (rk, k, name, pts, sub = '') => `<li><span class="rk">${rk}</span>${char(k)}<span>${name}${sub ? `<small style="display:block;color:var(--muted);font-size:12px">${sub}</small>` : ''}</span><span class="pts">${pts}</span></li>`;
@@ -559,7 +559,7 @@ const pages = {
     </section>
 
     <section class="sec ask" id="ask"><h2>It works best with the whole crew</h2><p class="lead">Site Streak is run by your company, so your boss sets it up. Send them this. It takes them to the company side, with a free pilot on one site.</p>
-      <div class="msg">“Have a look at Site Streak. Our daily reports and hold points become a game the crew actually keeps up with, with photos, GPS and reviews for you. Free pilot on one site: sitestreak.com/pilot”</div>
+      <div class="msg">“Have a look at Site Streak. Our daily reports and hold points become a game the crew actually keeps up with, with photos, GPS and reviews for you. Free pilot on one site: sitestreak.app/pilot”</div>
       <div class="row"><a class="btn ink">Send on WhatsApp</a><a class="btn ghost">Send as a text</a><a class="btn ghost">Copy the link</a><a class="btn ghost">Show a QR code</a></div>
       <p style="font-size:13px;margin:12px 0 0">No email or sign-up needed. We don’t see who you send it to.</p></section>
 
@@ -744,7 +744,7 @@ function prodCard(p) {
 // ---------- show ----------
 const site = document.getElementById('site');
 const frame = document.getElementById('frame');
-const URLS = { company: 'sitestreak.com', integrations: 'sitestreak.com/integrations', crew: 'sitestreak.com/crew', leaderboards: 'sitestreak.com/leaderboards', shop: 'sitestreak.com/shop' };
+const URLS = { company: 'sitestreak.app', integrations: 'sitestreak.app/integrations', crew: 'sitestreak.app/crew', leaderboards: 'sitestreak.app/leaderboards', shop: 'sitestreak.app/shop' };
 function go(p, to) {
   page = p;
   if (p === 'company' || p === 'crew' || p === 'shop') lastSide = p === 'company' ? 'company' : 'crew';
