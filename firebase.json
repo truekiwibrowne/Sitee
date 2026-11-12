@@ -129,7 +129,7 @@
       ]
     },
     {
-      "site": "sitestreak-www",
+      "site": "sitestreak",
       "public": "apps/site/public",
       "ignore": [
         "firebase.json",

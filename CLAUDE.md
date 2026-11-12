@@ -17,7 +17,7 @@ Gamified construction site-reporting PWA: Duolingo-style streaks, XP, leagues an
 - All scheduled work goes in the one `hourlyTick` function (functions/src/daily.ts): daily task creation, streak checks, demo cleanup. Add to it rather than adding new schedules.
 
 ## Repo layout (npm workspaces)
-`apps/web` · `apps/ops` (back-of-house tool for the Site Streak team, docs/BACK_OF_HOUSE.md) · `apps/site` (the public website for sitestreak.app; for now a static "Coming soon" page, not a workspace; Hosting site `sitestreak-www`, `npm run deploy:site`) · `functions` · `packages/shared` (types, zod schemas, XP rules) · `firestore.rules` · `storage.rules` · `docs`
+`apps/web` · `apps/ops` (back-of-house tool for the Site Streak team, docs/BACK_OF_HOUSE.md) · `apps/site` (the public website for sitestreak.app; for now a static "Coming soon" page, not a workspace; Hosting site `sitestreak`, sitestreak.web.app, `npm run deploy:site`) · `functions` · `packages/shared` (types, zod schemas, XP rules) · `firestore.rules` · `storage.rules` · `docs`
 
 ## Structure and roles
 Company (org) → Projects → Zones. A project is one construction site (address, timezone); zones are areas within it. All data under `orgs/{orgId}/`.
