@@ -23,11 +23,35 @@
     text-align: center;
   }
   main { max-width: 560px; display: flex; flex-direction: column; align-items: center; }
-  .brix { width: 150px; height: 150px; animation: hop 2.6s ease-in-out infinite; transform-origin: 50% 100%; }
+  .brix { width: 210px; height: 160px; overflow: visible; }
+  /* Same hop as the app's idle Brix (apps/web/src/ui/Brix.tsx): a bigger bounce, a small one, a rest.
+     The shadow is outside the hopping group, so it stays on the ground and only shrinks and fades
+     while he's in the air. The tools are tucked against his sides and jiggle a little as he lands. */
+  .hopper { transform-box: view-box; transform-origin: 80px 108px; animation: hop 3s ease-in-out infinite; }
+  .shadow { transform-box: view-box; transform-origin: 80px 114px; animation: shadow 3s ease-in-out infinite; }
+  .hammer { transform-box: view-box; transform-origin: 124px 108px; animation: hammer 3s ease-in-out infinite; }
+  .level { transform-box: view-box; transform-origin: 40px 108px; animation: level 3s ease-in-out infinite; }
+  .lids { transform-box: fill-box; transform-origin: center; animation: blink 4.2s infinite; }
   .eyes { animation: look 6s ease-in-out infinite; }
-  @keyframes hop { 0%, 70%, 100% { transform: translateY(0); } 20% { transform: translateY(-16px); } 40% { transform: translateY(-4px); } }
-  @keyframes look { 0%, 40%, 100% { transform: translateX(0); } 50%, 60% { transform: translateX(-3px); } 70%, 80% { transform: translateX(3px); } }
-  @media (prefers-reduced-motion: reduce) { .brix, .eyes { animation: none; } }
+  @keyframes hop {
+    0%, 80%, 100% { transform: translateY(0) scaleY(1); }
+    14% { transform: translateY(-14px) scaleY(1.03); }
+    29% { transform: translateY(0) scaleY(.93); }
+    40% { transform: translateY(-6px) scaleY(1.01); }
+    51% { transform: translateY(0) scaleY(.98); }
+  }
+  @keyframes shadow {
+    0%, 80%, 100% { transform: scaleX(1); opacity: .14; }
+    14% { transform: scaleX(.7); opacity: .06; }
+    29% { transform: scaleX(1.06); opacity: .16; }
+    40% { transform: scaleX(.86); opacity: .1; }
+    51% { transform: scaleX(1.02); opacity: .14; }
+  }
+  @keyframes hammer { 0%, 51%, 100% { transform: rotate(0); } 14% { transform: rotate(-5deg); } 29% { transform: rotate(5deg); } 40% { transform: rotate(-2deg); } }
+  @keyframes level { 0%, 51%, 100% { transform: rotate(0); } 14% { transform: rotate(4deg); } 29% { transform: rotate(-4deg); } 40% { transform: rotate(2deg); } }
+  @keyframes blink { 0%, 90%, 96%, 100% { transform: scaleY(1); } 93% { transform: scaleY(.1); } }
+  @keyframes look { 0%, 40%, 100% { transform: translate(0, 0); } 50%, 60% { transform: translate(-3px, 0); } 70%, 80% { transform: translate(3px, -1.5px); } }
+  @media (prefers-reduced-motion: reduce) { .hopper, .shadow, .hammer, .level, .lids, .eyes { animation: none; } }
   .name { margin: 18px 0 0; font-size: 22px; font-weight: 900; letter-spacing: .01em; }
   h1 { margin: 6px 0 14px; font-size: clamp(44px, 12vw, 76px); line-height: 1; font-weight: 900; }
   h1 span { color: var(--teal-shadow); }
@@ -41,17 +65,40 @@
 </head>
 <body>
 <main>
-  <svg class="brix" viewBox="0 0 120 120" role="img" aria-label="Brix, a brick in a yellow hard hat, hopping">
-    <ellipse cx="60" cy="114" rx="34" ry="5" fill="#24324A" opacity=".12"/>
-    <rect x="22" y="44" width="76" height="62" rx="20" fill="#FF8C5A" stroke="#24324A" stroke-width="4" stroke-linejoin="round"/>
-    <path d="M32 97h12M76 97h12" stroke="#D9573A" stroke-width="4" stroke-linecap="round"/>
-    <path d="M24 50a36 30 0 0 1 72 0z" fill="#FFC93C" stroke="#24324A" stroke-width="4" stroke-linejoin="round"/>
-    <rect x="14" y="46" width="92" height="10" rx="5" fill="#FFC93C" stroke="#24324A" stroke-width="4" stroke-linejoin="round"/>
-    <path d="M60 22v24" stroke="#24324A" stroke-width="4" stroke-linecap="round"/>
-    <circle cx="46" cy="72" r="9" fill="#fff" stroke="#24324A" stroke-width="3"/>
-    <circle cx="74" cy="72" r="9" fill="#fff" stroke="#24324A" stroke-width="3"/>
-    <g class="eyes"><circle cx="47" cy="73" r="4" fill="#24324A"/><circle cx="75" cy="73" r="4" fill="#24324A"/></g>
-    <path d="M50 86q10 10 20 0" fill="none" stroke="#24324A" stroke-width="4" stroke-linecap="round"/>
+  <svg class="brix" viewBox="0 0 160 122" role="img" aria-label="Brix, a brick in a yellow hard hat, hopping with a spirit level and a hammer tucked against his sides">
+    <ellipse class="shadow" cx="80" cy="114" rx="50" ry="5" fill="#24324A" opacity=".14"/>
+    <g class="hopper">
+      <!-- Spirit level, tucked against his left side (drawn first, so his body is in front). -->
+      <g class="level"><g transform="rotate(-9 40 108)">
+        <rect x="30" y="46" width="17" height="62" rx="4" fill="#2BB3A3" stroke="#24324A" stroke-width="4" stroke-linejoin="round"/>
+        <path d="M32 54h13M32 100h13" stroke="#17766C" stroke-width="3" stroke-linecap="round"/>
+        <rect x="33" y="66" width="11" height="22" rx="5.5" fill="#C8F2C2" stroke="#24324A" stroke-width="2.5"/>
+        <circle cx="38.5" cy="74" r="3" fill="#fff" stroke="#24324A" stroke-width="1.5"/>
+      </g></g>
+      <!-- Claw hammer, tucked against his right side. -->
+      <g class="hammer"><g transform="rotate(13 124 108)">
+        <rect x="118" y="50" width="10" height="60" rx="4" fill="#E3B072" stroke="#24324A" stroke-width="4" stroke-linejoin="round"/>
+        <path d="M123 62v14M123 86v10" stroke="#B9824A" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M110 38h22q8 0 14 -6l3 4q-5 9 -17 12h-22z" fill="#AEB7C2" stroke="#24324A" stroke-width="4" stroke-linejoin="round"/>
+        <rect x="104" y="36" width="10" height="16" rx="2" fill="#8E97A3" stroke="#24324A" stroke-width="4" stroke-linejoin="round"/>
+      </g></g>
+      <!-- Brix (the app's drawing, moved 20 across). -->
+      <g transform="translate(20 0)">
+        <rect x="22" y="44" width="76" height="62" rx="20" fill="#FF8C5A" stroke="#24324A" stroke-width="4" stroke-linejoin="round"/>
+        <path d="M32 97h12M76 97h12" stroke="#D9573A" stroke-width="4" stroke-linecap="round"/>
+        <path d="M24 50a36 30 0 0 1 72 0z" fill="#FFC93C" stroke="#24324A" stroke-width="4" stroke-linejoin="round"/>
+        <rect x="14" y="46" width="92" height="10" rx="5" fill="#FFC93C" stroke="#24324A" stroke-width="4" stroke-linejoin="round"/>
+        <path d="M60 22v24" stroke="#24324A" stroke-width="4" stroke-linecap="round"/>
+        <g class="lids">
+          <circle cx="46" cy="72" r="9" fill="#fff" stroke="#24324A" stroke-width="3"/>
+          <circle cx="74" cy="72" r="9" fill="#fff" stroke="#24324A" stroke-width="3"/>
+          <g class="eyes"><circle cx="47" cy="73" r="4.5" fill="#24324A"/><circle cx="75" cy="73" r="4.5" fill="#24324A"/></g>
+        </g>
+        <circle cx="35" cy="87" r="5" fill="#FF5D7A" opacity=".35"/>
+        <circle cx="85" cy="87" r="5" fill="#FF5D7A" opacity=".35"/>
+        <path d="M50 86q10 10 20 0" fill="none" stroke="#24324A" stroke-width="4" stroke-linecap="round"/>
+      </g>
+    </g>
   </svg>
   <div class="name">Site Streak</div>
   <h1>Coming <span>soon</span></h1>
