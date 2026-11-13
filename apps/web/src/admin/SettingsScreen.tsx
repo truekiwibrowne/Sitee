@@ -13,7 +13,7 @@ import { ChartIcon, ChevronIcon } from '../ui/Icons';
 import { Avatar } from '../ui/Avatar';
 import { Clip } from '../ui/Clip';
 import { CompanyName, OpenLeagueSwitch, Section, ShopPrices } from './CompanyScreen';
-import { ProcoreConnection } from './Connections';
+import { ProcoreConnection, useProcoreShown } from './Connections';
 
 // The company admin's Settings tab (it replaces Me for admins: an admin has no path, so no
 // character, costumes or lunchboxes). The company's settings in one place, in groups, then help
@@ -26,6 +26,7 @@ export function SettingsScreen({ orgId }: { orgId: string }) {
   const { data: projects } = useQueryData(collection(db, paths.projects(orgId)), `${orgId}/projects`, projectSchema);
   // A reply from us puts Help at the top, and keeps it there while you're here.
   const unread = useUnreadReply(user?.uid ?? null);
+  const procoreShown = useProcoreShown(orgId);
   const [helpFirst, setHelpFirst] = useState(false);
   if (unread && !helpFirst) setHelpFirst(true);
   if (!user || !claims) return null;
@@ -69,9 +70,11 @@ export function SettingsScreen({ orgId }: { orgId: string }) {
           <ShopPrices orgId={orgId} />
         </Section>
 
-        <Section title="Connections">
-          <ProcoreConnection orgId={orgId} projects={projects} />
-        </Section>
+        {procoreShown && (
+          <Section title="Connections">
+            <ProcoreConnection orgId={orgId} projects={projects} />
+          </Section>
+        )}
 
         <Section title="Dashboard and office TVs">
           <a

@@ -13,7 +13,7 @@ import {
 import { db } from '../lib/firebase';
 import { deleteForm, messageOf } from './api';
 import { downloadFormExcel } from './formExcel';
-import { ProcoreFormSetting } from './Connections';
+import { ProcoreFormSetting, useProcoreShown } from './Connections';
 import { Button } from '../ui/Button';
 import { Check, ErrorNote, inputClass, Select, TextField } from '../ui/Field';
 
@@ -148,6 +148,7 @@ export function FormEditor({ orgId, formId, isNew, initial, onDone }: { orgId: s
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const procoreShown = useProcoreShown(orgId);
 
   async function remove() {
     if (!formId) return;
@@ -281,9 +282,11 @@ export function FormEditor({ orgId, formId, isNew, initial, onDone }: { orgId: s
         </Button>
       </Section>
 
-      <Section title="Send to other programs">
-        <ProcoreFormSetting orgId={orgId} form={form} onChange={(procore) => set('procore', procore)} />
-      </Section>
+      {procoreShown && (
+        <Section title="Send to other programs">
+          <ProcoreFormSetting orgId={orgId} form={form} onChange={(procore) => set('procore', procore)} />
+        </Section>
+      )}
 
       <ErrorNote>{error}</ErrorNote>
       {/* Not sticky: the admin bottom nav already sits there. */}

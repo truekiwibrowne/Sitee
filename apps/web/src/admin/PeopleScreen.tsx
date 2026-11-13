@@ -20,6 +20,7 @@ import { Avatar } from '../ui/Avatar';
 import { Button } from '../ui/Button';
 import { Check, ErrorNote, inputClass, TextField } from '../ui/Field';
 import { Clip } from '../ui/Clip';
+import { ShareInvite } from './ShareInvite';
 import { cancelInvite, inviteBulk, inviteMember, messageOf, removeMember, updateMember } from './api';
 import { downloadPeopleTemplate, readPeopleExcel } from './peopleExcel';
 import { ChevronIcon } from '../ui/Icons';
@@ -125,7 +126,7 @@ function InviteForm({ projects, zones, onDone }: { projects: Named<Project>[]; z
           Cancel
         </Button>
       </div>
-      <p className="text-sm text-muted">They sign in to Site Streak with this email, and they’re in.</p>
+      <p className="text-sm text-muted">They sign up to Site Streak with this email, and they’re in. Next, send them the invite from “Waiting to join”.</p>
     </form>
   );
 }
@@ -210,7 +211,7 @@ function BulkInvite({ lists }: { lists: PeopleLists }) {
     try {
       const { data } = await inviteBulk({ rows });
       if (data.problems.length) setProblems(data.problems);
-      else setDone(`Invited ${data.invited} ${data.invited === 1 ? 'person' : 'people'}. They join when they sign in with the email you gave.`);
+      else setDone(`Invited ${data.invited} ${data.invited === 1 ? 'person' : 'people'}. They join when they sign up with the email you gave: send each one their invite from “Waiting to join”.`);
       setRows(null);
     } catch (err) {
       setProblems([messageOf(err)]);
@@ -302,16 +303,19 @@ export function PeopleScreen({ orgId, uid }: { orgId: string; uid: string }) {
         <section className="flex flex-col gap-2">
           <h2 className="text-lg font-black">Waiting to join</h2>
           {invites.map((i) => (
-            <div key={i.id} className="flex items-center justify-between gap-3 rounded-card border-2 border-dashed border-locked-shadow bg-white px-4 py-3">
-              <span className="min-w-0">
+            <div key={i.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-card border-2 border-dashed border-locked-shadow bg-white px-4 py-3">
+              <span className="min-w-0 flex-1">
                 <span className="block font-black">{i.name}</span>
                 <span className="block truncate text-sm text-muted">
                   {i.email} · {ROLE_LABEL[i.role]}
                 </span>
               </span>
-              <button type="button" className="min-h-11 shrink-0 text-sm font-bold text-muted underline" onClick={() => void cancelInvite({ email: i.email }).catch(console.error)}>
-                Cancel
-              </button>
+              <span className="flex shrink-0 gap-3">
+                <button type="button" className="min-h-11 text-sm font-bold text-muted underline" onClick={() => void cancelInvite({ email: i.email }).catch(console.error)}>
+                  Cancel
+                </button>
+              </span>
+              <ShareInvite invite={i} />
             </div>
           ))}
         </section>

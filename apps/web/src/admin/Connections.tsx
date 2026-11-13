@@ -12,6 +12,19 @@ import { CheckIcon } from '../ui/Icons';
 // Admin: connecting Procore, matching projects, and how sending reports there is going
 // (docs/INTEGRATIONS.md). Which forms go is set on each form.
 
+/**
+ * Procore stays hidden until Site Streak has passed Procore's sandbox checks (docs/INTEGRATIONS.md):
+ * shown in local development (npm run dev), or in a build made with VITE_PROCORE=on. A company that
+ * is already connected keeps seeing it either way.
+ */
+export const PROCORE_ON = import.meta.env.DEV || import.meta.env.VITE_PROCORE === 'on';
+
+/** Whether this company sees Procore anywhere: switched on, or already connected. */
+export function useProcoreShown(orgId: string) {
+  const { data: conn } = useDocData(`${paths.connections(orgId)}/procore`, procoreConnectionSchema);
+  return PROCORE_ON || !!conn;
+}
+
 const when = (ms: number) => new Date(ms).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 function SendLog({ orgId }: { orgId: string }) {
@@ -164,7 +177,7 @@ export function ProcoreConnection({ orgId, projects }: { orgId: string; projects
 export function ProcoreFormSetting({ orgId, form, onChange }: { orgId: string; form: TemplateBody; onChange: (procore: ProcoreSend | null) => void }) {
   const { data: conn, loading } = useDocData(`${paths.connections(orgId)}/procore`, procoreConnectionSchema);
   if (loading) return null;
-  if (!conn) return <p className="text-sm text-muted">Connect Procore in Company → Connections to send this form’s reports there too.</p>;
+  if (!conn) return PROCORE_ON ? <p className="text-sm text-muted">Connect Procore in Settings → Connections to send this form’s reports there too.</p> : null;
   const send = form.procore;
   const reviewed = form.reviewRule !== 'none';
   const numbers = form.fields.filter((f) => f.type === 'number');

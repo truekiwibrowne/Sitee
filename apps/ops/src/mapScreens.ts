@@ -147,11 +147,11 @@ export const SCREENS: Screen[] = [
       { label: 'Lunch and knock-off times', does: 'When the two lunchboxes are judged.' },
       { label: 'XP shop prices', does: 'Quiz retry and rain day, in XP.' },
       { label: 'Open leaderboards on/off', does: 'Lets your people play against other companies.' },
-      { label: 'Connections: Procore', to: 'procore' },
+      { label: 'Connections: Procore', to: 'procore', does: 'Hidden on the live site until Site Streak passes Procore’s sandbox checks (shown in local development, or once a company is connected).' },
       { label: 'Company dashboard', to: 'dashboard' },
     ] },
   { id: 'procore', area: 'admin', name: 'Procore connection', who: ['admin'],
-    what: 'Send reports to the company’s Procore daily log. Not for demo visitors.',
+    what: 'Send reports to the company’s Procore daily log. Not for demo visitors. Hidden on the live site for now, with the form editor’s “Send to other programs”, until Site Streak passes Procore’s sandbox checks (Connections.tsx PROCORE_ON).',
     buttons: [
       { label: 'Connect', does: 'Signs in with Procore, then back here; pick the company if there are several. Procore’s admin must have installed Site Streak.' },
       { label: 'Match / import projects', does: 'Links each Site Streak project to a Procore one, or brings them in.' },
@@ -172,6 +172,7 @@ export const SCREENS: Screen[] = [
     buttons: [
       { label: 'Invite someone', does: 'Name, email, role, projects and zones; they join from Welcome.' },
       { label: 'A person: change role, sites or remove', does: 'Removing ends their access; their reports stay with the company.' },
+      { label: 'Waiting to join: Send invite', does: 'Shows a ready-made message (the app’s address, sign up with this email, confirm it, Check for my invite) to send by the phone’s share sheet, WhatsApp, text or copy. Site Streak doesn’t email invites until the domain is set up.' },
       { label: 'Waiting to join: cancel', does: 'Withdraws the invite.' },
       { label: 'Lots of people? Use Excel', does: 'Download the sheet, fill it in, upload it.' },
     ] },
