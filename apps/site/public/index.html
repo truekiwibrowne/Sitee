@@ -3,10 +3,48 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Site Streak · Coming soon</title>
-<meta name="description" content="Site Streak turns daily site reports, hold points and inspections into a game your crew actually keeps up with. Coming soon.">
+<title>Site Streak · Daily site reports your crew actually keeps up with</title>
+<meta name="description" content="Site Streak turns daily site reports, site diaries, hold points, inspections and toolbox talks into a game your crew keeps up with. Coming soon.">
+<link rel="canonical" href="https://sitestreak.app/">
 <meta name="theme-color" content="#FFF7E8">
+<!-- Favicon: PNG/ICO for Safari and Google results (Safari ignores SVG icons), SVG for the rest. -->
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon-48.png" type="image/png" sizes="48x48">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<!-- What a shared link shows (WhatsApp, LinkedIn, iMessage, Facebook, X). -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Site Streak">
+<meta property="og:url" content="https://sitestreak.app/">
+<meta property="og:title" content="Site Streak · Daily site reports your crew actually keeps up with">
+<meta property="og:description" content="Daily site reports, hold points, inspections and toolbox talks, turned into a game for construction crews. Coming soon.">
+<meta property="og:image" content="https://sitestreak.app/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Brix, a brick in a yellow hard hat holding a level and a hammer, next to the words: Daily site reports your crew actually keeps up with. Coming soon.">
+<meta name="twitter:card" content="summary_large_image">
+<!-- Tells search engines who runs the site. -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://sitestreak.app/#org",
+      "name": "Site Streak",
+      "url": "https://sitestreak.app/",
+      "logo": "https://sitestreak.app/logo.png",
+      "email": "info@sitestreak.app"
+    },
+    {
+      "@type": "WebSite",
+      "name": "Site Streak",
+      "url": "https://sitestreak.app/",
+      "publisher": { "@id": "https://sitestreak.app/#org" }
+    }
+  ]
+}
+</script>
 <link rel="preload" href="/fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
   /* The holding page for sitestreak.app until the website (docs/mockups/website.html) is built.
@@ -53,8 +91,8 @@
   @keyframes look { 0%, 40%, 100% { transform: translate(0, 0); } 50%, 60% { transform: translate(-3px, 0); } 70%, 80% { transform: translate(3px, -1.5px); } }
   @media (prefers-reduced-motion: reduce) { .hopper, .shadow, .hammer, .level, .lids, .eyes { animation: none; } }
   .name { margin: 18px 0 0; font-size: 22px; font-weight: 900; letter-spacing: .01em; }
-  h1 { margin: 6px 0 14px; font-size: clamp(44px, 12vw, 76px); line-height: 1; font-weight: 900; }
-  h1 span { color: var(--teal-shadow); }
+  .big { margin: 6px 0 14px; font-size: clamp(44px, 12vw, 76px); line-height: 1; font-weight: 900; }
+  .big span { color: var(--teal-shadow); }
   p { margin: 0; font-size: 19px; line-height: 1.5; color: var(--muted); }
   .chip {
     display: inline-block; margin-top: 26px; padding: 10px 18px; border-radius: 14px;
@@ -101,9 +139,10 @@
       </g>
     </g>
   </svg>
-  <div class="name">Site Streak</div>
-  <h1>Coming <span>soon</span></h1>
-  <p>Daily site reports, hold points and inspections, turned into a game your crew actually keeps up with.</p>
+  <!-- The name is the page's main heading (what search engines read first); "Coming soon" is just big text. -->
+  <h1 class="name">Site Streak</h1>
+  <div class="big">Coming <span>soon</span></div>
+  <p>Daily site reports, site diaries, hold points, inspections and toolbox talks, turned into a game your crew actually keeps up with.</p>
   <span class="chip">Brix is still on the tools</span>
 </main>
 <footer>© 2026 Site Streak · <a href="mailto:info@sitestreak.app">info@sitestreak.app</a></footer>
