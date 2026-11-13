@@ -7,7 +7,7 @@ The structure was informed by Procore's privacy notice, user terms and API terms
 ## Before launch
 
 - **Fill in the placeholders** in `content.ts`:
-  - `CONTACT`: a privacy and legal email, once there's a domain;
+  - ~~`CONTACT`~~ done 13 Nov 2026: `PRIVACY_CONTACT` (privacy@sitestreak.app) on the privacy policy and `/delete-account`, `SUPPORT_CONTACT` (support@sitestreak.app) on the terms. Both forward to the owner's inbox through Cloudflare Email Routing, as do admin@ and info@;
   - `LAW`: the governing law country.
   - The owner is "Caleb Brown, trading as Site Streak". Change `OWNER` if a company is formed.
 - **Have a lawyer read both.** This is a careful draft, not legal advice. In particular:

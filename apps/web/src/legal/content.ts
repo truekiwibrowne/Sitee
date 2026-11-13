@@ -8,16 +8,19 @@ export type Section = { heading: string; blocks: Block[] };
 export type LegalDoc = { title: string; updated: string; intro: Block[]; sections: Section[] };
 
 export const OWNER = 'Caleb Brown, trading as Site Streak';
-export const CONTACT = '[contact email]';
+/** Privacy questions, data requests and account deletion. */
+export const PRIVACY_CONTACT = 'privacy@sitestreak.app';
+/** Everything else: help, the terms, closing a company. */
+export const SUPPORT_CONTACT = 'support@sitestreak.app';
 const LAW = '[country]';
-const UPDATED = '10 November 2026';
+const UPDATED = '13 November 2026';
 
 export const PRIVACY: LegalDoc = {
   title: 'Privacy policy',
   updated: UPDATED,
   intro: [
     `Site Streak is an app that turns daily site reports, checks, reviews and training into a game, with streaks, XP and leaderboards. It is run by ${OWNER} ("Site Streak", "we", "us"). This policy explains what we collect when you use Site Streak, why, who can see it, and the choices you have.`,
-    `It covers the Site Streak app (in a browser or installed on a phone or computer), the company dashboard, office TV screens and the demo. If anything here is unclear, email us at ${CONTACT}.`,
+    `It covers the Site Streak app (in a browser or installed on a phone or computer), the company dashboard, office TV screens and the demo. If anything here is unclear, email us at ${PRIVACY_CONTACT}.`,
   ],
   sections: [
     {
@@ -121,7 +124,7 @@ export const PRIVACY: LegalDoc = {
           'get your information in a format you can take elsewhere;',
           'complain to your local data protection authority.',
         ],
-        `Laws that give these rights include Uganda’s Data Protection and Privacy Act, Kenya’s Data Protection Act, South Africa’s Protection of Personal Information Act, New Zealand’s Privacy Act, Thailand’s Personal Data Protection Act, and the GDPR in the European Union and United Kingdom. For work records your company controls, we may pass your request to your company. To use any of these rights, email us at ${CONTACT}. We will reply within 30 days.`,
+        `Laws that give these rights include Uganda’s Data Protection and Privacy Act, Kenya’s Data Protection Act, South Africa’s Protection of Personal Information Act, New Zealand’s Privacy Act, Thailand’s Personal Data Protection Act, and the GDPR in the European Union and United Kingdom. For work records your company controls, we may pass your request to your company. To use any of these rights, email us at ${PRIVACY_CONTACT}. We will reply within 30 days.`,
       ],
     },
     {
@@ -134,7 +137,7 @@ export const PRIVACY: LegalDoc = {
     },
     {
       heading: 'Contact us',
-      blocks: [`${OWNER}. Email: ${CONTACT}.`],
+      blocks: [`${OWNER}. Email: ${PRIVACY_CONTACT}.`],
     },
   ],
 };
@@ -247,7 +250,7 @@ export const TERMS: LegalDoc = {
     {
       heading: 'Ending',
       blocks: [
-        `You can stop using Site Streak at any time. You can delete your account in the app (Me → Delete my account); to close your company’s, or if you can’t use the app, email us at ${CONTACT}. We may suspend or close an account if it breaks these terms, if the law requires it, or if continuing would put other users or Site Streak at risk. Where it is fair to do so, we will warn you first.`,
+        `You can stop using Site Streak at any time. You can delete your account in the app (Me → Delete my account); to close your company’s, or if you can’t use the app, email us at ${SUPPORT_CONTACT}. We may suspend or close an account if it breaks these terms, if the law requires it, or if continuing would put other users or Site Streak at risk. Where it is fair to do so, we will warn you first.`,
       ],
     },
     {
@@ -262,7 +265,7 @@ export const TERMS: LegalDoc = {
     },
     {
       heading: 'Contact us',
-      blocks: [`${OWNER}. Email: ${CONTACT}.`],
+      blocks: [`${OWNER}. Email: ${SUPPORT_CONTACT}.`],
     },
   ],
 };
@@ -285,7 +288,7 @@ export const DELETE_ACCOUNT: LegalDoc = {
     },
     {
       heading: 'Without the app',
-      blocks: [`Email us at ${CONTACT} from the email address you sign in with, and ask us to delete your account. We will do it within 30 days and tell you when it is done.`],
+      blocks: [`Email us at ${PRIVACY_CONTACT} from the email address you sign in with, and ask us to delete your account. We will do it within 30 days and tell you when it is done.`],
     },
     {
       heading: 'What is deleted, and what is kept',

@@ -112,7 +112,7 @@ Then build and run from Xcode (iOS) or Android Studio (Android).
     - Google's Data safety form;
     - the age rating questionnaires;
     - the privacy policy URL: https://sitee-eeac7.web.app/privacy;
-    - the support contact.
+    - the support contact: support@sitestreak.app (privacy@sitestreak.app for privacy questions).
 19. **Reviewer login:** the demo ("Just looking? Try the demo") needs no account, so tell the reviewers
     to use it. Add a note on what the app is for, because a construction app with a game on top
     can puzzle a reviewer.

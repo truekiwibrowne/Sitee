@@ -55,7 +55,7 @@ export const SCREENS: Screen[] = [
       { label: 'Create my company', to: 'company', does: 'Company name and your name; you become its admin.' },
       { label: 'Joining your team? (after being invited)', to: 'today', does: 'Joins the company that invited this email, with the role and sites the admin chose.' },
     ] },
-  { id: 'legal', area: 'start', name: 'Privacy policy and terms', who: ['anyone'], what: '/privacy and /terms. Drafts: placeholders for the contact email and governing law.',
+  { id: 'legal', area: 'start', name: 'Privacy policy and terms', who: ['anyone'], what: '/privacy and /terms. Drafts: privacy@sitestreak.app on the privacy policy and /delete-account, support@sitestreak.app on the terms; the governing law is still a placeholder.',
     buttons: [{ label: '← Site Streak', to: 'signin' }] },
   { id: 'agree', area: 'start', name: 'Before you start (agree)', who: ['newcomer', 'visitor'], planned: 'Backlog item 7',
     what: 'An “I agree” screen with the privacy policy and terms, before creating or joining a company or starting the demo. Records who agreed to which version.',
