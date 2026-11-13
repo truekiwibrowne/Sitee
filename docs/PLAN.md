@@ -295,6 +295,13 @@ Site Streak only works for whole teams, so nobody will use it alone: the website
    - **Sustainability reports and audits:** add a "Sustainability" type of form alongside Environmental, and starters for an ISO 14001 environmental internal audit, waste and recycling, energy and fuel (ISO 50001), water, and carbon or greenhouse gas reporting (ISO 14064), plus sustainable procurement (ISO 20400) if wanted. Numbers in these (tonnes, kWh, litres) could feed dashboard charts, as earned value does.
    - Each starter keeps its ISO reference, as today. Starters should follow what the standards ask sites to record, written in our own words (the standards themselves are copyrighted).
 
+18. **Characters through the day (asked for 13 Nov 2026; not needed for launch).** The guide on Today carries little props that follow the project's local time, so the day feels alive. Drawn like the costumes, over each character, and never in the way of the task.
+   - **Morning:** some mornings (at random, not every day) they're holding a coffee cup, with a wisp of steam.
+   - **During the day:** a tool now and then, such as a hammer, spanner, trowel or tape measure, chosen at random, maybe one that suits the character.
+   - **Afternoon:** a clipboard, for the reports.
+   - **Near knock-off:** ready to go home: a lunchbox or bag in hand, keys, or a wave.
+   - Decide when this is built: whether props sit alongside costumes, whether some are won in lunchboxes, and whether reviews or a late report change them (e.g. a worried face with the clipboard). Respect "reduce motion".
+
 ### Later (recorded, not yet built)
 
 - **Template builder:** built (Nov 2026) as the admin Forms tab with ISO-aligned starters. Still to do: importing a company's existing forms (PDF/Word), and assigning "as needed" forms by hand.

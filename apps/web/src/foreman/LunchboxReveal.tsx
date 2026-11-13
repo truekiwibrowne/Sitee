@@ -19,7 +19,7 @@ export function LunchboxReveal({ reward, avatar, onClose }: { reward: OpenedLunc
         {bonus?.kind === 'freeze' && <p className="font-bold">And a rain day: a day you miss won’t break your streak.</p>}
         {bonus?.kind === 'character' && (
           <>
-            <Avatar id={bonus.id} size={96} />
+            <Avatar id={bonus.id} size={96} moving />
             <p className="font-bold">
               New character: {CHARACTER_INFO[bonus.id].name}! {CHARACTER_INFO[bonus.id].blurb} Pick it on Me.
             </p>
@@ -27,7 +27,7 @@ export function LunchboxReveal({ reward, avatar, onClose }: { reward: OpenedLunc
         )}
         {bonus?.kind === 'costume' && (
           <>
-            <Avatar id={avatar} size={96} costume={bonus.id} />
+            <Avatar id={avatar} size={96} costume={bonus.id} moving />
             <p className="font-bold">New costume: {COSTUME_INFO[bonus.id].name}! Wear it from Me.</p>
           </>
         )}

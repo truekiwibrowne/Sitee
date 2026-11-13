@@ -59,7 +59,7 @@ function AvatarPicker({ orgId, uid, me }: { orgId: string; uid: string; me: User
             }`}
           >
             <span className={mine ? '' : 'opacity-40 grayscale'}>
-              <Avatar id={id} size={64} costume={on ? me.costume : null} />
+              <Avatar id={id} size={64} costume={on ? me.costume : null} moving={on} />
             </span>
             <span className="font-black">{CHARACTER_INFO[id].name}</span>
             <span className="text-center text-xs text-muted">{mine ? CHARACTER_INFO[id].blurb : <><LockIcon /> Win it in a lunchbox</>}</span>
@@ -113,7 +113,7 @@ export function MeScreen({ onOpenSubmission }: { onOpenSubmission?: (submissionI
   return (
     <div className="flex flex-col gap-5 px-5 pt-[20px] pb-6">
       <div className="flex items-center gap-3">
-        {me && <Avatar id={me.avatar} size={64} costume={me.costume} />}
+        {me && <Avatar id={me.avatar} size={64} costume={me.costume} moving />}
         <div>
           <h1 className="text-3xl font-black">{me?.name ?? user.displayName ?? (claims.demo ? 'Demo visitor' : 'Me')}</h1>
           <p className="font-bold text-muted">{ROLE_LABEL[claims.role]}</p>

@@ -126,7 +126,7 @@ export const SCREENS: Screen[] = [
     buttons: [
       { label: 'Report a problem', to: 'reportProblem' },
       { label: 'Your tickets and our replies', does: 'Moves to the top while there’s a new reply; opening clears the dot.' },
-      { label: 'Pick a character / costume', does: 'Shown on leaderboards and the dashboard.' },
+      { label: 'Pick a character / costume', does: 'Shown on leaderboards and the dashboard. The picked one (and your own at the top) shows its own move; each character has one.' },
       { label: 'My reports', to: 'submission' },
       { label: 'Demo: Create a real account', to: 'signin' },
       { label: 'Delete my account', to: 'deleteAccount' },

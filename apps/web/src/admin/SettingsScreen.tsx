@@ -34,7 +34,7 @@ export function SettingsScreen({ orgId }: { orgId: string }) {
     <div className="flex flex-col gap-6 px-5 pt-[20px] pb-8">
       <div className="flex items-center gap-3">
         {/* Admins with a work role keep their own character; admin-only accounts have Clip. */}
-        {me && me.role !== 'admin' ? <Avatar id={me.avatar} size={64} costume={me.costume} /> : <Clip size={64} />}
+        {me && me.role !== 'admin' ? <Avatar id={me.avatar} size={64} costume={me.costume} moving /> : <Clip size={64} />}
         <div>
           <h1 className="text-3xl font-black">Settings</h1>
           <p className="font-bold text-muted">
