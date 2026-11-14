@@ -79,6 +79,7 @@ A tool for the Site Streak team only (today: you), never for companies. It answe
    - Every try is logged in `ops/mail/log` (sent, failed, or not sent and why: no address, email not set up, or the emulators). The ticket page in the tool shows these lines under the replies.
    - Switched on by `MAIL_FROM` in `functions/.env.sitee-eeac7` plus the `RESEND_API_KEY` secret. Until both are there, the functions deploy without the secret and replies stay in the app. `MAIL_REPLY_TO` is optional.
    - **The emulators never send.**
+   - **New tickets to the support inbox (added 14 Nov):** `onTicketCreated` emails each new ticket to `MAIL_TICKETS_TO` (support@sitestreak.app, which forwards to Gmail): who, company, role, severity, screen, whether there's a screenshot, the message, and a link to the ticket in the tool. No email address or device details. Reply in the tool, not from Gmail, so the reply is kept with the ticket. At most 20 a day (UTC, counted in `ops/mail/days/{date}`), as anyone signed in can send tickets and Resend's free plan sends 100 a day; past that they still arrive in the tool. Logged in `ops/mail/log` as kind `newTicket` and shown on the ticket as "Support inbox: Emailed".
 4. **Device check-ins:** check-ins from the app, plus the versions and devices page. **Built 6 Nov:**
    - **The check-in:** the app writes `devices/{installId}` once signed in. The install id is random and kept on the device. It writes at most once every 20 hours per person: sooner only when someone else signs in on that device, and the rules enforce the same limit.
    - **What it records:** app version, device kind (iPhone/iPad, Android, computer), installed app or which browser, time zone, language, and the country from the language setting's region (en-UG → UG). It also records who: their id, company, role and whether they're a demo visitor.
@@ -148,6 +149,7 @@ The list of screens is `apps/ops/src/mapScreens.ts`. It must change whenever a s
   2. In `functions/.env.sitee-eeac7`, add `MAIL_FROM="Site Streak <help@yourdomain.com>"` (an address on the verified domain). Optionally add `MAIL_REPLY_TO=` with where people's email replies should land.
   3. `npx firebase functions:secrets:set RESEND_API_KEY --project sitee-eeac7`, and paste the key when it asks.
   4. Deploy `staffTicket`.
+  5. For new-ticket emails: add `MAIL_TICKETS_TO=support@sitestreak.app` to `functions/.env.sitee-eeac7` and deploy `onTicketCreated`.
 - **Step 6 deploy:** the functions `staffCompanies` and `staffCompany` (new), then the ops site.
 - **Step 5 deploy:** `deploy:rules` (it also deploys the new index; give it a few minutes to build), then `hourlyTick`, then the ops site. The first numbers appear after the next midnight UTC.
 - **Step 6 deploy:** the functions `staffCompanies` and `staffCompany` (new), then the ops site.

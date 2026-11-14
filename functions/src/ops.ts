@@ -1,11 +1,12 @@
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { logger } from 'firebase-functions';
 import { applicationDefault } from 'firebase-admin/app';
 import { getStorage } from 'firebase-admin/storage';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore, Timestamp, type DocumentReference, type Transaction } from 'firebase-admin/firestore';
-import { resendMailer, ticketReplyEmail, withMail, type Mailer } from './mail.js';
-import { DEVICE_KEEP_DAYS, paths, peopleUsage, staffEmails, utcDayStart, type UsageAccount, staffTicketInputSchema, SUPPORT_REPLIES_MAX, supportTicketSchema, type StaffTicketInput, type SupportTicket } from '@site-streak/shared';
+import { newTicketEmail, resendMailer, ticketReplyEmail, withMail, type Mailer } from './mail.js';
+import { DEVICE_KEEP_DAYS, paths, ROLE_LABEL, SEVERITY_LABEL, peopleUsage, staffEmails, utcDayStart, type UsageAccount, staffTicketInputSchema, SUPPORT_REPLIES_MAX, supportTicketSchema, type StaffTicketInput, type SupportTicket } from '@site-streak/shared';
 
 // The back-of-house tool's door (docs/BACK_OF_HOUSE.md). Staff get a `staff: true` claim,
 // which Firestore rules check. Only this function gives it, and only to an account whose
@@ -151,6 +152,55 @@ export const staffTicket = onCall(withMail, async (request) => {
   const input = staffTicketInputSchema.safeParse(request.data);
   if (!input.success) throw new HttpsError('invalid-argument', 'That isn’t a ticket change.');
   return staffTicketFor(request.auth.uid, input.data);
+});
+
+// Each new ticket is emailed to our support inbox (MAIL_TICKETS_TO), so we hear about it without
+// keeping the tool open. Capped a day: anyone signed in (demo visitors too) can send tickets, and
+// Resend's free plan sends 100 emails a day, shared with replies. Past the cap they still arrive
+// in the tool as usual.
+export const NEW_TICKET_EMAILS_PER_DAY = 20;
+
+export async function tellSupportInbox(ticketId: string, mailer: Mailer = resendMailer, to = process.env.MAIL_TICKETS_TO?.trim(), now = new Date()) {
+  const db = getFirestore();
+  const snap = await db.doc(`${paths.supportTickets}/${ticketId}`).get();
+  const parsed = supportTicketSchema.safeParse(snap.data());
+  if (!parsed.success) return { status: 'skipped' as const, detail: 'Not a ticket.' };
+  const t = parsed.data;
+  const day = db.doc(`ops/mail/days/${now.toISOString().slice(0, 10)}`);
+  const underCap = !to
+    ? false
+    : await db.runTransaction(async (tx) => {
+        const count = ((await tx.get(day)).get('newTicket') as number | undefined) ?? 0;
+        if (count >= NEW_TICKET_EMAILS_PER_DAY) return false;
+        tx.set(day, { newTicket: count + 1 }, { merge: true });
+        return true;
+      });
+  const result = !to
+    ? ({ status: 'skipped', detail: 'No support inbox set (MAIL_TICKETS_TO).' } as const)
+    : !underCap
+      ? ({ status: 'skipped', detail: `Over ${NEW_TICKET_EMAILS_PER_DAY} today.` } as const)
+      : await mailer({
+          to,
+          ...newTicketEmail(ticketId, {
+            name: t.name,
+            orgId: t.orgId,
+            orgName: t.orgName,
+            roleLabel: t.role ? ROLE_LABEL[t.role] : null,
+            message: t.message,
+            severity: t.severity,
+            severityLabel: SEVERITY_LABEL[t.severity],
+            screen: t.context.screen,
+            screenshot: t.screenshotPath !== null,
+          }),
+          idempotencyKey: `new-${ticketId}`,
+        });
+  await db.collection(paths.mailLog).add({ kind: 'newTicket', ticketId, to: to ?? '', status: result.status, detail: result.detail, at: Timestamp.now() });
+  return result;
+}
+
+export const onTicketCreated = onDocumentCreated({ document: 'supportTickets/{ticketId}', ...withMail }, async (event) => {
+  const result = await tellSupportInbox(event.params.ticketId);
+  if (result.status === 'failed') logger.warn('New-ticket email failed', { ticketId: event.params.ticketId, detail: result.detail });
 });
 
 /** Devices not seen for DEVICE_KEEP_DAYS, deleted by the hourly job (up to 400 a run). */

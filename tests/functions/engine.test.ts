@@ -55,7 +55,7 @@ import { cleanupTvPairings, pairTvFor, startTvPairingFor, unpairTvFor } from '..
 import { handleChartWrite } from '../../functions/src/charts.js';
 import { staffCompaniesFor, staffCompanyFor } from '../../functions/src/companies.js';
 import { refreshEvDashboard, saveEvPlanFor } from '../../functions/src/earnedValue.js';
-import { claimStaffFor, cleanupOldDevices, countUsageFor, countUsageIfDue, staffTicketFor } from '../../functions/src/ops.js';
+import { claimStaffFor, cleanupOldDevices, countUsageFor, countUsageIfDue, NEW_TICKET_EMAILS_PER_DAY, staffTicketFor, tellSupportInbox } from '../../functions/src/ops.js';
 import { ticketReplyEmail, type Mail, type Mailer } from '../../functions/src/mail.js';
 import { claimInvite, createCompany, inviteBulk, inviteMember, removeMember, updateMember } from '../../functions/src/admin.js';
 import { deleteMyAccountFor } from '../../functions/src/account.js';
@@ -1571,6 +1571,52 @@ describe('back of house: staff', () => {
     expect(await claimStaffFor(uid, `${uid}@example.com`, true, list)).toEqual({ changed: true });
     expect((await getAuth().getUser(uid)).customClaims).toEqual({ orgId: 'some-org', role: 'admin', staff: true });
     expect(await claimStaffFor(uid, `${uid}@example.com`, true, list)).toEqual({ changed: false });
+  });
+
+  it('emails each new ticket to the support inbox, a few a day, without their email or device', async () => {
+    const db = getFirestore();
+    const run = `n${Date.now()}`;
+    const context = { appVersion: 'abc', platform: 'ios', userAgent: 'Secret-Agent', screen: 'Today', viewport: '390x844', online: true, language: 'en', timezone: 'Africa/Kampala', recentErrors: [] };
+    const ticket = (i: number, extra: Record<string, unknown> = {}) =>
+      db.doc(`${paths.supportTickets}/${run}-${i}`).set({
+        uid: `u${i}`, orgId: 'org-1', orgName: 'Acme Builders', role: 'foreman', name: 'Grace Foreman', email: 'grace@x.test', message: `The camera won't open ${i}`,
+        severity: 'blocking', screenshotPath: null, context, status: 'new', createdAt: Timestamp.now(), ...extra,
+      });
+    const mails: Mail[] = [];
+    const mailer: Mailer = async (mail) => {
+      mails.push(mail);
+      return { status: 'sent', detail: 'Resend id 9' };
+    };
+    // A day of its own, so other runs don't count towards the cap.
+    const day = new Date(Date.UTC(2001, 0, Number(run.slice(-2)) % 28 + 1));
+    await db.doc(`ops/mail/days/${day.toISOString().slice(0, 10)}`).delete();
+
+    await ticket(0, { screenshotPath: 'support/u0/x.jpg' });
+    expect(await tellSupportInbox(`${run}-0`, mailer, 'support@x.test', day)).toEqual({ status: 'sent', detail: 'Resend id 9' });
+    expect(mails[0]!.to).toBe('support@x.test');
+    expect(mails[0]!.subject).toBe('Help request (Blocking): Grace, Acme Builders');
+    expect(mails[0]!.text).toContain('Grace Foreman (Foreman, Acme Builders) asked for help:');
+    expect(mails[0]!.text).toContain('Screenshot: yes');
+    expect(mails[0]!.text).toContain(`https://sitee-ops.web.app/tickets/${run}-0`);
+    expect(mails[0]!.text).not.toContain('grace@x.test');
+    expect(mails[0]!.text).not.toContain('Secret-Agent');
+    expect(mails[0]!.idempotencyKey).toBe(`new-${run}-0`);
+    const log = (await db.collection(paths.mailLog).where('ticketId', '==', `${run}-0`).get()).docs.map((d) => d.data());
+    expect(log.map((m) => [m.kind, m.status, m.to])).toEqual([['newTicket', 'sent', 'support@x.test']]);
+
+    // Demo visitors are marked; no inbox set means nothing is sent.
+    await ticket(1, { orgId: 'demo-visitor1', orgName: 'Demo Construction Ltd' });
+    await tellSupportInbox(`${run}-1`, mailer, 'support@x.test', day);
+    expect(mails[1]!.subject).toBe('Help request (Blocking): Grace, demo');
+    expect(await tellSupportInbox(`${run}-1`, mailer, undefined, day)).toMatchObject({ status: 'skipped' });
+
+    // Past the day's cap, tickets still arrive in the tool but aren't emailed.
+    for (let i = 2; i < NEW_TICKET_EMAILS_PER_DAY + 3; i++) {
+      await ticket(i);
+      await tellSupportInbox(`${run}-${i}`, mailer, 'support@x.test', day);
+    }
+    expect(mails).toHaveLength(NEW_TICKET_EMAILS_PER_DAY);
+    expect(await tellSupportInbox(`${run}-2`, mailer, 'support@x.test', day)).toEqual({ status: 'skipped', detail: `Over ${NEW_TICKET_EMAILS_PER_DAY} today.` });
   });
 
   it('changes tickets for staff: status for a whole group, linking, unlinking and replies', async () => {

@@ -33,4 +33,5 @@ The structure was informed by Procore's privacy notice, user terms and API terms
 | Only our servers change XP, streaks and leagues | `firestore.rules` |
 | Staff opening a company's details is logged | `staffCompany` in `functions/src/companies.ts` writes `ops/looks/log` first |
 | No analytics, ads or trackers | Nothing of the kind in `apps/web` |
-| Support replies may be emailed (Resend) | `functions/src/mail.ts`, off until `MAIL_FROM` is set |
+| Support replies are emailed (Resend) | `functions/src/mail.ts`, on since 13 Nov 2026 (`MAIL_FROM`) |
+| A short note of each new help request (name, company, role, message, severity; no email address or device details) goes to our support inbox (Resend → Cloudflare Email Routing → Gmail) | `newTicketEmail` in `functions/src/mail.ts`, `onTicketCreated` in `functions/src/ops.ts`; off unless `MAIL_TICKETS_TO` is set |

@@ -395,7 +395,7 @@ function TicketDetail({ ticket, tickets, go }: { ticket: Ticket; tickets: Ticket
         <ul className="mt-1 text-muted">
           {mailLog.map((m) => (
             <li key={m.id} className={m.status === 'failed' ? 'text-bad' : ''}>
-              {when(m.at.toMillis())} · {MAIL_STATUS[m.status]}
+              {when(m.at.toMillis())} · {m.kind === 'newTicket' ? 'Support inbox: ' : ''}{MAIL_STATUS[m.status]}
               {m.to && ` to ${m.to}`}
               {m.status !== 'sent' && m.detail && `: ${m.detail}`}
             </li>

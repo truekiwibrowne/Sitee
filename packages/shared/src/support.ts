@@ -111,7 +111,8 @@ export type StaffTicketInput = z.infer<typeof staffTicketInputSchema>;
  * back-of-house tool can show whether a reply also went by email.
  */
 export const mailLogSchema = z.object({
-  kind: z.literal('ticketReply'),
+  /** ticketReply: our reply, to the sender. newTicket: the heads-up to our support inbox. */
+  kind: z.enum(['ticketReply', 'newTicket']).default('ticketReply'),
   ticketId: z.string(),
   to: z.string(),
   /** sent; failed (the email service said no); skipped (no address, email not set up, or the emulators). */
