@@ -13,7 +13,7 @@ export const PRIVACY_CONTACT = 'privacy@sitestreak.app';
 /** Everything else: help, the terms, closing a company. */
 export const SUPPORT_CONTACT = 'support@sitestreak.app';
 const LAW = '[country]';
-const UPDATED = '14 November 2026';
+const UPDATED = '16 November 2026';
 
 export const PRIVACY: LegalDoc = {
   title: 'Privacy policy',
@@ -49,6 +49,7 @@ export const PRIVACY: LegalDoc = {
         ],
         'Game progress: XP, streaks and rain days, lunchboxes and what was in them, characters and costumes you have won, and your place in leagues.',
         'When you ask for help: what you write in "Report a problem", a screenshot if you add one, and details the app adds so we can find the problem: the app version, the type of device and browser, the screen you were on, your language and time zone, and the last few errors the app hit. A short note of each request (your name, company and role, what you wrote and how serious it is) is emailed to our support inbox so we see it quickly. Our replies are stored with your ticket and are also sent to your email address.',
+        'Visits to our website (sitestreak.app): we count them with Cloudflare Web Analytics, which uses no cookies and does not follow you across other sites. It records the page you opened, the site you came from, your type of device and browser, and your country (worked out from your IP address, which is not kept). We see only totals, not who you are.',
         'Device check-ins: about once a day, the app records which version it is, the type of device (for example an Android phone or a computer), whether it is installed or which browser it runs in, its time zone and language, and the country from your language setting, together with your account, company and role. We use this to find bugs and to know which versions are still in use. Each record is deleted 90 days after the device was last seen.',
         'The demo: "Try the demo" signs you in without a name or email. Everything you do in the demo is kept in a private sample company that is deleted after 24 hours.',
         'Office TVs: a TV showing your company’s dashboard is linked with a short code by your company’s admin. It has no personal account of its own.',
@@ -79,7 +80,7 @@ export const PRIVACY: LegalDoc = {
           'Anyone who can see your company’s dashboard or office TV screens: these show names, characters, XP, streaks, leaderboards and recent activity.',
           'Other companies: only if your company switches on open leagues. Then people in other companies can see your first name, your character and costume, and your league standing. Nothing else.',
           'The Site Streak team: to give support and keep the app working, a small number of our staff can see support tickets, device check-ins and usage counts. Every time a staff member opens a company’s details, it is logged.',
-          'Our service providers, who handle data only on our instructions: Google (Firebase and Google Cloud), which hosts the app, the database, photos and sign-in, and whose Gmail holds our support inbox; Resend, which delivers our support emails; and Cloudflare, which runs our sitestreak.app addresses and passes emails sent to them on to our inbox.',
+          'Our service providers, who handle data only on our instructions: Google (Firebase and Google Cloud), which hosts the app, the database, photos and sign-in, and whose Gmail holds our support inbox; Resend, which delivers our support emails; and Cloudflare, which runs our sitestreak.app addresses, passes emails sent to them on to our inbox, and counts visits to our website.',
           'Tools your company connects: if your company connects Procore, copies of reports, including answers, photos and headcounts, are sent to your company’s own Procore account. From then on, Procore’s own terms and privacy notice apply to those copies.',
           'If the law requires it, for example a valid order from a court or regulator, or if needed to protect someone’s safety.',
           'If Site Streak is sold or merges with another business, your information may pass to the new owner, who must keep to this policy.',

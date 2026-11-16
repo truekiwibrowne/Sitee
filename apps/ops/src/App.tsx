@@ -7,6 +7,7 @@ import { AppMapPage } from './MapPage';
 import { CompaniesPage } from './Companies';
 import { DevicesPage } from './Devices';
 import { TicketsPage } from './Tickets';
+import { WebsitePage } from './Website';
 import { StorageWarnings, UsagePage, useUsageDays } from './Usage';
 import { ghost, primary } from './ui';
 
@@ -87,6 +88,7 @@ const PAGES = [
   { path: '/devices', label: 'Versions & devices', step: 4, built: true, about: 'App versions in use, iPhone, Android and computers, and time zones and countries.' },
   { path: '/companies', label: 'Companies', step: 6, built: true, about: 'Every company, read-only, with each look logged.' },
   { path: '/map', label: 'App map', step: 7, built: true, about: 'Every screen in the app, who sees it, and what each button does.' },
+  { path: '/website', label: 'Website', step: 8, built: true, about: 'Visits to sitestreak.app from Cloudflare Web Analytics: by day, pages, where people came from, countries and devices.' },
 ] as const;
 type Page = (typeof PAGES)[number];
 
@@ -184,6 +186,8 @@ function Shell({ user }: { user: User }) {
           <CompaniesPage path={path} go={go} />
         ) : page.path === '/map' ? (
           <AppMapPage />
+        ) : page.path === '/website' ? (
+          <WebsitePage />
         ) : page.step ? (
           <Soon page={page} />
         ) : (

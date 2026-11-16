@@ -54,6 +54,14 @@ A tool for the Site Streak team only (today: you), never for companies. It answe
 - Opening one shows its projects and zones, people (name, role, last active), forms and lessons, and recent reports (titles and dates, not contents), and logs the look.
 - No editing in v1. Changes such as renaming a company (the support ticket flow) are still done by hand until we add them.
 
+## 5. Website (built 16 Nov)
+
+`/website` shows visits to sitestreak.app from **Cloudflare Web Analytics** (free, no cookies, no cookie banner): visits and page views by day for the last 7 or 30 days (UTC), and the top pages, where people came from, countries and devices.
+- **Asked for live:** each time the page opens (or the range changes), the `staffWebTraffic` Cloud Function makes one call to Cloudflare's GraphQL API (`rumPageloadEventsAdaptiveGroups`). Nothing is stored in Firestore and nothing is scheduled. Staff only.
+- **Visits** are people arriving from another site or typing the address; **page views** are every page loaded.
+- **Settings:** `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_SITE_TAG` in `functions/.env.sitee-eeac7` (not secret), plus the `CLOUDFLARE_ANALYTICS_TOKEN` secret, a Cloudflare API token with only **Account Analytics: Read**. Until all three are there, the page says it isn't connected, and the function deploys without the secret.
+- **The counting script** (Cloudflare's beacon, with the site's token) goes on every page of the website: the Coming soon page now and the Astro site's layout. sitestreak.app is DNS-only in Cloudflare (straight to Firebase), so Cloudflare's automatic setup can't add it.
+
 ## Build steps (each one stopped and checked)
 
 1. **The tool's shell:** `apps/ops`, the second Hosting site, sign-in with the staff claim (`claimStaff`), rules and tests, and a staff user in the seed. **Built 5 Nov:**
@@ -150,6 +158,12 @@ The list of screens is `apps/ops/src/mapScreens.ts`. It must change whenever a s
   3. `npx firebase functions:secrets:set RESEND_API_KEY --project sitee-eeac7`, and paste the key when it asks.
   4. Deploy `staffTicket`.
   5. For new-ticket emails: add `MAIL_TICKETS_TO=support@sitestreak.app` to `functions/.env.sitee-eeac7` and deploy `onTicketCreated`.
+- **Website traffic (part 5):**
+  1. In Cloudflare: Analytics & Logs → Web Analytics → Add a site → `sitestreak.app`. It shows a JavaScript snippet: the `token` in it goes on the website. The site's **site tag** is in its settings (Manage site).
+  2. Your **account ID** is on the account's home page (Account details), or in the dashboard address after `dash.cloudflare.com/`.
+  3. My Profile → API Tokens → Create Token → Custom token: permission **Account → Account Analytics → Read**, for your account only. Copy it once.
+  4. `npx firebase functions:secrets:set CLOUDFLARE_ANALYTICS_TOKEN --project sitee-eeac7`, and paste the token.
+  5. Add `CLOUDFLARE_ACCOUNT_ID=` and `CLOUDFLARE_SITE_TAG=` to `functions/.env.sitee-eeac7`, then deploy `staffWebTraffic`, the web app (privacy policy) and the ops site, and the website with the beacon.
 - **Step 6 deploy:** the functions `staffCompanies` and `staffCompany` (new), then the ops site.
 - **Step 5 deploy:** `deploy:rules` (it also deploys the new index; give it a few minutes to build), then `hourlyTick`, then the ops site. The first numbers appear after the next midnight UTC.
 - **Step 6 deploy:** the functions `staffCompanies` and `staffCompany` (new), then the ops site.
