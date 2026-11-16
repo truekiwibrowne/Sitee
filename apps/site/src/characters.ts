@@ -1,0 +1,19 @@
+// The cast, from the app's own drawings (apps/web/src/ui/Brix.tsx), simplified for static pages.
+// Same list as packages/shared/src/characters.ts; the art here is SVG markup strings (120 x 120).
+const L = 'stroke="#24324A" stroke-width="4" stroke-linejoin="round"';
+export const FACE = `<circle cx="46" cy="72" r="9" fill="#fff" stroke="#24324A" stroke-width="3"/><circle cx="74" cy="72" r="9" fill="#fff" stroke="#24324A" stroke-width="3"/><circle cx="47" cy="73" r="4" fill="#24324A"/><circle cx="75" cy="73" r="4" fill="#24324A"/><path d="M50 86q10 10 20 0" fill="none" stroke="#24324A" stroke-width="4" stroke-linecap="round"/>`;
+
+export const ART = {
+  brix: `<rect x="22" y="44" width="76" height="62" rx="20" fill="#FF8C5A" ${L}/><path d="M32 97h12M76 97h12" stroke="#D9573A" stroke-width="4" stroke-linecap="round"/><path d="M24 50a36 30 0 0 1 72 0z" fill="#FFC93C" ${L}/><rect x="14" y="46" width="92" height="10" rx="5" fill="#FFC93C" ${L}/><path d="M60 22v24" stroke="#24324A" stroke-width="4" stroke-linecap="round"/>`,
+  blocx: `<rect x="18" y="44" width="84" height="62" rx="12" fill="#B9C0C9" ${L}/><path d="M26 98h10M84 98h10M58 100h6" stroke="#8E97A3" stroke-width="3.5" stroke-linecap="round"/><path d="M26 50a34 28 0 0 1 68 0z" fill="#FFFFFF" ${L}/><rect x="16" y="46" width="88" height="10" rx="5" fill="#FFFFFF" ${L}/><path d="M50 30h20" stroke="#2BB3A3" stroke-width="5" stroke-linecap="round"/>`,
+  plank: `<rect x="28" y="36" width="64" height="72" rx="10" fill="#E3B072" ${L}/><path d="M36 50q8 12 0 26M84 60q-6 14 2 30M58 92q6 6 14 6" fill="none" stroke="#B9824A" stroke-width="3" stroke-linecap="round"/><path d="M32 40a28 22 0 0 1 56 0z" fill="#FF7A59" ${L}/><rect x="24" y="36" width="72" height="9" rx="4.5" fill="#FF7A59" ${L}/>`,
+  bolt: `<path d="M38 40h44l22 34-22 34H38L16 74z" fill="#AEB7C2" ${L}/><path d="M24 74h8M88 74h8" stroke="#8E97A3" stroke-width="3.5" stroke-linecap="round"/><path d="M30 44a30 24 0 0 1 60 0z" fill="#5BA7E8" ${L}/><rect x="22" y="40" width="76" height="9" rx="4.5" fill="#5BA7E8" ${L}/>`,
+  mixa: `<ellipse cx="60" cy="76" rx="44" ry="34" fill="#2BB3A3" ${L}/><path d="M24 60q20 10 22 46M44 44q22 14 22 64M70 43q18 18 14 60" fill="none" stroke="#17766C" stroke-width="4" stroke-linecap="round" opacity="0.7"/><ellipse cx="60" cy="44" rx="18" ry="7" fill="#24324A" opacity="0.75" ${L}/>`,
+  cona: `<path d="M52 22h16l38 82H14z" fill="#FF7A59" ${L}/><path d="M44 42h32l4 9H40zM28 92h64l3 7H25z" fill="#FFFFFF"/><rect x="10" y="102" width="100" height="10" rx="4" fill="#E25C3B" ${L}/>`,
+  digga: `<path d="M42 106l4 8 4-8M56 106l4 8 4-8M70 106l4 8 4-8" fill="#B9C0C9" ${L}/><path d="M18 42h84v38q0 26-26 26H44q-26 0-26-26z" fill="#FFC93C" ${L}/><path d="M18 54h84" stroke="#D69E00" stroke-width="4"/><circle cx="38" cy="34" r="7" fill="#8E97A3" ${L}/><circle cx="82" cy="34" r="7" fill="#8E97A3" ${L}/>`,
+  barrow: `<path d="M100 52l14-10" stroke="#24324A" stroke-width="5" stroke-linecap="round"/><circle cx="60" cy="104" r="11" fill="#5A6478" ${L}/><circle cx="60" cy="104" r="3" fill="#FFFFFF"/><path d="M12 48h96l-16 46H28z" fill="#4CB860" ${L}/><path d="M20 58h80" stroke="#2F8A43" stroke-width="3.5" stroke-linecap="round"/>`,
+  tapey: `<rect x="50" y="32" width="20" height="10" rx="4" fill="#E25C3B" ${L}/><rect x="22" y="40" width="76" height="68" rx="24" fill="#FFC93C" ${L}/><rect x="90" y="94" width="26" height="10" rx="2" fill="#FFF1B8" ${L}/><path d="M98 94v5M104 94v4M110 94v5" stroke="#24324A" stroke-width="2"/>`,
+  lev: `<rect x="6" y="54" width="108" height="42" rx="8" fill="#5BA7E8" ${L}/><path d="M8 58h10v34H8M112 58h-10v34h10" fill="#24324A" opacity="0.65"/><rect x="46" y="42" width="28" height="16" rx="8" fill="#C8F2C2" ${L}/><circle cx="62" cy="50" r="4" fill="#FFFFFF" stroke="#24324A" stroke-width="2"/>`,
+} as const;
+
+export type CharacterKey = keyof typeof ART;

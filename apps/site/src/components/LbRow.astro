@@ -1,0 +1,8 @@
+---
+// A leaderboard row: rank, character, name (with an optional line under it) and points.
+import Character from './Character.astro';
+import type { CharacterKey } from '../characters';
+interface Props { rk: number; c: CharacterKey; name: string; pts: string; sub?: string; up?: boolean }
+const { rk, c, name, pts, sub, up } = Astro.props;
+---
+<li class:list={{ up }}><span class="rk">{rk}</span><Character name={c} /><span>{name}{sub && <small>{sub}</small>}</span><span class="pts">{pts}</span></li>

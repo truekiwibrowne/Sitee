@@ -1,0 +1,215 @@
+---
+// The crew side: for the people on site who play. The path, the cast, lunchboxes, streaks, the
+// Diamond Cup, open-leaderboard totals, a few shop items, and a ready-made message to send the boss.
+// From docs/mockups/website.html "Crew side". Coral <Todo> notes mark what must be settled before going public.
+import Site from '../layouts/Site.astro';
+import Character from '../components/Character.astro';
+import ProductCard from '../components/ProductCard.astro';
+import Todo from '../components/Todo.astro';
+import { APP } from '../site.config';
+import { CHARACTERS, CHARACTER_INFO, PRIZE_CHARACTERS } from '../../../../packages/shared/src/characters';
+import { PRODUCTS } from '../shop';
+
+const won = (k: string) => (PRIZE_CHARACTERS as readonly string[]).includes(k);
+const bossMsg = 'Have a look at Site Streak. Our daily reports and hold points become a game the crew actually keeps up with, with photos and reviews for you. Free to run, and a free pilot on one site: https://sitestreak.app/#pilot';
+const wa = `https://wa.me/?text=${encodeURIComponent(bossMsg)}`;
+const sms = `sms:?&body=${encodeURIComponent(bossMsg)}`;
+---
+<Site
+  side="crew"
+  title="Site Streak for crews · Keep the streak, open the lunchbox"
+  description="Your daily report, toolbox talk and hold points become a path. Earn XP, open lunchboxes, keep your streak and climb the leaderboard."
+>
+  <section class="hero">
+    <div class="wrap hero-in">
+      <div>
+        <span class="pill white">For the people on site</span>
+        <h1>Keep the streak. <em>Open the lunchbox.</em></h1>
+        <p>Your daily report, toolbox talk and hold points become a path. Do them early to earn more XP, finish by lunch for a gold lunchbox, and climb your company’s leaderboard.</p>
+        <div class="row">
+          <a class="btn y" href={APP}>Try the demo · no sign-up</a>
+          <a class="btn ghost" href="#ask">Get your crew on it</a>
+        </div>
+      </div>
+      <div class="stage" aria-label="Example of the path in the app">
+        <div class="chips"><span class="chip streak">● 12</span><span class="chip xp">◆ 1,240</span><span class="chip">Gold #2</span></div>
+        <div class="talk"><Character name="brix" class="hop" /><div class="bubble">Two to go before lunch, Grace. Gold lunchbox if you finish by 12:30!</div></div>
+        <div class="path">
+          <div class="node done" style="--x:-80px">✓<span class="lbl">Toolbox talk<small>Done · +45 XP</small></span></div>
+          <div class="node now" style="--x:-10px">GO<span class="lbl">Daily site report<small>Due 18:00 · +50 XP</small></span></div>
+          <div class="box" style="--x:60px" aria-hidden="true"></div>
+          <div class="node next" style="--x:-50px">3<span class="lbl">Rebar hold point<small>Block A · locked</small></span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec top0">
+    <div class="wrap">
+      <h2>Meet the crew</h2>
+      <p class="lead">Pick your character. Six are free; the rest, and their costumes, are won in lunchboxes.</p>
+      <div class="cast">
+        {CHARACTERS.map((k) => (
+          <div class="castc">
+            {won(k) && <span class="won">Won</span>}
+            <Character name={k} class={k === 'brix' ? 'hop' : ''} />
+            <b>{CHARACTER_INFO[k].name}</b><span>{CHARACTER_INFO[k].blurb}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="sec top0">
+    <div class="wrap grid3">
+      <div class="card">
+        <div class="boxes" aria-hidden="true"><span class="lbox g"></span><span class="lbox s"></span><span class="lbox b"></span></div>
+        <h3>Two lunchboxes a day</h3>
+        <p>One for each half of the day. Gold, silver or bronze by how soon after lunch and knock-off you finished.</p>
+      </div>
+      <div class="card">
+        <b class="big streak">● 12</b>
+        <h3>A streak that means something</h3>
+        <p>A day counts when everything due is done. Miss one and it costs a rain day. 7, 30 and 100 days win a gold lunchbox.</p>
+      </div>
+      <div class="card">
+        <Character name="brix" size={56} />
+        <h3>The Diamond Cup</h3>
+        <p>The last week of every month. The top 3 in each Diamond group win a trophy and a gold lunchbox.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec top0">
+    <div class="wrap grid2 center">
+      <div>
+        <h2>This week in the open leaderboards</h2>
+        <p class="lead">Crews from companies that switch them on play each other. Everyone else only sees your first name and your character.</p>
+        <a class="btn ink" href="/leaderboards">See the leaderboards</a>
+      </div>
+      <div class="card">
+        <div class="tiers">
+          <div class="tier bronze"><b>842</b><span>Bronze</span></div>
+          <div class="tier silver"><b>516</b><span>Silver</span></div>
+          <div class="tier gold"><b>271</b><span>Gold</span></div>
+          <div class="tier diamond"><b>64</b><span>Diamond</span></div>
+        </div>
+        <p class="note">1,693 people played this week · most picked: <b>Mixa</b></p>
+        <p class="note"><Todo>Example figures: replace with the real weekly totals</Todo></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec top0" id="ask">
+    <div class="wrap ask">
+      <h2>It works best with the whole crew</h2>
+      <p class="lead">Site Streak is run by your company, so your boss sets it up. Send them this. It takes them to the company side, with a free pilot on one site.</p>
+      <div class="msg">“{bossMsg}”</div>
+      <div class="row">
+        <a class="btn ink" href={wa}>Send on WhatsApp</a>
+        <a class="btn ghost" href={sms}>Send as a text</a>
+        <button class="btn ghost" type="button" data-copy={bossMsg}>Copy the message</button>
+      </div>
+      <p class="small">No email or sign-up needed. We don’t see who you send it to.</p>
+    </div>
+  </section>
+
+  <section class="sec top0">
+    <div class="wrap">
+      <div class="shophd">
+        <div><h2>Brix and friends, for real</h2><p class="lead">Hard-hat stickers, desk gear, site signs and tools with the crew on them.</p></div>
+        <a class="btn y" href="/shop">Visit the shop</a>
+      </div>
+      <div class="products">{PRODUCTS.filter((p) => p.feature).slice(0, 4).map((p) => <ProductCard p={p} />)}</div>
+    </div>
+  </section>
+
+  <section class="sec top0">
+    <div class="wrap toside">
+      <Character name="blocx" />
+      <div><h3>Run a team?</h3><p>See how Site Streak keeps every report on time, free to run, with ISO forms and a free pilot when you want them.</p></div>
+      <a class="btn ink" href="/">For companies</a>
+    </div>
+  </section>
+</Site>
+
+<script>
+  // "Copy the message": the only script on the page.
+  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => {
+    b.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(b.dataset.copy ?? '');
+        b.textContent = 'Copied';
+      } catch {
+        b.textContent = 'Press and hold the message to copy it';
+      }
+    });
+  });
+</script>
+
+<style>
+  .hero { padding: 24px 16px 48px; }
+  .hero-in { display: grid; gap: 28px; align-items: center; }
+  h1 { font-size: 40px; line-height: 1.03; margin: 12px 0 16px; font-weight: 900; }
+  h1 em { font-style: normal; color: var(--teal-shadow); }
+  .hero p { font-size: 18px; color: var(--muted); line-height: 1.5; margin: 0 0 24px; max-width: 560px; }
+  .stage { background: #fff; border: 2px solid var(--line); border-radius: 30px; padding: 20px 16px 26px; max-width: 460px; width: 100%; }
+  .chips { display: flex; gap: 8px; justify-content: space-between; margin-bottom: 12px; }
+  .chip { background: var(--cream); border: 2px solid var(--line); border-radius: 999px; padding: 6px 12px; font-weight: 900; font-size: 14px; }
+  .streak { color: var(--coral-shadow); }
+  .xp { color: var(--teal-shadow); }
+  .talk { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; }
+  .talk :global(.char) { width: 64px; height: 64px; flex: none; }
+  .bubble { background: #fff; border: 2px solid var(--line); border-radius: 18px; padding: 10px 14px; font-size: 15px; }
+  .path { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 10px 0; }
+  .node, .box { transform: translateX(var(--x)); }
+  .node { width: 70px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-weight: 900; color: #fff; position: relative; }
+  .node.done { background: var(--teal); box-shadow: 0 6px 0 var(--teal-shadow); }
+  .node.now { background: var(--yellow); color: var(--ink); box-shadow: 0 6px 0 var(--yellow-shadow); }
+  .node.next { background: var(--locked); color: var(--muted); box-shadow: 0 6px 0 #C9C2B3; }
+  .node .lbl { position: absolute; left: 84px; white-space: nowrap; color: var(--ink); font-size: 14px; text-align: left; }
+  .node .lbl small { display: block; color: var(--muted); font-size: 12px; }
+  .box { width: 56px; height: 44px; border-radius: 12px; background: #F2C46B; border: 3px solid var(--ink); position: relative; margin-top: 8px; }
+  .box::before { content: ''; position: absolute; left: 16px; right: 16px; top: -11px; height: 10px; border: 3px solid var(--ink); border-bottom: 0; border-radius: 8px 8px 0 0; }
+
+  .cast { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .castc { background: #fff; border: 2px solid var(--line); border-radius: 22px; padding: 12px 10px 14px; text-align: center; position: relative; }
+  .castc :global(.char) { width: 72px; height: 72px; }
+  .castc b { display: block; font-size: 16px; }
+  .castc span { display: block; font-size: 13px; color: var(--muted); line-height: 1.35; margin-top: 2px; }
+  .castc .won { position: absolute; top: 8px; right: 8px; background: var(--coral); color: #fff; font-size: 11px; padding: 2px 7px; border-radius: 999px; font-weight: 900; margin: 0; }
+
+  .boxes { display: flex; gap: 12px; align-items: end; padding-top: 12px; }
+  .lbox { width: 56px; height: 44px; border-radius: 12px; border: 3px solid var(--ink); position: relative; }
+  .lbox::before { content: ''; position: absolute; left: 15px; right: 15px; top: -11px; height: 10px; border: 3px solid var(--ink); border-bottom: 0; border-radius: 8px 8px 0 0; }
+  .lbox.g { background: #F2C46B; } .lbox.s { background: #D8DDE3; } .lbox.b { background: #D9A070; }
+  .card h3 { margin-top: 12px; }
+  .big { font-size: 40px; font-weight: 900; }
+
+  .ask { background: var(--yellow); border-radius: 32px; box-shadow: 0 6px 0 var(--yellow-shadow); padding: 28px 20px; }
+  .ask .lead { color: var(--ink); }
+  .msg { background: #fff; border-radius: 20px; padding: 16px 18px; font-size: 16px; line-height: 1.5; max-width: 620px; margin-bottom: 18px; border: 2px solid var(--yellow-shadow); }
+  .small { font-size: 13px; margin: 12px 0 0; }
+
+  .shophd { display: flex; flex-wrap: wrap; gap: 12px 24px; justify-content: space-between; align-items: end; margin-bottom: 18px; }
+  .shophd .lead { margin: 0; }
+
+  @media (min-width: 761px) {
+    .hero { padding: 36px 28px 64px; }
+    .hero-in { grid-template-columns: 1.15fr .85fr; }
+    h1 { font-size: 56px; }
+    .hero p { font-size: 19px; }
+    .stage { justify-self: end; }
+    .cast { grid-template-columns: repeat(5, 1fr); }
+    .ask { padding: 40px 36px; }
+  }
+  @media (min-width: 1400px) {
+    h1 { font-size: 66px; }
+    .hero p { font-size: 21px; }
+    .castc :global(.char) { width: 88px; height: 88px; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .node.now { animation: nodebob 2.4s ease-in-out infinite; }
+    @keyframes nodebob { 0%, 100% { transform: translateX(var(--x)) translateY(0); } 50% { transform: translateX(var(--x)) translateY(-6px); } }
+  }
+</style>

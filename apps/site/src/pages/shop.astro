@@ -1,0 +1,73 @@
+---
+// The shop (crew side, docs/PLAN.md item 16). Nothing is on sale yet: no checkout, prices or shop
+// terms until the payment provider is decided, so items show their status and people can ask to hear when it opens.
+import Site from '../layouts/Site.astro';
+import ProductCard from '../components/ProductCard.astro';
+import Todo from '../components/Todo.astro';
+import { EMAIL } from '../site.config';
+import { CATS, PRODUCTS } from '../shop';
+
+const cats = CATS.filter(([k]) => k !== 'all');
+const notify = `mailto:${EMAIL}?subject=${encodeURIComponent('Tell me when the shop opens')}&body=${encodeURIComponent('Items I’d buy:\n')}`;
+---
+<Site
+  side="crew"
+  title="The Site Streak shop · Brix and friends for the site"
+  description="Hard-hat stickers, desk gear, site signs and hand tools with Brix and the crew on them. Coming soon."
+>
+  <section class="sec hero">
+    <div class="wrap hero-in">
+      <div>
+        <span class="pill white">The Site Streak shop</span>
+        <h1>Brix and friends, for the site and the site office.</h1>
+        <p class="lead">Every item does a real job on site or on the desk. Stickers for hard hats, phone holders, safety and directional signs, and small hand tools, with the crew on them.</p>
+      </div>
+      <div class="opening">
+        <b>Opening soon</b>
+        <span>Stickers first, then a pre-order for the Brix phone and pen holder.</span>
+        <a class="btn y" href={notify}>Tell me when it opens</a>
+      </div>
+    </div>
+    <div class="wrap"><p><Todo>Shop not open: checkout, prices, and shop terms and returns to set with the payment provider (PLAN.md item 16)</Todo></p></div>
+    <nav class="wrap filters" aria-label="Shop sections">
+      {cats.map(([k, n]) => <a href={`#${k}`}>{n}</a>)}
+    </nav>
+  </section>
+
+  {cats.map(([k, n]) => (
+    <section class="sec top0" id={k}>
+      <div class="wrap">
+        <h2>{n}</h2>
+        <div class="products">{PRODUCTS.filter((p) => p.cat === k).map((p) => <ProductCard p={p} />)}</div>
+      </div>
+    </section>
+  ))}
+
+  <section class="sec top0">
+    <div class="wrap grid3">
+      <div class="card"><h3>For your company</h3><p>Site packs for a new project, stickers for every new starter, and an engraved trophy for each month’s Diamond Cup, bought on the company account.</p></div>
+      <div class="card"><h3>Signs that meet the standard</h3><p>Safety signs will follow AS/NZS 1319: the standard colours, shapes and symbols, with the character beside them, never in place of them. Add your company logo on any sign.</p></div>
+      <div class="card"><h3>Made to last on site</h3><p>Reflective, weatherproof stickers. Signs on aluminium composite or corflute. Tools you’d actually use, not just look at.</p></div>
+    </div>
+  </section>
+</Site>
+
+<style>
+  .hero { padding-bottom: 24px; }
+  .hero-in { display: grid; gap: 20px; align-items: end; }
+  h1 { font-size: 38px; line-height: 1.04; margin: 12px 0 10px; font-weight: 900; max-width: 820px; }
+  .hero .lead { margin-bottom: 0; }
+  .opening { background: #fff; border: 2px solid var(--line); border-radius: 22px; padding: 18px; display: grid; gap: 8px; max-width: 360px; }
+  .opening b { font-size: 19px; }
+  .opening span { color: var(--muted); font-size: 15px; line-height: 1.45; }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 8px; }
+  .filters a { min-height: 44px; display: inline-flex; align-items: center; border-radius: 999px; border: 2px solid var(--line); background: #fff; font-weight: 900; font-size: 14px; padding: 0 16px; text-decoration: none; }
+  .filters a:hover { background: var(--ink); color: var(--cream); border-color: var(--ink); }
+  .sec h2 { font-size: 24px; margin-bottom: 14px; }
+  .grid3 { align-items: stretch; }
+  @media (min-width: 761px) {
+    .hero-in { grid-template-columns: 1fr auto; }
+    h1 { font-size: 48px; }
+  }
+  @media (min-width: 1400px) { h1 { font-size: 58px; } }
+</style>

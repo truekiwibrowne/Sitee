@@ -130,7 +130,7 @@
     },
     {
       "site": "sitestreak",
-      "public": "apps/site/public",
+      "public": "apps/site/coming-soon",
       "ignore": [
         "firebase.json",
         "**/.*",

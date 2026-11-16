@@ -1,0 +1,8 @@
+---
+// One of the cast as an inline SVG with its ground shadow.
+import { ART, FACE, type CharacterKey } from '../characters';
+interface Props { name: CharacterKey; class?: string; size?: number }
+const { name, class: cls = '', size } = Astro.props;
+const style = size ? `width:${size}px;height:${size}px` : undefined;
+---
+<svg viewBox="0 0 120 120" class={`char ${cls}`} style={style} aria-hidden="true" set:html={`<ellipse cx="60" cy="114" rx="34" ry="5" fill="#24324A" opacity=".12"/>${ART[name]}${FACE}`} />

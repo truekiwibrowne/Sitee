@@ -6,6 +6,7 @@
     "packages/shared",
     "apps/web",
     "apps/ops",
+    "apps/site",
     "functions",
     "tests/rules",
     "tests/functions"
@@ -28,7 +29,9 @@
     "deploy:all": "npm run build && firebase deploy --project sitee-eeac7",
     "dev:ops": "npm run build -w packages/shared && npm run dev -w apps/ops",
     "deploy:ops": "npm run build -w packages/shared && npm run build -w apps/ops && firebase deploy --project sitee-eeac7 --only hosting:sitee-ops",
-    "deploy:site": "firebase deploy --project sitee-eeac7 --only hosting:sitestreak"
+    "deploy:site": "firebase deploy --project sitee-eeac7 --only hosting:sitestreak",
+    "dev:site": "npm run dev -w apps/site",
+    "preview:site": "npm run build -w apps/site && firebase hosting:channel:deploy preview --config firebase.site-preview.json --project sitee-eeac7 --only sitestreak --expires 30d"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -1,0 +1,16 @@
+---
+// One shop item. Nothing is on sale yet, so each shows its status instead of a buy button.
+import { CATNAME, PRODUCT_ART, type Product } from '../shop';
+interface Props { p: Product }
+const { p } = Astro.props;
+const status = p.tag === 'Idea' ? { st: 'plan', label: 'Idea' } : p.tag === 'Pre-order' ? { st: 'soon', label: 'Pre-order first' } : { st: 'plan', label: 'Coming soon' };
+---
+<div class="prod">
+  <div class="art" style={`background:${p.bg}`}><svg viewBox="0 0 160 120" aria-hidden="true" set:html={PRODUCT_ART[p.art]} /></div>
+  <div class="bd">
+    <span class="cat">{CATNAME[p.cat]}</span>
+    <h3>{p.name}</h3>
+    <p>{p.note}</p>
+    <div class="buy"><span class={`st ${status.st}`}>{status.label}</span></div>
+  </div>
+</div>

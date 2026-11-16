@@ -1,0 +1,96 @@
+---
+// Every page: search and share details in <head>, the nav with the "For companies | For crews" switch, the footer.
+import '../styles/site.css';
+import Character from '../components/Character.astro';
+import { APP, EMAIL, PAGES, SITE_NAME } from '../site.config';
+
+interface Props {
+  title: string; // shown in the browser tab and as the search result's headline (keep under ~60 characters)
+  description: string; // the search result's summary (keep under ~155 characters)
+  side: 'company' | 'crew';
+}
+const { title, description, side } = Astro.props;
+const path = Astro.url.pathname.replace(/\/$/, '') || '/';
+const canonical = new URL(path, Astro.site).href;
+const ogImage = new URL('/og-image.png', Astro.site).href;
+const dark = side === 'company';
+
+const ready = (href: string) => PAGES.find((p) => p.href === href)?.ready;
+const cur = (href: string) => (path === href ? 'page' : undefined);
+
+const org = {
+  '@context': 'https://schema.org',
+  '@type': 'Organization',
+  name: SITE_NAME,
+  url: 'https://sitestreak.app/',
+  logo: 'https://sitestreak.app/logo.png',
+  email: EMAIL,
+};
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{title}</title>
+  <meta name="description" content={description}>
+  <link rel="canonical" href={canonical}>
+  <meta name="theme-color" content={dark ? '#1A2436' : '#FFF7E8'}>
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon-48.png" type="image/png" sizes="48x48">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preload" href="/fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content={SITE_NAME}>
+  <meta property="og:url" content={canonical}>
+  <meta property="og:title" content={title}>
+  <meta property="og:description" content={description}>
+  <meta property="og:image" content={ogImage}>
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Brix, a brick in a yellow hard hat holding a level and a hammer, next to the words: Daily site reports your crew actually keeps up with.">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json" set:html={JSON.stringify(org)} />
+</head>
+<body class={side}>
+  <a class="skip" href="#main">Skip to content</a>
+  <nav class:list={['nav', { dark }]} aria-label="Main">
+    <a class="logo" href="/"><Character name="brix" /><span>{SITE_NAME}</span></a>
+    {ready('/crews') && (
+      <div class="side" role="group" aria-label="Which side">
+        <a href="/" aria-current={side === 'company' ? 'true' : undefined}>For companies</a>
+        <a href="/crews" aria-current={side === 'crew' ? 'true' : undefined}>For crews</a>
+      </div>
+    )}
+    <div class="links">
+      {PAGES.slice(2).filter((p) => p.ready).map((p) => <a class="wide" href={p.href} aria-current={cur(p.href)}>{p.label}</a>)}
+      <a class="wide" href={APP}>Sign in</a>
+      <details class="menu">
+        <summary>Menu</summary>
+        <div class="menu-list">
+          {PAGES.filter((p) => p.ready).map((p) => <a href={p.href} aria-current={cur(p.href)}>{p.label}</a>)}
+          <a href={APP}>Sign in</a>
+        </div>
+      </details>
+      {side === 'company'
+        ? <a class="btn y sm" href="/#pilot">Free pilot</a>
+        : <a class="btn y sm" href={APP}>Try the demo</a>}
+    </div>
+  </nav>
+  <main id="main"><slot /></main>
+  <footer class:list={['foot', { dark }]}>
+    <a class="logo" href="/"><Character name="brix" /><span>{SITE_NAME}</span></a>
+    <span class="spacer"></span>
+    {PAGES.filter((p) => p.ready).map((p) => <a href={p.href}>{p.label}</a>)}
+    <a href={APP}>Try the demo</a>
+    <a href={APP}>Sign in</a>
+    <a href={`mailto:${EMAIL}`}>{EMAIL}</a>
+    <a class="legal" href={`${APP}/privacy`}>Privacy policy</a>
+    <a class="legal" href={`${APP}/terms`}>Terms of use</a>
+    <small>© 2026 {SITE_NAME}. Original art and characters.</small>
+  </footer>
+  <!-- Cloudflare Web Analytics: cookie-free visit counts for the back-of-house Website page -->
+  <script is:inline type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "29faa96648b44857a0901e6f3f646b11"}'></script>
+</body>
+</html>

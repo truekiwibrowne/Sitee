@@ -1,0 +1,93 @@
+---
+// Pricing (company side): what's included, and a way to ask for a custom price. No prices or amounts
+// anywhere on the site (decided 16 Nov 2026): they depend on the company's region and team.
+import Site from '../layouts/Site.astro';
+import { APP, PRICE_MAIL } from '../site.config';
+import { ADD_ONS, FREE, PACKS, addOnName } from '../pricing';
+
+---
+<Site
+  side="company"
+  title="Pricing · Ask us for a custom price · Site Streak"
+  description="Pricing depends on your region and team, so every company gets its own price. See what's included and ask us for a custom price."
+>
+  <section class="sec">
+    <div class="wrap">
+      <h1>Ask us for a custom price.</h1>
+      <p class="lead">Pricing depends on your region and your team, so every company gets its own price. Start with the basics, add the features you need, and tell us where you work: we’ll send you a price.</p>
+      <a class="btn y" href={PRICE_MAIL}>Ask for a price</a>
+    </div>
+  </section>
+
+  <section class="sec top0">
+    <div class="wrap grid2 free-row">
+      <div class="card free">
+        <span class="pill grey">The basics</span>
+        <h2>Run it with your whole company</h2>
+        <ul class="ticks">{FREE.map((f) => <li>{f}</li>)}</ul>
+        <a class="btn ghost" href={APP}>Start free</a>
+      </div>
+      <div class="card pilot">
+        <span class="pill teal">Free pilot</span>
+        <h2>Try everything on one site</h2>
+        <p>For 30 days we switch on every add-on for one site, set it up from your own forms and invite your crew. Then keep what you need.</p>
+        <a class="btn t" href="/#pilot">Start a free pilot</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec top0" id="add-ons">
+    <div class="wrap">
+      <h2>Add-ons</h2>
+      <p class="lead">Add the features your company needs, one at a time.</p>
+      <div class="grid4 addons">
+        {ADD_ONS.map((a) => (
+          <div class="card addon">
+            <h3>{a.name}</h3>
+            <p>{a.what}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="sec top0" id="packs">
+    <div class="wrap">
+      <h2>Packs</h2>
+      <p class="lead">Several add-ons together.</p>
+      <div class="grid3 packs">
+        {PACKS.map((p) => (
+          <div class:list={['card', 'pack', { best: p.tag }]}>
+            {p.tag && <span class="pill teal">{p.tag}</span>}
+            <h3>{p.name}</h3>
+            <p>{p.note}</p>
+            <ul class="ticks">{p.includes.map((id) => <li>{addOnName(id)}</li>)}</ul>
+            <a class:list={['btn', p.tag ? 't' : 'ghost']} href={PRICE_MAIL}>Ask for a price</a>
+          </div>
+        ))}
+      </div>
+      <p class="muted note">Pricing depends on your region and team. Ask us at any time.</p>
+    </div>
+  </section>
+</Site>
+
+<style>
+  h1 { font-size: 40px; line-height: 1.05; margin: 0 0 12px; font-weight: 900; }
+  .free-row, .addons, .packs { align-items: stretch; }
+  .card h2 { font-size: 24px; margin: 10px 0 6px; }
+  .card p { margin-bottom: 14px; }
+  .free { border: 3px solid var(--ink); display: flex; flex-direction: column; gap: 10px; align-items: start; }
+  .free h2 { margin: 0; }
+  .pilot { background: #E8F7F4; border-color: var(--teal); display: flex; flex-direction: column; align-items: start; }
+  .ticks { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; }
+  .ticks li { position: relative; padding-left: 30px; color: var(--muted); line-height: 1.45; font-size: 15px; }
+  .ticks li::before { content: '✓'; position: absolute; left: 0; top: 0; width: 22px; height: 22px; border-radius: 7px; background: var(--teal); color: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 900; }
+  .addon, .pack { display: flex; flex-direction: column; }
+  .addon p { flex: 1; }
+  .pack { gap: 6px; align-items: start; }
+  .pack .ticks { flex: 1; margin-top: 4px; }
+  .pack .btn { width: 100%; margin-top: 10px; }
+  .best { border: 3px solid var(--teal); box-shadow: 0 6px 0 var(--teal-shadow); }
+  @media (min-width: 761px) { h1 { font-size: 52px; } }
+  @media (min-width: 1400px) { h1 { font-size: 62px; } .ticks li { font-size: 16px; } }
+</style>

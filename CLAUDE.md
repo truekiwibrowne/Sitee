@@ -4,6 +4,7 @@ Gamified construction site-reporting PWA: Duolingo-style streaks, XP, leagues an
 
 ## Stack (don't substitute without asking)
 - React 18 + TypeScript + Vite PWA (vite-plugin-pwa), Tailwind, Framer Motion
+- Astro for the public website (`apps/site` only; static pages, no client JavaScript unless needed)
 - ExcelJS for the Excel templates (forms, bulk assigning): loaded on demand and kept out of the offline cache
 - Firebase: Hosting, Auth (email + password, Google), Firestore (offline persistence), Storage (photos), Functions v2 (TS, Node 22), scheduled functions, FCM, App Check
 - Firebase Emulator Suite for local dev and tests
@@ -17,7 +18,7 @@ Gamified construction site-reporting PWA: Duolingo-style streaks, XP, leagues an
 - All scheduled work goes in the one `hourlyTick` function (functions/src/daily.ts): daily task creation, streak checks, demo cleanup. Add to it rather than adding new schedules.
 
 ## Repo layout (npm workspaces)
-`apps/web` · `apps/ops` (back-of-house tool for the Site Streak team, docs/BACK_OF_HOUSE.md) · `apps/site` (the public website for sitestreak.app; for now a static "Coming soon" page, not a workspace; Hosting site `sitestreak`, sitestreak.web.app, `npm run deploy:site`) · `functions` · `packages/shared` (types, zod schemas, XP rules) · `firestore.rules` · `storage.rules` · `docs`
+`apps/web` · `apps/ops` (back-of-house tool for the Site Streak team, docs/BACK_OF_HOUSE.md) · `apps/site` (the public website for sitestreak.app, built with Astro; Hosting site `sitestreak`. Live it serves the static "Coming soon" page in `apps/site/coming-soon` (`npm run deploy:site`); the Astro site goes only to a hidden, noindex preview link (`npm run preview:site`) until it's ready, docs/PLAN.md item 12) · `functions` · `packages/shared` (types, zod schemas, XP rules) · `firestore.rules` · `storage.rules` · `docs`
 
 ## Structure and roles
 Company (org) → Projects → Zones. A project is one construction site (address, timezone); zones are areas within it. All data under `orgs/{orgId}/`.

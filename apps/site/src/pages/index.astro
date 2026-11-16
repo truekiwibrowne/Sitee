@@ -1,0 +1,333 @@
+---
+// The company side (home page): the manager's case, a free pilot, the demo, integrations, leaderboards, pricing.
+// From docs/mockups/website.html "Company side". Coral <Todo> notes mark what must be settled before going public.
+import Site from '../layouts/Site.astro';
+import Character from '../components/Character.astro';
+import Todo from '../components/Todo.astro';
+import { APP, EMAIL, PRICE_MAIL } from '../site.config';
+
+const pilotMail = `mailto:${EMAIL}?subject=${encodeURIComponent('Free pilot')}&body=${encodeURIComponent('Company:\nYour role:\nSites running now:\nBest number to reach you:\n')}`;
+const roles = [
+  { c: 'brix', role: 'Foreman', what: 'Send a daily report, open a lunchbox' },
+  { c: 'blocx', role: 'Site manager', what: 'Walk the site, review a report' },
+  { c: 'plank', role: 'Project manager', what: 'Report progress, see earned value' },
+  { c: 'cona', role: 'Admin', what: 'Build a form, assign it, see the dashboard' },
+] as const;
+// The starter forms and the clause each names (packages/shared/src/formLibrary.ts). Keep in step with that file.
+const standards = [
+  { std: 'ISO 9001', area: 'Quality', forms: [['Quality inspection', '§8.6'], ['Rebar hold point', '§8.6'], ['Weekly progress report', '§9.1.1']] },
+  { std: 'ISO 45001', area: 'Health & safety', forms: [['Toolbox talk', '§5.4'], ['Health & safety site inspection', '§9.1.1'], ['Daily site walk', '§9.1.1'], ['Leadership site visit', '§5.1']] },
+  { std: 'ISO 14001', area: 'Environment', forms: [['Environmental inspection', '§9.1.1']] },
+  { std: 'All three', area: 'Your management system', forms: [['Internal audit', '§9.2'], ['Monthly management review', '§9.3']] },
+];
+const tools = [
+  { name: 'Excel', st: 'now', label: 'Works now' },
+  { name: 'Procore', st: 'soon', label: 'Coming soon' },
+  { name: 'Microsoft 365', st: 'plan', label: 'Planned' },
+  { name: 'Google Sheets', st: 'plan', label: 'Planned' },
+  { name: 'Autodesk Construction Cloud', st: 'plan', label: 'Planned' },
+  { name: 'Zapier · Make · Power Automate', st: 'plan', label: 'Planned' },
+];
+---
+<Site
+  side="company"
+  title="Site Streak · Daily site reports, on time, on every project"
+  description="Daily reports, inspections and hold points done on time, with photos and a review. Free to run; add ISO forms and GPS when you need them."
+>
+  <section class="hero">
+    <div class="wrap hero-in">
+      <div>
+        <h1>Every site report. <span>On time.</span> On every project.</h1>
+        <p>Daily reports, inspections and hold points done on time, with photos and a review by the role above. Add ISO 9001, 14001 and 45001 forms and GPS when you need them. Site Streak makes the paperwork something your people want to keep up, so you stop chasing it.</p>
+        <div class="row">
+          <a class="btn y" href="#pilot">Start a free pilot on one site</a>
+          <a class="btn ghost" href="#play">Try the demo</a>
+        </div>
+        <p class="small">Works on any phone, offline on site. iPhone and Android apps coming.</p>
+      </div>
+      <div class="report" aria-label="Example of a reviewed daily site report">
+        <div class="hd"><b>Daily site report · Block A</b><span class="pill teal">Reviewed</span></div>
+        <div class="shot"><span>36.8485° S, 174.7633° E · 09:42 · 9 Nov</span></div>
+        <div class="rows">
+          <div><span>Labour on site</span><span>23</span></div>
+          <div><span>Weather</span><span>Light rain</span></div>
+          <div><span>Sent</span><span>16:12 · 1 h 48 m early</span></div>
+          <div><span>Review</span><span class="stars" aria-label="3 stars">★★★</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="proofbar">
+    <div class="wrap proof-in">
+      <div><b>96%</b><span>reports on time</span></div>
+      <div><b>0</b><span>missed hold points</span></div>
+      <div><b>4 min</b><span>median to send</span></div>
+      <div><b>0</b><span>reports chased by phone</span></div>
+    </div>
+    <p class="wrap todo-row"><Todo>Placeholder figures: replace with real pilot results (e.g. “8 weeks on two sites”)</Todo></p>
+  </div>
+
+  <section class="sec" id="iso">
+    <div class="wrap">
+      <span class="pill inkp">ISO forms add-on · ISO 9001 · 14001 · 45001</span>
+      <h2 class="iso-h">Your ISO system, kept up every day on site</h2>
+      <p class="lead">The ISO forms are built to what ISO 9001, 14001 and 45001 ask you to record, and each names the clause it supports, so the work your crew does each day becomes the evidence your management system needs. Working towards certification or keeping it, the records are already there when the auditor asks.</p>
+      <div class="grid4 stds">
+        {standards.map((s) => (
+          <div class="card std">
+            <span class="stdn">{s.std}</span><h3>{s.area}</h3>
+            <ul class="clauses">{s.forms.map(([f, c]) => <li><span>{f}</span><span class="cl">{c}</span></li>)}</ul>
+          </div>
+        ))}
+      </div>
+      <div class="grid2 iso-more">
+        <div>
+          <h3>Every record shows</h3>
+          <ul class="ticks">
+            <li>Who did it, and when: on time, early or late</li>
+            <li>When every photo was taken, and with GPS added, where</li>
+            <li>Who checked it, with their rating</li>
+            <li>Hold points checked by the role above</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Nothing gets skipped</h3>
+          <ul class="ticks">
+            <li>Inspections, audits and management reviews come round on schedule: set them once and they land on the right person’s list</li>
+            <li>Late or missing work shows the same day, not at the next audit</li>
+            <li>With your own forms added, build more and name the clause each one supports</li>
+          </ul>
+        </div>
+      </div>
+      <p class="muted note">Site Streak doesn’t certify you: an accredited certification body does that. The ISO forms are a starting point to match to your own management system. The free form templates are simpler and aren’t built for ISO. <a href="/pricing">See what’s included</a>.</p>
+    </div>
+  </section>
+
+  <section class="sec top0" id="pilot">
+    <div class="wrap pilot">
+      <span class="pill teal">Free pilot</span>
+      <h2>One site. 30 days. We set it up.</h2>
+      <p class="lead">You don’t have to rebuild your forms or train anyone. Send us what you use now and we do the rest, with every add-on switched on for the 30 days.</p>
+      <ol class="steps">
+        <li><span class="num">1</span><p><b>Send us your forms</b>Daily report, inspections, hold points: the PDFs or Word files you already use.</p></li>
+        <li><span class="num">2</span><p><b>We build them and invite your crew</b>Roles, sites and due times set up. Your crew join with a link.</p></li>
+        <li><span class="num">3</span><p><b>See the numbers</b>After 30 days: on time, late, missed, against what you had before. Keep it or walk away.</p></li>
+      </ol>
+      <p class="founding"><span class="pill coral">Founding companies</span> The first 20 companies keep their price for life. <Todo>Offer to confirm</Todo></p>
+      <div class="row">
+        <a class="btn t" href={pilotMail}>Ask for a pilot</a>
+        <span class="muted">or email <a href={`mailto:${EMAIL}`}>{EMAIL}</a></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec top0" id="play">
+    <div class="wrap">
+      <h2>Don’t take our word for it. Play a day on site.</h2>
+      <p class="lead">Pick a role and get a private copy of a demo company. No sign-up, no email. It deletes itself after 24 hours.</p>
+      <div class="pick">
+        {roles.map((r, i) => (
+          <a class="pickc" href={APP}>
+            <Character name={r.c} class={i === 0 ? 'hop' : ''} />
+            <b>{r.role}</b><span>{r.what}</span>
+            <span class="btn y sm">Play</span>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="sec top0">
+    <div class="wrap grid2 center">
+      <div>
+        <h2>Progress you can see</h2>
+        <p class="lead">Project managers give a weekly % per work package on the earned value form. You see each project against its plan, without another spreadsheet.</p>
+        <div class="isob"><span>ISO 21508 · Earned value</span></div>
+      </div>
+      <div class="card">
+        <b>Earned value · BCH Phase 2</b>
+        <svg viewBox="0 0 400 170" class="ev" role="img" aria-label="Chart: earned value at 84% against a plan of 86%">
+          <path d="M30 150H390M30 90H390M30 30H390" stroke="#EFE7D6" stroke-width="2"/>
+          <path d="M30 150L120 128L210 96L300 60L390 30" fill="none" stroke="#5A6478" stroke-width="3" stroke-dasharray="7 6"/>
+          <path d="M30 150L120 132L210 104L262 82" fill="none" stroke="#2BB3A3" stroke-width="4"/>
+          <circle cx="262" cy="82" r="6" fill="#2BB3A3" stroke="#17766C" stroke-width="2"/>
+          <text x="270" y="78" font-size="13" font-weight="900" fill="#24324A">84% · plan 86%</text>
+        </svg>
+        <p>Weekly % per work package from the project manager. Only the company admin sees it.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec top0">
+    <div class="wrap card fits">
+      <div class="grid2 center">
+        <div>
+          <span class="pill inkp">Integrations</span>
+          <h2>Fits the tools you already use</h2>
+          <p class="lead">Nobody types a report twice. With the connections add-on, each one goes on to where your company keeps it; with exporting, all of it comes out in formats anyone can open.</p>
+          <p><Todo>Report export isn’t built yet (PLAN.md item 13): build it before this goes public</Todo></p>
+          <a class="btn ink" href="/integrations">See every connection</a>
+        </div>
+        <ul class="toollist">
+          {tools.map((t) => <li><span>{t.name}</span><span class={`st ${t.st}`}>{t.label}</span></li>)}
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec top0">
+    <div class="wrap">
+      <h2>Leaderboards that run your sites for you</h2>
+      <p class="lead">The game is for the crew. What it tells you is for the office.</p>
+      <div class="grid2">
+        <div>
+          <div class="tv" aria-label="Example leaderboard on a site-office TV">
+            <div class="scr">
+              <b>BCH Phase 2 · This week</b>
+              <ol><li>Grace · Gold · 132 pts</li><li>Tama · Gold · 118 pts</li><li>Leilani · Silver · 104 pts</li><li>Sam · Silver · 97 pts</li></ol>
+              <span>Reports today: 14 of 15 · Next hold point 14:00</span>
+            </div>
+          </div>
+          <p class="muted note">On the site-office TV. Points are fair across roles: each person is scored on doing <i>their own</i> tasks well and on time.</p>
+        </div>
+        <div class="stack">
+          <div class="card"><h3>Your company’s leaderboard</h3><p>Weekly groups from Bronze to Diamond, a final at month end, trophies. Only your company sees it.</p></div>
+          <div class="card"><h3>Open leaderboards</h3><p>Switch them on and your people also play against other companies. Other companies only ever see a first name and a character, never a surname or your company’s name.</p></div>
+          <a class="btn ghost" href="/leaderboards">How the leaderboards work</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec top0">
+    <div class="wrap grid4">
+      <div class="card"><h3>Offline on site</h3><p>Reports and photos wait on the phone and send when there’s signal.</p></div>
+      <div class="card"><h3>Reviews up the ladder</h3><p>Foreman → site manager → project manager → construction manager.</p></div>
+      <div class="card"><h3>Forms</h3><p>Free templates for daily reports and toolbox talks. Add the ISO forms, or build your own for quality, H&amp;S, environmental and audits.</p></div>
+      <div class="card"><h3>Your data</h3><p>Your company’s data is yours, and we never sell it. Read the <a href={`${APP}/privacy`}>privacy policy</a>.</p></div>
+    </div>
+  </section>
+
+  <section class="sec top0" id="pricing">
+    <div class="wrap card pricebar">
+      <div>
+        <span class="pill teal">Pricing</span>
+        <h2>Ask us for a custom price.</h2>
+        <p class="lead">Start with the basics for your whole company, then add ISO forms, GPS, exporting, connections or office TVs when you need them. Pricing depends on your region and team, so ask us and we’ll send you a price.</p>
+      </div>
+      <div class="row">
+        <a class="btn ink" href={PRICE_MAIL}>Ask for a price</a>
+        <a class="btn ghost" href="/pricing">What’s included</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec top0">
+    <div class="wrap toside">
+      <Character name="brix" class="hop" />
+      <div><h3>Work on site?</h3><p>Meet Brix and the crew, see this week’s open leaderboards, and get your boss on Site Streak.</p></div>
+      <a class="btn y" href="/crews">For crews</a>
+    </div>
+  </section>
+</Site>
+
+<style>
+  .hero { background: var(--ink-2); color: var(--cream); padding: 20px 16px 48px; }
+  .hero-in { display: grid; gap: 28px; align-items: center; }
+  h1 { font-size: 38px; line-height: 1.04; margin: 0 0 16px; font-weight: 900; }
+  h1 span { color: var(--yellow); }
+  .hero p { font-size: 17px; color: var(--muted-dark); line-height: 1.5; margin: 0 0 24px; }
+  .hero p.small { font-size: 14px; margin: 16px 0 0; }
+  .report { background: #fff; color: var(--ink); border-radius: 22px; padding: 18px; box-shadow: 0 18px 40px rgba(0,0,0,.35); max-width: 420px; width: 100%; }
+  .report .hd { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; }
+  .shot { height: 130px; border-radius: 14px; background: linear-gradient(160deg, #9CB7C9 0%, #C9B79A 55%, #8C7B66 100%); position: relative; }
+  .shot span { position: absolute; left: 10px; bottom: 8px; background: rgba(15,23,38,.75); color: #fff; font-size: 11px; padding: 3px 8px; border-radius: 8px; }
+  .rows { margin-top: 12px; display: grid; gap: 8px; font-size: 14px; }
+  .rows div { display: flex; justify-content: space-between; border-bottom: 2px solid var(--line); padding-bottom: 6px; }
+  .rows div span:last-child { color: var(--muted); }
+  .stars { color: var(--yellow-shadow) !important; font-size: 18px; letter-spacing: 2px; }
+
+  .proofbar { background: #fff; border-bottom: 2px solid var(--line); }
+  .proof-in { display: grid; grid-template-columns: 1fr 1fr; }
+  .proof-in div { padding: 18px 16px; border-bottom: 2px solid var(--line); }
+  .proof-in div:nth-child(odd) { border-right: 2px solid var(--line); }
+  .proof-in b { display: block; font-size: 30px; font-weight: 900; }
+  .proof-in span { color: var(--muted); font-size: 14px; }
+  .todo-row { margin: 0 auto; padding: 10px 16px; }
+
+  .pilot { background: #fff; border: 3px solid var(--teal); border-radius: 24px; box-shadow: 0 6px 0 var(--teal-shadow); padding: 28px 18px; }
+  .pilot h2 { margin-top: 10px; }
+  .steps { list-style: none; margin: 0 0 24px; padding: 0; display: grid; gap: 16px; }
+  .steps li { display: grid; grid-template-columns: 36px 1fr; gap: 12px; align-items: start; }
+  .steps p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.45; }
+  .steps b { display: block; color: var(--ink); font-size: 17px; margin-bottom: 2px; }
+  .founding { margin: 0 0 18px; font-weight: 900; line-height: 1.8; }
+
+  .pick { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .pickc { background: #fff; border: 3px solid var(--line); border-radius: 24px; padding: 16px 12px 18px; text-align: center; box-shadow: 0 5px 0 var(--locked); text-decoration: none; display: flex; flex-direction: column; align-items: center; }
+  .pickc :global(.char) { width: 80px; height: 80px; }
+  .pickc b { display: block; font-size: 18px; }
+  .pickc span:not(.btn) { display: block; font-size: 14px; color: var(--muted); margin-top: 4px; flex: 1; }
+  .pickc .btn { margin-top: 12px; width: 100%; }
+  .pickc:active { transform: translateY(3px); box-shadow: none; }
+
+  .isob { display: flex; flex-wrap: wrap; gap: 10px; }
+  .isob span { border: 2px solid var(--ink); border-radius: 12px; padding: 8px 12px; font-weight: 900; font-size: 14px; background: #fff; }
+  .ev { width: 100%; margin-top: 10px; }
+  .pricebar { border: 3px solid var(--ink); display: grid; gap: 8px; padding: 26px 22px; }
+  .pricebar h2 { margin-top: 10px; }
+  .pricebar .lead { margin-bottom: 8px; }
+
+  .iso-h { margin-top: 10px; }
+  .stds { margin-bottom: 24px; align-items: stretch; }
+  .std { border-top: 6px solid var(--teal); }
+  .stdn { font-size: 13px; font-weight: 900; color: var(--teal-shadow); letter-spacing: .04em; text-transform: uppercase; }
+  .clauses { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+  .clauses li { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; color: var(--muted); border-bottom: 2px solid var(--line); padding-bottom: 6px; }
+  .clauses li:last-child { border-bottom: 0; padding-bottom: 0; }
+  .cl { color: var(--ink); font-weight: 900; white-space: nowrap; }
+  .iso-more h3 { margin: 0 0 8px; font-size: 19px; font-weight: 900; }
+  .ticks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .ticks li { position: relative; padding-left: 30px; color: var(--muted); line-height: 1.45; font-size: 15px; }
+  .ticks li::before { content: '✓'; position: absolute; left: 0; top: 0; width: 22px; height: 22px; border-radius: 7px; background: var(--teal); color: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 900; }
+  .card p + p, .card .ev + p { margin-top: 6px; font-size: 14px; }
+
+  .fits { padding: 24px 18px; border: 3px solid var(--ink); }
+  .fits h2 { margin-top: 10px; }
+  .toollist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .toollist li { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--paper); border: 2px solid var(--line); border-radius: 14px; padding: 10px 14px; font-size: 15px; }
+
+  .stack { display: grid; gap: 12px; justify-items: stretch; }
+  .stack .btn { justify-self: start; }
+
+
+  @media (min-width: 761px) {
+    .hero { padding: 36px 28px 64px; }
+    .hero-in { grid-template-columns: 1fr 1fr; }
+    h1 { font-size: 50px; }
+    .hero p { font-size: 19px; }
+    .report { justify-self: end; }
+    .proof-in { grid-template-columns: repeat(4, 1fr); }
+    .proof-in div { border-bottom: 0; border-right: 2px solid var(--line); padding: 20px 22px; }
+    .proof-in div:last-child { border-right: 0; }
+    .todo-row { padding: 10px 22px; }
+    .pilot { padding: 40px 36px; border-radius: 28px; }
+    .steps { grid-template-columns: repeat(3, 1fr); }
+    .pick { grid-template-columns: repeat(4, 1fr); }
+    .fits { padding: 32px; }
+    }
+  @media (min-width: 1400px) {
+    .hero { padding: 56px 28px 88px; }
+    .hero-in { gap: 64px; grid-template-columns: 1.3fr 1fr; }
+    h1 { font-size: 64px; }
+    .hero p { font-size: 21px; }
+    .report { max-width: 500px; }
+    .shot { height: 170px; }
+    .rows { font-size: 16px; }
+    .proof-in b { font-size: 38px; }
+    .proof-in span { font-size: 16px; }
+    .clauses li, .ticks li { font-size: 16px; }
+    .pickc :global(.char) { width: 104px; height: 104px; }
+  }
+</style>

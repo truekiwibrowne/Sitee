@@ -5,7 +5,7 @@ import globals from 'globals';
 
 export default tseslint.config(
   // apps/web/ios and android hold Capacitor's copies of the built web app.
-  { ignores: ['**/dist', 'functions/lib', '**/node_modules', 'docs', '.emulator-data', 'apps/web/ios', 'apps/web/android'] },
+  { ignores: ['**/dist', '**/.astro', 'functions/lib', '**/node_modules', 'docs', '.emulator-data', 'apps/web/ios', 'apps/web/android'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

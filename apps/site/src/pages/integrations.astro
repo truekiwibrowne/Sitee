@@ -1,0 +1,161 @@
+---
+// Integrations (company side): what comes in, what goes out, and the export promise.
+// Labels stay honest (docs/PLAN.md item 12): "Works now" only for what's built and tried for real.
+// Procore is built but stays "Coming soon" until it passes Procore's sandbox (docs/INTEGRATIONS.md).
+import Site from '../layouts/Site.astro';
+import Character from '../components/Character.astro';
+import Todo from '../components/Todo.astro';
+import { EMAIL } from '../site.config';
+
+type St = 'now' | 'soon' | 'plan';
+const LABEL: Record<St, string> = { now: 'Works now', soon: 'Coming soon', plan: 'Planned' };
+const comesIn: [string, St][] = [
+  ['Your forms, from Excel', 'now'],
+  ['Who does what, and when, from Excel', 'now'],
+  ['Earned value plans, from Excel', 'now'],
+  ['Projects and locations from Procore', 'soon'],
+  ['Budgets from Procore, for earned value', 'soon'],
+];
+const goesOut: [string, St][] = [
+  ['Forms, jobs and plans, back out to Excel', 'now'],
+  ['Procore Daily Log, with photos', 'soon'],
+  ['Every report to Excel or CSV', 'plan'],
+  ['Webhook: Zapier, Make, Power Automate', 'plan'],
+  ['SharePoint, Excel and Teams', 'plan'],
+];
+const tools: { name: string; who: string; st: St; items: string[] }[] = [
+  { name: 'Excel', who: 'Every company', st: 'now', items: ['<b>In:</b> forms, jobs for many people at once, earned value plans', '<b>Out:</b> any form, job list or plan as a spreadsheet', 'Next: every report, filtered by project and date'] },
+  { name: 'Procore', who: 'Most used by contractors', st: 'soon', items: ['<b>Out:</b> daily site reports to the Daily Log, with photos', '<b>In:</b> projects, locations as zones, budgets for earned value', 'Next: inspections and observations'] },
+  { name: 'Zapier, Make, Power Automate', who: 'Thousands of other programs', st: 'plan', items: ['<b>Out:</b> every report as it’s sent, with answers, review and photo links', 'Signed, so the receiver knows it came from you'] },
+  { name: 'Microsoft 365', who: 'SharePoint, Excel, Teams', st: 'plan', items: ['<b>Out:</b> a row per report in a SharePoint list or Excel table', 'A message in a Teams channel when a hold point is signed off', 'PDFs to a SharePoint folder'] },
+  { name: 'Google Workspace', who: 'Sheets and Drive', st: 'plan', items: ['<b>Out:</b> a row per report in a Google Sheet', 'PDFs and photos to a Drive folder'] },
+  { name: 'Smartsheet', who: 'Project teams', st: 'plan', items: ['<b>Out:</b> a row per report, one column per question, photos attached'] },
+  { name: 'Autodesk Construction Cloud', who: 'Autodesk Build', st: 'plan', items: ['<b>Out:</b> daily logs and inspections', '<b>In:</b> projects and locations'] },
+  { name: 'SafetyCulture', who: 'H&amp;S inspections', st: 'plan', items: ['<b>Out:</b> H&amp;S and quality inspections, with photos'] },
+];
+const exportsList: { st: St; h: string; p: string }[] = [
+  { st: 'now', h: 'Forms, jobs and plans', p: 'Your forms, who does what, and earned value plans, downloaded as Excel and brought back in.' },
+  { st: 'plan', h: 'Every report to Excel or CSV', p: 'Pick a project, a form and dates. One row per report: who, when, where, every answer, the review and its stars, links to the photos.' },
+  { st: 'plan', h: 'PDFs with your logo', p: 'Any report as a tidy PDF, ready to print, file or hand to a client. Or a whole month as one file.' },
+  { st: 'plan', h: 'Photos, by project', p: 'All of a project’s photos with their time and place stamps, in folders by date and zone.' },
+  { st: 'plan', h: 'Training records', p: 'Each person’s lessons, scores and sign-offs, for HR, audits and client reports.' },
+  { st: 'plan', h: 'Leaving? Take it all', p: 'One download of everything your company has, then we delete it. No lock-in.' },
+];
+const toolsMail = `mailto:${EMAIL}?subject=${encodeURIComponent('The tools we use')}&body=${encodeURIComponent('Company:\nTools we use (Procore, Autodesk, Microsoft 365, Google Workspace, Smartsheet, SafetyCulture, Fieldwire, Aconex, Excel only, something else):\n')}`;
+---
+<Site
+  side="company"
+  title="Integrations · Site Streak fits the tools you already use"
+  description="Site reports go on to Procore, Excel, SharePoint or anything Zapier reaches, and your data can be taken out at any time. What works now and what's coming."
+>
+  <section class="hero">
+    <div class="wrap">
+      <h1>Fits the tools you <span>already use.</span></h1>
+      <p>The game is how the work gets done on site. Where the reports end up is up to you: Procore, SharePoint, a spreadsheet, or anything Zapier can reach. And with exporting added, you can take all of it out whenever you want.</p>
+      <div class="flow">
+        <div class="col"><h2>Comes in</h2>{comesIn.map(([t, s]) => <div class="it">{t}<span class={`st ${s}`}>{LABEL[s]}</span></div>)}</div>
+        <div class="hub"><Character name="brix" class="hop" /><b>Site Streak</b><span>Reports, photos, reviews, training</span></div>
+        <div class="col"><h2>Goes out</h2>{goesOut.map(([t, s]) => <div class="it">{t}<span class={`st ${s}`}>{LABEL[s]}</span></div>)}</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="wrap">
+      <h2>Connections</h2>
+      <p class="lead">With the connections add-on, the company admin connects each one once, then picks per form where its reports go. Only your company’s data goes to your company’s own accounts.</p>
+      <div class="grid3 tools">
+        {tools.map((t) => (
+          <div class="tool">
+            <div class="top"><div><h3>{t.name}</h3><small set:html={t.who} /></div><span class={`st ${t.st}`}>{LABEL[t.st]}</span></div>
+            <ul>{t.items.map((i) => <li set:html={i} />)}</ul>
+          </div>
+        ))}
+        <div class="tool">
+          <div class="top"><div><h3>Something else?</h3><small>Fieldwire, Aconex, HammerTech…</small></div><a class="btn ghost sm" href={toolsMail}>Tell us</a></div>
+          <ul><li>Tell us what you use and it goes up our list.</li></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec top0">
+    <div class="wrap">
+      <h2>Exporting</h2>
+      <p class="lead">With the exporting add-on, take your reports out whenever you like, in formats anyone can open. <a href="/pricing">See what’s included</a>.</p>
+      <p><Todo>Report export isn’t built yet (PLAN.md item 13): build it before this goes public</Todo></p>
+      <div class="grid3">
+        {exportsList.map((e) => <div class="card exp"><span class={`st ${e.st}`}>{LABEL[e.st]}</span><h3>{e.h}</h3><p>{e.p}</p></div>)}
+      </div>
+    </div>
+  </section>
+
+  <section class="sec top0">
+    <div class="wrap grid2 center">
+      <div>
+        <h2>Sent, and you can see it</h2>
+        <p class="lead">Every report waits in a queue until the other program says it has it. If that program is down, Site Streak keeps trying for up to three days, and the admin sees each one: sent, waiting, or “Try again”. A retry never sends the same report twice.</p>
+      </div>
+      <div class="sendlog" aria-label="Example send log">
+        <b>Send log · Procore</b>
+        <div><span>Daily site report · Block A<small>Grace · today 16:12</small></span><span class="st now">Sent</span></div>
+        <div><span>Daily site report · Civil<small>Priya · today 16:40</small></span><span class="st now">Sent</span></div>
+        <div><span>Daily site report · Block B<small>Leilani · today 17:05 · Procore didn’t answer</small></span><span class="st soon">Retrying</span></div>
+        <small class="muted">Example names</small>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec top0">
+    <div class="wrap ask">
+      <h2>Which tools does your company use?</h2>
+      <p class="lead">Tell us and we’ll let you know when each connection is ready. It also tells us what to build next.</p>
+      <a class="btn y" href={toolsMail}>Email us your tools</a>
+    </div>
+  </section>
+</Site>
+
+<style>
+  .hero { background: var(--ink-2); color: var(--cream); padding: 24px 16px 48px; }
+  h1 { font-size: 38px; line-height: 1.04; margin: 0 0 16px; font-weight: 900; max-width: 780px; }
+  h1 span { color: var(--yellow); }
+  .hero p { font-size: 17px; color: var(--muted-dark); line-height: 1.5; margin: 0 0 28px; max-width: 780px; }
+  .flow { display: grid; gap: 18px; align-items: center; }
+  .col { display: grid; gap: 8px; }
+  .col h2 { margin: 0 0 4px; font-size: 14px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted-dark); }
+  .it { background: #2C3B57; border: 2px solid #3A4C6D; border-radius: 14px; padding: 10px 12px; display: flex; justify-content: space-between; gap: 8px; align-items: center; font-size: 15px; }
+  .hub { background: var(--cream); color: var(--ink); border-radius: 26px; padding: 18px 12px; text-align: center; box-shadow: 0 6px 0 var(--yellow-shadow); border: 3px solid var(--yellow); }
+  .hub :global(.char) { width: 70px; height: 70px; }
+  .hub b { display: block; font-size: 18px; }
+  .hub span { font-size: 13px; color: var(--muted); }
+
+  .tools { align-items: stretch; }
+  .tool { background: #fff; border: 2px solid var(--line); border-radius: 22px; padding: 18px; display: flex; flex-direction: column; gap: 8px; }
+  .top { display: flex; justify-content: space-between; align-items: start; gap: 10px; }
+  .tool h3 { margin: 0; font-size: 19px; font-weight: 900; }
+  .tool small { color: var(--muted); font-size: 13px; }
+  .tool ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 14.5px; line-height: 1.5; }
+  .tool ul :global(b) { color: var(--ink); }
+  .exp { display: flex; flex-direction: column; gap: 6px; align-items: start; height: 100%; }
+  .grid3 { align-items: stretch; }
+
+  .sendlog { background: #fff; border: 2px solid var(--line); border-radius: 22px; padding: 16px; display: grid; gap: 8px; font-size: 14px; }
+  .sendlog div { display: grid; grid-template-columns: 1fr auto; gap: 10px; border-bottom: 2px solid var(--line); padding-bottom: 8px; align-items: center; }
+  .sendlog div small { display: block; color: var(--muted); }
+
+  .ask { background: #fff; border: 3px solid var(--ink); border-radius: 28px; padding: 28px 20px; }
+
+  @media (min-width: 761px) {
+    .hero { padding: 40px 28px 64px; }
+    h1 { font-size: 50px; }
+    .hero p { font-size: 19px; }
+    .flow { grid-template-columns: 1fr 200px 1fr; }
+    .ask { padding: 36px; }
+  }
+  @media (min-width: 1400px) {
+    h1 { font-size: 62px; }
+    .hero p { font-size: 21px; }
+    .it { font-size: 16px; padding: 12px 14px; }
+    .tool ul { font-size: 16px; }
+  }
+</style>

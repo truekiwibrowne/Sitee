@@ -1,0 +1,114 @@
+---
+// Leaderboards (crew side). Company leaderboards are private, so they're shown with made-up names.
+// Open leaderboards: totals only on the website, never names (decided 10 Nov 2026, docs/PLAN.md item 12).
+// The reliability badge / "most reliable sites" idea is left out until it's approved (PLAN item 15).
+import Site from '../layouts/Site.astro';
+import Character from '../components/Character.astro';
+import LbRow from '../components/LbRow.astro';
+import Todo from '../components/Todo.astro';
+import { CHARACTER_INFO } from '../../../../packages/shared/src/characters';
+
+const picked = [['mixa', 23], ['brix', 19], ['cona', 14], ['tapey', 9]] as const;
+---
+<Site
+  side="crew"
+  title="Leaderboards · Site Streak"
+  description="Weekly leaderboards from Bronze to Diamond, fair across every role. Play inside your company, or against crews from other companies."
+>
+  <section class="sec">
+    <div class="wrap">
+      <h1>Leaderboards</h1>
+      <p class="lead">Two kinds. Your company’s leaderboard is private to your company. The open leaderboards let crews from different companies play each other, sharing only a first name and a character.</p>
+    </div>
+  </section>
+
+  <section class="sec top0">
+    <div class="wrap grid2">
+      <div class="stack">
+        <div>
+          <h2>Your company</h2>
+          <p class="muted sub">What your crew sees in the app, and on the office TV. Example names.</p>
+        </div>
+        <div class="lb">
+          <div class="hd"><b>Gold · Group 1</b><span class="pill y">3 days left</span></div>
+          <ol>
+            <LbRow rk={1} c="brix" name="Grace" pts="132" sub="Foreman · Block A" up />
+            <LbRow rk={2} c="mixa" name="Tama" pts="118" sub="Site manager" up />
+            <LbRow rk={3} c="cona" name="Leilani" pts="104" sub="Foreman · Block B" up />
+            <li class="cut">Top 3 move up to Diamond</li>
+            <LbRow rk={4} c="plank" name="Sam" pts="97" sub="Project manager" />
+            <LbRow rk={5} c="blocx" name="Priya" pts="91" sub="Foreman · Civil" />
+          </ol>
+        </div>
+        <div class="tv" aria-label="Example leaderboard on a site-office TV">
+          <div class="scr">
+            <b>BCH Phase 2 · This week</b>
+            <ol><li>Grace · Gold · 132 pts</li><li>Tama · Gold · 118 pts</li><li>Leilani · Silver · 104 pts</li><li>Sam · Silver · 97 pts</li></ol>
+            <span>Reports today: 14 of 15 · Next hold point 14:00</span>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Fair across every role</h3>
+          <p>Points are the XP you earned against what your own tasks that week could earn. A foreman with two tasks and a project manager with ten compete on how well they each do their own job.</p>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div>
+          <h2>Open leaderboards</h2>
+          <p class="muted sub">This week, across every company that plays.</p>
+        </div>
+        <div class="card">
+          <div class="tiers">
+            <div class="tier bronze"><b>842</b><span>Bronze</span></div>
+            <div class="tier silver"><b>516</b><span>Silver</span></div>
+            <div class="tier gold"><b>271</b><span>Gold</span></div>
+            <div class="tier diamond"><b>64</b><span>Diamond</span></div>
+          </div>
+          <p class="note">1,693 people · 41 companies · most picked: <b>Mixa</b></p>
+          <p class="note"><Todo>Example figures: replace with the real weekly totals</Todo></p>
+        </div>
+        <div class="card">
+          <h3>Most picked characters this week</h3>
+          <div class="picked">
+            {picked.map(([k, pct]) => <div><Character name={k} /><b>{CHARACTER_INFO[k].name}</b><span>{pct}%</span></div>)}
+          </div>
+          <p>The website shows totals only, never names. In the app, players see each other’s first name and character, nothing more.</p>
+        </div>
+        <div class="card">
+          <h3>How a week works</h3>
+          <ul class="how">
+            <li>Groups of up to 30, from Bronze to Diamond.</li>
+            <li>Sunday night the top 3 move up and the bottom 3 move down.</li>
+            <li>The last week of each month is the Diamond Cup: the top 3 in each Diamond group win a trophy.</li>
+            <li>Your company switches the open leaderboards on. Other companies never see your surname or your company’s name.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec top0">
+    <div class="wrap toside">
+      <Character name="cona" />
+      <div><h3>Want your crew on the board?</h3><p>Site Streak is run by your company. Send your boss a ready-made message, or try the demo first.</p></div>
+      <a class="btn y" href="/crews#ask">Get your crew on it</a>
+    </div>
+  </section>
+</Site>
+
+<style>
+  h1 { font-size: 40px; line-height: 1.05; margin: 0 0 10px; font-weight: 900; }
+  .sec h2 { font-size: 24px; margin: 0 0 4px; }
+  .sub { margin: 0; }
+  .stack { display: grid; gap: 16px; }
+  .pill.y { background: var(--yellow); }
+  .picked { display: flex; flex-wrap: wrap; gap: 16px; margin: 10px 0; }
+  .picked div { text-align: center; }
+  .picked :global(.char) { width: 56px; height: 56px; display: block; margin: 0 auto; }
+  .picked b { display: block; font-size: 13px; }
+  .picked span { font-size: 12px; color: var(--muted); }
+  .how { margin: 0; padding-left: 18px; color: var(--muted); line-height: 1.55; font-size: 15px; }
+  @media (min-width: 761px) { h1 { font-size: 52px; } }
+  @media (min-width: 1400px) { h1 { font-size: 62px; } .how { font-size: 16px; } }
+</style>
