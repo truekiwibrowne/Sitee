@@ -20,7 +20,16 @@ export const resendKey = process.env.MAIL_FROM ? defineSecret('RESEND_API_KEY') 
 /** Spread into a function's options when it sends email. */
 export const withMail = resendKey ? { secrets: [resendKey] } : {};
 
-export type Mail = { to: string; subject: string; text: string; /** Resend sends one email per key, so a retry can't double up. */ idempotencyKey: string };
+export type Mail = {
+  to: string;
+  subject: string;
+  /** Always sent: some people read plain text only. */
+  text: string;
+  /** The branded version most mail apps show. */
+  html?: string;
+  /** Resend sends one email per key, so a retry can't double up. */
+  idempotencyKey: string;
+};
 export type MailResult = { status: 'sent' | 'failed' | 'skipped'; detail: string | null };
 export type Mailer = (mail: Mail) => Promise<MailResult>;
 
@@ -38,6 +47,7 @@ export const resendMailer: Mailer = async (mail) => {
         to: [mail.to],
         subject: mail.subject,
         text: mail.text,
+        ...(mail.html ? { html: mail.html } : {}),
         ...(process.env.MAIL_REPLY_TO ? { reply_to: process.env.MAIL_REPLY_TO } : {}),
       }),
     });
@@ -51,15 +61,74 @@ export const resendMailer: Mailer = async (mail) => {
   }
 };
 
-const EXCERPT = 300;
+// Branded emails: plain text plus HTML in the app's colours, with Brix. Email apps are fussy, so
+// the HTML is tables and inline styles only, no web fonts needed (Nunito where the reader has it),
+// and no images except the logo. Anything a person wrote is escaped.
 
-/** The email for a reply to a support ticket. Plain text: it reads fine everywhere. */
-export function ticketReplyEmail(ticket: { name: string; message: string }, reply: string) {
+/** Where the app lives, for the button in replies. Change with the app's own address. */
+export const APP_URL = 'https://sitee-eeac7.web.app';
+/** Brix, on the website (kept in apps/site/coming-soon and apps/site/public). */
+const LOGO_URL = 'https://sitestreak.app/logo.png';
+const C = { bg: '#FFF7E8', ink: '#24324A', muted: '#5A6478', yellow: '#FFC93C', yellowShadow: '#D69E00', coral: '#FF7A59', line: '#E6E1D6', white: '#FFFFFF' };
+const FONT = "font-family:Nunito,'Segoe UI',Helvetica,Arial,sans-serif;";
+
+export function escapeHtml(s: string) {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+/** Escaped, with line breaks kept. */
+const para = (s: string) => escapeHtml(s).replace(/\r?\n/g, '<br>');
+const p = (inner: string, style = '') => `<p style="margin:0 0 16px;${FONT}font-size:16px;line-height:24px;font-weight:600;color:${C.ink};${style}">${inner}</p>`;
+
+function button(href: string, label: string) {
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 20px;"><tr><td style="background:${C.yellow};border-radius:14px;border-bottom:4px solid ${C.yellowShadow};"><a href="${escapeHtml(href)}" style="display:inline-block;padding:12px 22px;${FONT}font-size:16px;font-weight:900;color:${C.ink};text-decoration:none;">${escapeHtml(label)}</a></td></tr></table>`;
+}
+
+/** What they wrote, in a cream box with a yellow edge. */
+function quote(label: string, text: string) {
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px;"><tr><td style="background:${C.bg};border-left:4px solid ${C.yellow};border-radius:10px;padding:12px 14px;${FONT}font-size:15px;line-height:22px;color:${C.ink};"><div style="font-weight:800;color:${C.muted};font-size:13px;margin-bottom:4px;">${escapeHtml(label)}</div><div style="font-weight:600;">${para(text)}</div></td></tr></table>`;
+}
+
+function layout(o: { title: string; preheader: string; body: string; footer: string }) {
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${escapeHtml(o.title)}</title></head>
+<body style="margin:0;padding:0;background:${C.bg};">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:${C.bg};">${escapeHtml(o.preheader)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${C.bg};"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+<tr><td style="padding:0 4px 14px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td><img src="${LOGO_URL}" width="44" height="44" alt="" style="display:block;border:0;border-radius:12px;"></td>
+<td style="padding-left:10px;${FONT}font-size:21px;font-weight:900;color:${C.ink};">Site Streak</td>
+</tr></table></td></tr>
+<tr><td style="background:${C.white};border:2px solid ${C.line};border-bottom-width:5px;border-radius:20px;padding:24px 22px 8px;">${o.body}</td></tr>
+<tr><td style="padding:16px 8px 0;${FONT}font-size:12px;line-height:18px;font-weight:600;color:${C.muted};text-align:center;">${o.footer}</td></tr>
+</table></td></tr></table>
+</body></html>`;
+}
+
+const EXCERPT = 300;
+const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n).trimEnd()}…` : s);
+
+/** The email for a reply to a support ticket. */
+export function ticketReplyEmail(ticket: { name: string; message: string }, reply: string, appUrl = APP_URL) {
   const first = ticket.name.trim().split(/\s+/)[0] || 'there';
-  const asked = ticket.message.length > EXCERPT ? `${ticket.message.slice(0, EXCERPT).trimEnd()}…` : ticket.message;
+  const asked = cut(ticket.message, EXCERPT);
+  const subject = 'Site Streak: a reply about the problem you reported';
   return {
-    subject: 'Site Streak: a reply about the problem you reported',
-    text: [`Hi ${first},`, reply, 'The Site Streak team', `You reported:\n“${asked}”`, 'You can also read this in the Site Streak app, on Me → Help.'].join('\n\n'),
+    subject,
+    text: [`Hi ${first},`, reply, 'The Site Streak team', `You reported:\n“${asked}”`, `You can also read this in the Site Streak app, on Me → Help: ${appUrl}`].join('\n\n'),
+    html: layout({
+      title: subject,
+      preheader: cut(reply.replace(/\s+/g, ' '), 120),
+      body: [
+        p(`Hi ${escapeHtml(first)},`),
+        p(para(reply)),
+        p('The Site Streak team', `font-weight:800;`),
+        quote('You reported', asked),
+        p('You can also read this in the app, on <b>Me → Help</b>.', `color:${C.muted};font-size:15px;`),
+        button(appUrl, 'Open Site Streak'),
+      ].join(''),
+      footer: 'You’re getting this because you asked for help in Site Streak. Reply to this email if you want to tell us more.<br>Site Streak · <a href="https://sitestreak.app" style="color:' + C.muted + ';">sitestreak.app</a>',
+    }),
   };
 }
 
@@ -67,8 +136,9 @@ const SEVERITY_SHORT = { blocking: 'Blocking', annoying: 'Annoying', idea: 'Idea
 
 /**
  * The heads-up to our own support inbox about a new ticket. Just enough to see what it is:
- * no email address or device details (they're in the back-of-house tool, which is where we reply,
- * so the reply is kept with the ticket and emailed from there).
+ * no email address or device details. It starts with the link to the ticket, because replying to
+ * this email only reaches our own inbox: replies go from the back-of-house tool, which keeps
+ * them with the ticket and emails them to the person.
  */
 export function newTicketEmail(
   id: string,
@@ -78,14 +148,35 @@ export function newTicketEmail(
   const who = t.name.trim() || 'Someone';
   const demo = t.orgId?.startsWith('demo-') === true;
   const where = [t.roleLabel, demo ? 'demo' : t.orgName ?? 'not in a company yet'].filter(Boolean).join(', ');
-  const asked = t.message.length > 1000 ? `${t.message.slice(0, 1000).trimEnd()}…` : t.message;
+  const asked = cut(t.message, 1000);
+  const link = `${opsUrl}/tickets/${id}`;
+  const subject = `Help request (${SEVERITY_SHORT[t.severity]}): ${who.split(/\s+/)[0]}${demo ? ', demo' : t.orgName ? `, ${t.orgName}` : ''}`;
+  const details: [string, string][] = [
+    ['How bad', t.severityLabel],
+    ['Screen', t.screen || 'not known'],
+    ['Screenshot', t.screenshot ? 'yes, in the tool' : 'no'],
+  ];
   return {
-    subject: `Help request (${SEVERITY_SHORT[t.severity]}): ${who.split(/\s+/)[0]}${demo ? ', demo' : t.orgName ? `, ${t.orgName}` : ''}`,
+    subject,
     text: [
+      `Don't reply to this email: it only comes back to our own inbox. Reply in back-of-house, so it's saved on the ticket and emailed to them:\n${link}`,
       `${who} (${where}) asked for help:`,
       `“${asked}”`,
-      [`How bad: ${t.severityLabel}`, `Screen: ${t.screen || 'not known'}`, `Screenshot: ${t.screenshot ? 'yes, in the tool' : 'no'}`].join('\n'),
-      `Reply in the back-of-house tool, so it's kept with the ticket and emailed to them:\n${opsUrl}/tickets/${id}`,
+      details.map(([k, v]) => `${k}: ${v}`).join('\n'),
     ].join('\n\n'),
+    html: layout({
+      title: subject,
+      preheader: `${who}: ${cut(t.message.replace(/\s+/g, ' '), 100)}`,
+      body: [
+        `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 18px;"><tr><td style="background:${C.bg};border:2px dashed ${C.coral};border-radius:12px;padding:10px 14px;${FONT}font-size:14px;line-height:20px;font-weight:700;color:${C.ink};"><b>Don’t reply to this email.</b> It only comes back to our own inbox. Reply in back-of-house, so it’s saved on the ticket and emailed to them.</td></tr></table>`,
+        button(link, 'Open the ticket and reply'),
+        p(`<b>${escapeHtml(who)}</b> <span style="color:${C.muted};">(${escapeHtml(where)})</span> asked for help:`, 'margin-bottom:10px;'),
+        quote('They wrote', asked),
+        `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px;">${details
+          .map(([k, v]) => `<tr><td style="padding:2px 14px 2px 0;${FONT}font-size:14px;font-weight:800;color:${C.muted};vertical-align:top;">${escapeHtml(k)}</td><td style="padding:2px 0;${FONT}font-size:14px;font-weight:700;color:${C.ink};">${escapeHtml(v)}</td></tr>`)
+          .join('')}</table>`,
+      ].join(''),
+      footer: 'Sent to the Site Streak support inbox for each new help request (up to 20 a day).',
+    }),
   };
 }
