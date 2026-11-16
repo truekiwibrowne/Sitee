@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto';
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
-import { MAX_TVS, paths, TV_CODE_MINUTES, tvPairingSchema, type Display } from '@site-streak/shared';
+import { isDocId, MAX_TVS, paths, TV_CODE_MINUTES, tvPairingSchema, type Display } from '@site-streak/shared';
 import { requireAdmin } from './admin.js';
 
 // Pairing office TVs (docs/DASHBOARD.md). The TV opens /tv, signs in anonymously and asks for
@@ -92,9 +92,10 @@ export async function pairTvFor(admin: { uid: string; orgId: string }, data: Rec
 
 /** The admin unpairs a TV: it loses access at once and goes back to showing a code. */
 export async function unpairTvFor(admin: { orgId: string }, data: Record<string, unknown>) {
-  const tvId = typeof data.tvId === 'string' ? data.tvId : '';
+  const tvId = isDocId(data.tvId) ? data.tvId : '';
+  if (!tvId) throw new HttpsError('not-found', 'That TV isn’t paired to your company.');
   const ref = getFirestore().doc(`${paths.displays(admin.orgId)}/${tvId}`);
-  if (!tvId || !(await ref.get()).exists) throw new HttpsError('not-found', 'That TV isn’t paired to your company.');
+  if (!(await ref.get()).exists) throw new HttpsError('not-found', 'That TV isn’t paired to your company.');
   await ref.delete();
   await getAuth()
     .deleteUser(tvId)

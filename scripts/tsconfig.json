@@ -6,6 +6,8 @@
     "noEmit": true,
     // Scripts run straight from .ts via Node's built-in type stripping.
     "erasableSyntaxOnly": true,
+    // ipCountryTable.ts imports functions/src/ipCountry.ts by its .ts name.
+    "allowImportingTsExtensions": true,
     "types": ["node"]
   },
   "include": ["*.ts"]

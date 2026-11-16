@@ -25,6 +25,8 @@ const ADMIN_TABS: NavTab<AdminTab>[] = [
   },
 ];
 
+const SOLO_TABS: AdminTab[] = ['company', 'forms', 'settings'];
+
 /** The menu down the left on a computer, in place of the tab bar. */
 function SideNav({ orgId, tabs, active, onChange, modeSwitch }: { orgId: string; tabs: NavTab<AdminTab>[]; active: AdminTab; onChange: (tab: AdminTab) => void; modeSwitch?: ReactNode }) {
   const { data: org } = useDocData(paths.org(orgId), orgSchema);
@@ -34,7 +36,7 @@ function SideNav({ orgId, tabs, active, onChange, modeSwitch }: { orgId: string;
         <span className="grid size-11 shrink-0 place-items-center rounded-btn bg-yellow text-xl font-black shadow-chunky-yellow">{org?.name.charAt(0).toUpperCase()}</span>
         <span className="min-w-0">
           <span className="block truncate font-black">{org?.name}</span>
-          <span className="block text-sm font-bold text-muted">Admin</span>
+          <span className="block text-sm font-bold text-muted">{org?.solo ? 'Settings' : 'Admin'}</span>
         </span>
       </div>
       {modeSwitch && <div className="mb-4">{modeSwitch}</div>}
@@ -60,10 +62,12 @@ function SideNav({ orgId, tabs, active, onChange, modeSwitch }: { orgId: string;
         );
       })}
       <span className="flex-1" />
-      <a href="/dashboard" target="_blank" rel="noopener" className="flex min-h-12 items-center gap-3 rounded-btn border-2 border-card-line px-3 font-black hover:bg-cream">
-        <ChartIcon size={22} />
-        Company dashboard
-      </a>
+      {!org?.solo && (
+        <a href="/dashboard" target="_blank" rel="noopener" className="flex min-h-12 items-center gap-3 rounded-btn border-2 border-card-line px-3 font-black hover:bg-cream">
+          <ChartIcon size={22} />
+          Company dashboard
+        </a>
+      )}
     </nav>
   );
 }
@@ -77,7 +81,11 @@ function SideNav({ orgId, tabs, active, onChange, modeSwitch }: { orgId: string;
 export function AdminApp({ orgId, uid, modeSwitch }: { orgId: string; uid: string; modeSwitch?: ReactNode }) {
   const [tab, setTab] = useState<AdminTab>('company');
   const unread = useUnreadReply(uid);
-  const tabs = ADMIN_TABS.map((t) => (t.id === 'settings' ? { ...t, dot: unread } : t));
+  const { data: org } = useDocData(paths.org(orgId), orgSchema);
+  // A company of one (docs/SOLO_PLAY.md) only needs its site, its forms and settings: nobody to
+  // invite or assign to yet.
+  const shown = org?.solo ? ADMIN_TABS.filter((t) => SOLO_TABS.includes(t.id)).map((t) => (t.id === 'company' ? { ...t, label: 'My site' } : t)) : ADMIN_TABS;
+  const tabs = shown.map((t) => (t.id === 'settings' ? { ...t, dot: unread } : t));
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [tab]);

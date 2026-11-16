@@ -11,6 +11,14 @@ service firebase.storage {
       return request.auth != null && request.auth.token.orgId == orgId;
     }
 
+    // Runs the company: role 'admin', or a work role with the admin tick (as in firestore.rules).
+    function isAdmin() {
+      return request.auth.token.role == 'admin' || request.auth.token.get('admin', false) == true;
+    }
+    function isDemo() {
+      return request.auth.token.get('demo', false) == true;
+    }
+
     // Demo sandboxes get a tighter cap so the public demo can't run up storage costs.
     function maxBytes() {
       return request.auth.token.get('demo', false) == true ? 500 * 1024 : 1024 * 1024;
@@ -30,6 +38,18 @@ service firebase.storage {
         && fileName.matches('[A-Za-z0-9_-]+[.]jpg')
         && request.resource.contentType.matches('image/.*')
         && request.resource.size <= 1024 * 1024;
+    }
+
+    // The company logo on exported PDFs (docs/PLAN.md item 13): one file, PNG or JPEG, up to
+    // 500 KB. Everyone in the company can read it; company admins change or remove it. Not in
+    // demo sandboxes, whose Storage isn't cleared with them.
+    match /orgs/{orgId}/branding/logo {
+      allow read: if inOrg(orgId);
+      allow create, update: if inOrg(orgId) && isAdmin() && !isDemo()
+        && request.resource.contentType in ['image/png', 'image/jpeg']
+        && request.resource.size > 0
+        && request.resource.size <= 500 * 1024;
+      allow delete: if inOrg(orgId) && isAdmin() && !isDemo();
     }
 
     match /orgs/{orgId}/zones/{zoneId}/submissions/{submissionId}/{photoId} {

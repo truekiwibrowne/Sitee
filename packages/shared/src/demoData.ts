@@ -150,6 +150,8 @@ export function buildDemoOrg(opts: {
       createdAt: now,
       demo: opts.expiresAt !== undefined,
       ...(opts.expiresAt ? { expiresAt: opts.expiresAt } : {}),
+      // The demo shows every add-on (and is App Review's way in).
+      addOns: { export: true },
     }),
   });
 

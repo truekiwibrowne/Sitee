@@ -111,7 +111,7 @@ export function DevicesPage() {
             <CountTable title="App versions" rows={versions} total={total} />
             <CountTable title="Devices" rows={countBy(shown, (r) => PLATFORM_LABEL[r.platform])} total={total} />
             <CountTable title="Installed app or browser" rows={countBy(shown, (r) => RUNTIME_LABEL[r.runtime])} total={total} />
-            <CountTable title="Countries (from the language setting)" rows={countBy(shown, (r) => r.country ?? 'Not set')} total={total} />
+            <CountTable title="Countries (from the IP address; before 16 Nov, the language setting)" rows={countBy(shown, (r) => r.country ?? 'Not set')} total={total} />
             <CountTable title="Time zones" rows={countBy(shown, (r) => r.timezone)} total={total} />
             <CountTable title="Roles" rows={countBy(shown, (r) => (r.role ? ROLE_LABEL[r.role] : 'No company yet'))} total={total} />
           </div>

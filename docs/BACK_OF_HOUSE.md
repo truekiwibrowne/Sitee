@@ -8,7 +8,7 @@ A tool for the Site Streak team only (today: you), never for companies. It answe
 - **Its own address:** a second Hosting site in the same Firebase project (free), e.g. `sitee-ops.web.app`. Its own small app, `apps/ops`, built with the same React, Tailwind and Firebase as the main app and `packages/shared`. None of its code ships in the app people install.
 - **First version has all four:** support tickets, usage numbers, versions and devices, and companies (read-only).
 - **Replies reach people in the app and by email.**
-- **Rough location:** the device's time zone and country (from its own settings). No IP lookups, nothing sent to an outside service.
+- **Rough location:** the device's time zone, and its country from the IP address (since 16 Nov; before that, from the language setting). The address is looked up on our own server against a bundled table and never kept, and nothing is sent to an outside service.
 
 ## Who can get in
 
@@ -62,6 +62,14 @@ A tool for the Site Streak team only (today: you), never for companies. It answe
 - **Settings:** `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_SITE_TAG` in `functions/.env.sitee-eeac7` (not secret), plus the `CLOUDFLARE_ANALYTICS_TOKEN` secret, a Cloudflare API token with only **Account Analytics: Read**. Until all three are there, the page says it isn't connected, and the function deploys without the secret.
 - **The counting script** (Cloudflare's beacon, with the site's token) goes on every page of the website: the Coming soon page now and the Astro site's layout. sitestreak.app is DNS-only in Cloudflare (straight to Firebase), so Cloudflare's automatic setup can't add it.
 
+## 6. Accounts (built 16 Nov)
+
+`/accounts` lists every outside service Site Streak runs on, with the username or email used to sign in to each, so it's clear which login goes where.
+- **Each entry:** the service, what it's used for, the sign-in username or email, a link to its console, plan or cost, renewal date (red when it's within 30 days or past), two-factor and recovery notes, and free notes. Staff add, edit and remove entries.
+- **Never passwords, API keys, tokens or recovery codes.** The page says so, and anything that obviously looks like one is turned away, on the page and again in the function: "password: …", well-known key shapes (Resend, GitHub, Google, AWS, Slack, JWTs, private keys), lists of recovery codes, long random strings, and links with a key in them (`secretIn` in `packages/shared/src/services.ts`, with tests).
+- **Stored in `ops/services/list/{id}`.** Staff read it with the existing `ops/**` rule (no rule change). Writes go through the staff-only `staffService` Cloud Function (`functions/src/services.ts`): save, delete and add the starters.
+- **The starter list** (Firebase / Google Cloud, Cloudflare, GitHub, Resend, Apple Developer, Google Play Console, Procore Developers and the Gmail support inbox) is added with "Add the starter list" while the page is empty. Their sign-ins ship blank, so no personal email addresses are in the repo: fill them in on the page. Adding the starters never overwrites an entry that's there.
+
 ## Build steps (each one stopped and checked)
 
 1. **The tool's shell:** `apps/ops`, the second Hosting site, sign-in with the staff claim (`claimStaff`), rules and tests, and a staff user in the seed. **Built 5 Nov:**
@@ -90,7 +98,10 @@ A tool for the Site Streak team only (today: you), never for companies. It answe
    - **New tickets to the support inbox (added 14 Nov):** `onTicketCreated` emails each new ticket to `MAIL_TICKETS_TO` (support@sitestreak.app, which forwards to Gmail): who, company, role, severity, screen, whether there's a screenshot, the message, and a link to the ticket in the tool. No email address or device details. It opens with "Don't reply to this email" and an "Open the ticket and reply" button, because replying from Gmail only reaches our own inbox: reply in the tool, so the reply is kept with the ticket and emailed to them. At most 20 a day (UTC, counted in `ops/mail/days/{date}`), as anyone signed in can send tickets and Resend's free plan sends 100 a day; past that they still arrive in the tool. Logged in `ops/mail/log` as kind `newTicket` and shown on the ticket as "Support inbox: Emailed".
 4. **Device check-ins:** check-ins from the app, plus the versions and devices page. **Built 6 Nov:**
    - **The check-in:** the app writes `devices/{installId}` once signed in. The install id is random and kept on the device. It writes at most once every 20 hours per person: sooner only when someone else signs in on that device, and the rules enforce the same limit.
-   - **What it records:** app version, device kind (iPhone/iPad, Android, computer), installed app or which browser, time zone, language, and the country from the language setting's region (en-UG → UG). It also records who: their id, company, role and whether they're a demo visitor.
+   - **What it records:** app version, device kind (iPhone/iPad, Android, computer), installed app or which browser, time zone, language, and the country (see below). It also records who: their id, company, role and whether they're a demo visitor.
+   - **Country from the IP address (changed 16 Nov):** it used to come from the language setting's region (en-NZ → NZ), which is wrong for anyone abroad. Google adds no country header to Cloud Run functions, so before each check-in the app calls the `deviceCountry` Cloud Function (`functions/src/deviceCountry.ts`). It takes the caller's address (the first in `X-Forwarded-For`), looks it up in `functions/data/ip-country.bin` in memory, and returns only the country, or null (unknown, or offline: the check-in still goes). The address is never stored, logged or sent anywhere. The app writes the country as before, so the rules didn't change. On the emulators the address is 127.0.0.1, so the country is empty.
+     - **The table** is the public-domain "user-country" table from github.com/sapics/ip-location-db (PDDL, no attribution needed; built from RIR records, BGP routes and network operators' geofeeds), packed to 4.7 MB by `node scripts/ipCountryTable.ts` (date and counts in `functions/data/ip-country.md`). It's loaded only by `deviceCountry`, on its first call. Refresh it every few months: run the script, then deploy that function.
+     - **Cost:** one extra call per check-in (at most one a day per device), well inside the free 2 million a month. `maxInstances: 3`.
    - **What it doesn't record:** names, IP addresses or exact location. Office TVs don't check in. Helpers and tests are in `packages/shared/src/devices.ts`.
    - **The page** (`/devices`) is read once when opened (not live): the newest 2,000 devices. It has a period filter (day, 7, 30 or 90 days), and demo visitors are left out unless ticked. It shows:
      - the newest version and how many devices are behind;

@@ -1,5 +1,5 @@
 import { httpsCallable } from 'firebase/functions';
-import type { InviteRow, Role } from '@site-streak/shared';
+import type { InviteRow, Role, WorkRole } from '@site-streak/shared';
 import { auth, functions } from '../lib/firebase';
 
 // The company and people functions (functions/src/admin.ts). Their error messages are
@@ -8,6 +8,7 @@ import { auth, functions } from '../lib/firebase';
 type Places = { projectIds: string[]; zoneIds: string[] };
 
 export const createCompany = httpsCallable<{ companyName: string; yourName: string }, { orgId: string }>(functions, 'createCompany');
+export const createSoloDiary = httpsCallable<{ firstName: string; role: WorkRole; timeZone: string; over16: boolean }, { orgId: string }>(functions, 'createSoloDiary');
 export const claimInvite = httpsCallable<void, { orgId: string; already: boolean }>(functions, 'claimInvite');
 export const inviteMember = httpsCallable<{ email: string; name: string; role: Role } & Places, { email: string }>(functions, 'inviteMember');
 export const cancelInvite = httpsCallable<{ email: string }, { email: string }>(functions, 'cancelInvite');

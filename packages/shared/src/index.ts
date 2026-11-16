@@ -26,5 +26,8 @@ export * from './paths.js';
 export * from './planner.js';
 export * from './time.js';
 export * from './demoData.js';
+export * from './solo.js';
 export type { ZodType } from 'zod';
 export * from './webTraffic.js';
+export * from './services.js';
+export * from './reportExport.js';

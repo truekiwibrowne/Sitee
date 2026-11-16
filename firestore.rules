@@ -79,7 +79,12 @@ service cloud.firestore {
         && request.resource.data.message.size() > 0
         && request.resource.data.message.size() <= 2000
         && request.resource.data.name is string && request.resource.data.name.size() <= 80
-        && request.resource.data.email is string && request.resource.data.email.size() <= 200
+        // Our replies are emailed to this address, so it must be the sender's own, confirmed one
+        // (or blank): nobody can have Site Streak email someone else.
+        && request.resource.data.email is string
+        && (request.resource.data.email == ''
+          || (request.auth.token.get('email_verified', false) == true
+            && request.resource.data.email == request.auth.token.get('email', '')))
         && request.resource.data.severity in ['blocking', 'annoying', 'idea']
         && (request.resource.data.screenshotPath == null
           || request.resource.data.screenshotPath == 'support/' + uid() + '/' + ticketId + '.jpg')

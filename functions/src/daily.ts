@@ -1,7 +1,7 @@
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { logger } from 'firebase-functions';
 import { getFirestore } from 'firebase-admin/firestore';
-import { addDays, companyWeek, isoWeekId, localDateIn, monthEndOf, orgSchema, paths } from '@site-streak/shared';
+import { addDays, companyWeek, isoWeekId, localDateIn, monthEndOf, orgSchema, paths, userSchema } from '@site-streak/shared';
 import { buildDashboard } from './dashboard.js';
 import { cleanupExpiredDemos } from './demo.js';
 import { cleanupTvPairings } from './tv.js';
@@ -43,18 +43,28 @@ export async function runHourlyTick(now: Date = new Date()) {
 
   const orgs = await db.collection('orgs').where('demo', '==', false).get();
   for (const org of orgs.docs) {
-    // Forms that still carry their own schedule become standing jobs first (docs/PLAN.md "Assigning").
-    const planning = await moveFormSchedules(org.id, await loadPlanning(org.id), now);
     const orgData = orgSchema.parse(org.data());
-    const people = planning.people;
+    // Most hours there's nothing to do for a company: only its projects are read to find out
+    // (a handful of documents), not its people, forms and jobs. That keeps the hourly job inside
+    // the free daily reads as companies grow.
+    const projectsSnap = await db.collection(paths.projects(org.id)).get();
+    /** Each project's local day now, for the league week. */
+    const projectDays = projectsSnap.docs.map((d) => localDateIn((d.get('timezone') as string | undefined) ?? 'UTC', now));
+    const newDay = projectsSnap.docs.some((d, i) => d.get('tasksGeneratedFor') !== projectDays[i]);
+    const week = companyWeek(projectDays);
+    const newWeek = !!week && (!orgData.leagueWeek || orgData.leagueWeek < week);
+    if (!newDay && !newWeek && !orgData.dashboardOn) continue;
+
+    // A project's day has started: forms that still carry their own schedule become standing
+    // jobs first (docs/PLAN.md "Assigning"), then everything planning needs is read once.
+    const planning = newDay ? await moveFormSchedules(org.id, await loadPlanning(org.id), now) : null;
+    const people = planning?.people ?? (await db.collection(paths.users(org.id)).get()).docs.map((d) => ({ ...userSchema.parse(d.data()), id: d.id }));
     /** People whose yesterday needs judging, and which day that was. */
     const toJudge: { userId: string; date: string }[] = [];
-    /** Each project's local day now, for the league week. */
-    const projectDays: string[] = [];
 
-    for (const project of planning.projects) {
+    for (const project of planning?.projects ?? []) {
+      if (!planning) break;
       const date = localDateIn(project.timezone, now);
-      projectDays.push(date);
       // Once per project per local day, in the first run after midnight.
       if (project.tasksGeneratedFor === date) continue;
       // Every job's tasks from today to the end of the month, so every path runs to month end.
@@ -72,8 +82,7 @@ export async function runHourlyTick(now: Date = new Date()) {
     }
 
     // A new league week once last week is over everywhere: results, then new groups.
-    const week = companyWeek(projectDays);
-    if (week && (!orgData.leagueWeek || orgData.leagueWeek < week)) {
+    if (week && newWeek) {
       if (orgData.leagueWeek) movedInLeague += await closeWeek(org.id, orgData.leagueWeek, people);
       await startWeek(org.id, week, people);
       await org.ref.update({ leagueWeek: week });

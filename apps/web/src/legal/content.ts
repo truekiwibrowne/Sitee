@@ -28,6 +28,7 @@ export const PRIVACY: LegalDoc = {
       blocks: [
         'Most people use Site Streak because their employer (we call it "your company") has set it up. Your company decides who joins, which projects and tasks they get, and who reviews their work. For the work you record in Site Streak, such as reports, photos and checks, we act on your company’s behalf: your company decides what is recorded and what happens to it, and we look after it for them.',
         'For your account itself, and for how the app is used and kept working, we decide how that information is handled, and this policy explains how.',
+        'You can also use Site Streak on your own, without your company: a personal site diary. Then the diary is yours alone. Nobody else can see your reports and photos, and we look after them for you.',
       ],
     },
     {
@@ -47,10 +48,11 @@ export const PRIVACY: LegalDoc = {
           'when each task was opened, finished and reviewed, which is used to work out XP;',
           'project plans, if your company uses earned value: each project’s work packages with their budgets and planned dates, and the % complete reported each week and by whom. Only your company’s admins, construction managers and that project’s project managers can see the money. The company dashboard and its office TVs show progress as percentages only.',
         ],
+        'Your company’s logo, if its admin adds one to go at the top of exported PDFs.',
         'Game progress: XP, streaks and rain days, lunchboxes and what was in them, characters and costumes you have won, and your place in leagues.',
         'When you ask for help: what you write in "Report a problem", a screenshot if you add one, and details the app adds so we can find the problem: the app version, the type of device and browser, the screen you were on, your language and time zone, and the last few errors the app hit. A short note of each request (your name, company and role, what you wrote and how serious it is) is emailed to our support inbox so we see it quickly. Our replies are stored with your ticket and are also sent to your email address.',
         'Visits to our website (sitestreak.app): we count them with Cloudflare Web Analytics, which uses no cookies and does not follow you across other sites. It records the page you opened, the site you came from, your type of device and browser, and your country (worked out from your IP address, which is not kept). We see only totals, not who you are.',
-        'Device check-ins: about once a day, the app records which version it is, the type of device (for example an Android phone or a computer), whether it is installed or which browser it runs in, its time zone and language, and the country from your language setting, together with your account, company and role. We use this to find bugs and to know which versions are still in use. Each record is deleted 90 days after the device was last seen.',
+        'Device check-ins: about once a day, the app records which version it is, the type of device (for example an Android phone or a computer), whether it is installed or which browser it runs in, its time zone and language, and your country (worked out from your IP address, which is not kept), together with your account, company and role. We use this to find bugs and to know which versions are still in use. Each record is deleted 90 days after the device was last seen.',
         'The demo: "Try the demo" signs you in without a name or email. Everything you do in the demo is kept in a private sample company that is deleted after 24 hours.',
         'Office TVs: a TV showing your company’s dashboard is linked with a short code by your company’s admin. It has no personal account of its own.',
         'Connections to other tools: if your company connects Site Streak to Procore, we keep which Procore company and projects it is linked to, and a record of each report sent. When your company’s admin brings a project’s budget in from Procore for its earned value plan, we read that project’s budget (cost codes, amounts and any forecast dates) and keep what they save, as part of the project plan described above. We never see or keep your Procore password, and we don’t keep your Procore sign-in after the connection is made.',
@@ -77,8 +79,10 @@ export const PRIVACY: LegalDoc = {
       blocks: [
         [
           'People in your company: depending on their role, your managers and your company’s admin can see your tasks, reports, photos, reviews and game progress. Colleagues see leaderboards, which show your name, character, XP and streak.',
+          'Exports: if your company has the exporting add-on, its admins (every project) and its project and construction managers (their own projects) can download reports to Excel, CSV and PDF. These files show your name and role, when and where each report was sent, your answers and photos (with the time and place each was taken), and the reviews and stars. Once downloaded, the files are your company’s and are no longer in Site Streak; spreadsheets include links that open the photos for anyone who has the file.',
           'Anyone who can see your company’s dashboard or office TV screens: these show names, characters, XP, streaks, leaderboards and recent activity.',
           'Other companies: only if your company switches on open leagues. Then people in other companies can see your first name, your character and costume, and your league standing. Nothing else.',
+          'If you keep a personal site diary: the same, on the open leaderboards, once you have done everything due on 3 days. Nobody else sees your diary.',
           'The Site Streak team: to give support and keep the app working, a small number of our staff can see support tickets, device check-ins and usage counts. Every time a staff member opens a company’s details, it is logged.',
           'Our service providers, who handle data only on our instructions: Google (Firebase and Google Cloud), which hosts the app, the database, photos and sign-in, and whose Gmail holds our support inbox; Resend, which delivers our support emails; and Cloudflare, which runs our sitestreak.app addresses, passes emails sent to them on to our inbox, and counts visits to our website.',
           'Tools your company connects: if your company connects Procore, copies of reports, including answers, photos and headcounts, are sent to your company’s own Procore account. From then on, Procore’s own terms and privacy notice apply to those copies.',
@@ -100,6 +104,7 @@ export const PRIVACY: LegalDoc = {
         [
           'Your account and work: for as long as you are part of your company in Site Streak. When your company removes you, you can no longer sign in to it, and your company keeps the reports and records you made as part of its work records.',
           'A company’s data: until the company asks us to delete it, or stops using Site Streak and asks us to remove it.',
+          'A personal site diary: until you delete your account.',
           'Demo sandboxes: deleted after 24 hours.',
           'Device check-ins: deleted 90 days after the device was last seen.',
           'Support tickets and our replies: kept so we can see past problems, and deleted on request.',
@@ -130,7 +135,7 @@ export const PRIVACY: LegalDoc = {
     },
     {
       heading: 'Children',
-      blocks: ['Site Streak is a work tool for adults. It is not meant for anyone under 18, and we don’t knowingly collect information from children.'],
+      blocks: ['Site Streak is a work tool. It is not meant for anyone under 16, and we don’t knowingly collect information from children under 16.'],
     },
     {
       heading: 'Changes to this policy',
@@ -155,8 +160,9 @@ export const TERMS: LegalDoc = {
       heading: 'Who can use Site Streak',
       blocks: [
         [
-          'You must be 18 or over.',
-          'You use Site Streak as part of your work: either your company has invited you, or you are setting it up for your company.',
+          'You must be 16 or over.',
+          'You use Site Streak as part of your work: your company has invited you, you are setting it up for your company, or you keep a personal site diary about your own work.',
+          'If you keep a personal site diary, make sure your employer is happy for you to record site details and photos in it.',
           'You must give true details when you sign up and keep them up to date.',
         ],
       ],
@@ -202,6 +208,7 @@ export const TERMS: LegalDoc = {
       blocks: [
         'You and your company own the reports, photos and other content you put into Site Streak. You give us permission to store, copy, process and show that content, only as needed to run Site Streak for you and your company: for example, to show it to your reviewers, include it on the dashboard, or send it to a tool your company has connected.',
         'Work you record for your company is part of your company’s records, and your company may keep it after you leave.',
+        'Companies with the exporting add-on can download their reports and photos. Files taken out of Site Streak are the company’s responsibility: who it shares them with, and how long it keeps them.',
       ],
     },
     {

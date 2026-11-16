@@ -8,8 +8,10 @@ import { getStorage } from 'firebase-admin/storage';
 import {
   dailyLogEntries,
   EV_MAX_PACKAGES,
+  isDocId,
   outboxSchema,
   paths,
+  photoPath,
   procoreConnectionSchema,
   projectSchema,
   SEND_RETRY_MINUTES,
@@ -160,7 +162,7 @@ export async function procoreCallbackFor(query: { code?: string; state?: string;
   if (!cfg) return { status: 500, message: 'Procore isn’t set up on this server yet.' };
   if (query.error || !query.code || !query.state) return { status: 400, message: 'Procore didn’t connect. Go back to Site Streak and try again.' };
   const [orgId, nonce] = query.state.split('.');
-  const link = orgId ? await linkRef(orgId).get() : null;
+  const link = isDocId(orgId) ? await linkRef(orgId).get() : null;
   if (!orgId || !link?.exists || link.get('nonce') !== nonce || (link.get('expiresAt') as Timestamp).toMillis() < Date.now()) {
     return { status: 400, message: 'That link has expired. Go back to Site Streak and press Connect again.' };
   }
@@ -571,6 +573,12 @@ async function sendToProcore(cfg: ProcoreConfig, orgId: string, conn: ProcoreCon
     form.append('notes_log[date]', r.task.date);
     const bucket = getStorage().bucket();
     for (const photo of r.sub.photos) {
+      // The path comes from the phone: only this report's own photo folder is ever read, so a
+      // report can't name another company's photo (or anything else in the bucket) to be sent on.
+      if (photo.storagePath !== photoPath(orgId, r.sub.zoneId, r.sub.taskId, photo.id)) {
+        logger.warn('Skipping a photo outside its report’s folder', { orgId, submissionId, path: photo.storagePath.slice(0, 200) });
+        continue;
+      }
       const [bytes] = await bucket.file(photo.storagePath).download();
       form.append('attachments[]', new Blob([new Uint8Array(bytes)], { type: 'image/jpeg' }), `${photo.id}.jpg`);
     }
@@ -688,7 +696,7 @@ export const procoreBudget = onCall(withSecret, (request) => {
   const who = caller(request);
   if (request.auth?.token.demo === true) throw new HttpsError('permission-denied', 'Procore isn’t available in the demo. Create your company to connect it.');
   const projectId = (request.data as { projectId?: unknown })?.projectId;
-  if (typeof projectId !== 'string' || !projectId) throw new HttpsError('invalid-argument', 'Which project?');
+  if (!isDocId(projectId)) throw new HttpsError('invalid-argument', 'Which project?');
   return procoreBudgetFor(who, projectId);
 });
 
@@ -701,7 +709,7 @@ export const disconnectProcore = onCall(async (request) => {
 
 export const retrySend = onCall((request) => {
   const id = (request.data as { jobId?: unknown })?.jobId;
-  if (typeof id !== 'string' || !id) throw new HttpsError('invalid-argument', 'Which report?');
+  if (!isDocId(id)) throw new HttpsError('invalid-argument', 'Which report?');
   return retrySendFor(asAdmin(request), id);
 });
 

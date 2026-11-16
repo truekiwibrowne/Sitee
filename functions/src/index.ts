@@ -12,6 +12,7 @@ export { hourlyTick } from './daily.js';
 export { deleteMyAccount } from './account.js';
 export { openFinalBox, openLunchbox, openStreakBox } from './lunchbox.js';
 export { startDemo } from './demo.js';
+export { createSoloDiary } from './solo.js';
 export { onReview, onSubmission } from './work.js';
 export { assignBulk, assignTask, cancelSchedule } from './assign.js';
 export { deleteForm, deleteProject, updateProject } from './projects.js';
@@ -21,8 +22,10 @@ export { openDashboard } from './dashboard.js';
 export { onChartWrite } from './charts.js';
 export { pairTv, startTvPairing, unpairTv } from './tv.js';
 export { claimStaff, onTicketCreated, staffTicket } from './ops.js';
-export { staffCompanies, staffCompany } from './companies.js';
+export { staffCompanies, staffCompany, staffSetAddOn } from './companies.js';
 export { staffWebTraffic } from './webTraffic.js';
+export { staffService } from './services.js';
+export { deviceCountry } from './deviceCountry.js';
 export { saveEvPlan } from './earnedValue.js';
 export {
   chooseProcoreCompany,

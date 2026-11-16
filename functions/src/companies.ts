@@ -2,9 +2,12 @@ import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import {
+  ADD_ONS,
   paths,
   procoreConnectionSchema,
+  staffAddOnInputSchema,
   staffCompanyInputSchema,
+  type StaffAddOnInput,
   type CompaniesList,
   type CompanyDetail,
   type CompanyRow,
@@ -12,7 +15,8 @@ import {
   type Role,
 } from '@site-streak/shared';
 
-// Companies, read-only, for the back-of-house tool (docs/BACK_OF_HOUSE.md, part 4). The staff
+// Companies, read-only, for the back-of-house tool (docs/BACK_OF_HOUSE.md, part 4), except the
+// paid add-on switches (staffSetAddOn), which are logged. The staff
 // claim opens no company in the rules: staff see companies only through these two functions,
 // and opening one logs the look first (ops/looks/log).
 
@@ -59,6 +63,7 @@ async function companyRow(orgId: string, data: FirebaseFirestore.DocumentData, l
     lastActiveAt: lastActive.get(orgId) ?? null,
     dashboardOn: data.dashboardOn === true,
     openLeague: data.openLeague === true,
+    addOns: ADD_ONS.filter((a) => (data.addOns as Record<string, unknown> | undefined)?.[a] === true),
     procore: link?.success ? link.data.companyName : null,
   };
 }
@@ -152,4 +157,33 @@ export const staffCompany = onCall(async (request) => {
   const input = staffCompanyInputSchema.safeParse(request.data);
   if (!input.success) throw new HttpsError('invalid-argument', 'Which company?');
   return staffCompanyFor(staff, input.data.orgId);
+});
+
+/**
+ * Switches a paid add-on on or off for a real company (never a demo sandbox, which has them all),
+ * and logs who did it with the looks, so the whole team sees it.
+ */
+export async function staffSetAddOnFor(staff: Staff, input: StaffAddOnInput) {
+  const db = getFirestore();
+  const ref = db.doc(paths.org(input.orgId));
+  const org = await ref.get();
+  if (!org.exists) throw new HttpsError('not-found', 'No such company.');
+  if (org.get('demo') === true) throw new HttpsError('failed-precondition', 'Demo sandboxes have every add-on.');
+  await ref.update({ [`addOns.${input.addOn}`]: input.on });
+  await db.collection(paths.looks).add({
+    staffUid: staff.uid,
+    staffEmail: staff.email,
+    orgId: input.orgId,
+    orgName: String(org.get('name') ?? input.orgId),
+    at: Timestamp.now(),
+    change: `${input.addOn} add-on ${input.on ? 'on' : 'off'}`,
+  });
+  return { on: input.on };
+}
+
+export const staffSetAddOn = onCall(async (request) => {
+  const staff = requireStaff(request);
+  const input = staffAddOnInputSchema.safeParse(request.data);
+  if (!input.success) throw new HttpsError('invalid-argument', 'Which company and add-on?');
+  return staffSetAddOnFor(staff, input.data);
 });

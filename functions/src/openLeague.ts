@@ -8,6 +8,7 @@ import {
   openWeekAt,
   paths,
   rankGroup,
+  soloReadyForOpen,
   userSchema,
   weekMoves,
   type LeagueMember,
@@ -57,17 +58,21 @@ export async function syncOpenPoints(weekId: string, changed: { open: NonNullabl
 
 type Player = { orgId: string; uid: string; openId: string; user: UserDoc; member: (LeagueMember & { exists: true }) | null };
 
-/** Everyone in the open leagues this week: people who play, in real companies that switched them on. */
+/**
+ * Everyone in the open leagues this week: people who play, in real companies that switched them on.
+ * Solo players (a company of one, docs/SOLO_PLAY.md) join once they've had a few full days.
+ */
 async function openPlayers(weekId: string): Promise<Player[]> {
   const db = getFirestore();
   const orgs = await db.collection('orgs').where('openLeague', '==', true).where('demo', '==', false).get();
   const players: Player[] = [];
   for (const org of orgs.docs) {
+    const solo = org.get('solo') === true;
     const [users, members] = await Promise.all([db.collection(paths.users(org.id)).get(), db.collection(paths.leagueMembers(org.id, weekId)).get()]);
     const byUid = new Map(members.docs.map((d) => [d.id, leagueMemberSchema.safeParse(d.data())]));
     for (const d of users.docs) {
       const user = { ...userSchema.parse(d.data()), id: d.id };
-      if (!playsInLeague(user)) continue;
+      if (!playsInLeague(user) || (solo && !soloReadyForOpen(user))) continue;
       const m = byUid.get(d.id);
       players.push({ orgId: org.id, uid: d.id, openId: openIdFor(org.id, d.id), user, member: m?.success ? { ...m.data, exists: true } : null });
     }

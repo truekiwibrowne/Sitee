@@ -5,8 +5,9 @@ import { platformOf } from './support.js';
 
 // Device check-ins (docs/BACK_OF_HOUSE.md, part 3): which app versions and devices are out
 // there. Each install checks in at most once a day (devices/{installId}); the back-of-house
-// tool counts them. Nothing here identifies a person beyond their id, company and role, and
-// the rough location comes from the device's own settings (time zone, language), never an IP.
+// tool counts them. Nothing here identifies a person beyond their id, company and role. The rough
+// location is the device's time zone and the country of its IP address, looked up by the
+// deviceCountry Cloud Function (functions/src/deviceCountry.ts); the address itself is never kept.
 
 /** Hours before the same device and person can check in again (also enforced by the rules). */
 export const DEVICE_CHECK_IN_HOURS = 20;
@@ -34,7 +35,10 @@ export const deviceSchema = z.object({
   runtime: z.enum(DEVICE_RUNTIMES),
   timezone: z.string().max(60),
   language: z.string().max(20),
-  /** From the language setting's region (en-UG → UG), when it has one. */
+  /**
+   * From the IP address (the deviceCountry function), or null when unknown or offline. Before
+   * 16 Nov it came from the language setting's region (en-NZ → NZ), so older check-ins may say that.
+   */
   country: z.string().length(2).nullable(),
   uid: id,
   orgId: z.string().nullable(),
@@ -54,21 +58,15 @@ export function browserOf(userAgent: string): Exclude<DeviceRuntime, 'installed'
   return 'other';
 }
 
-/** The country from a language tag's region ("en-UG" → "UG"), or null ("en"). */
-export function countryOf(language: string): string | null {
-  const region = language.split(/[-_]/).slice(1).find((part) => /^[A-Za-z]{2}$/.test(part));
-  return region ? region.toUpperCase() : null;
-}
-
-/** The fields a device sends, from what the browser says about itself. */
-export function deviceFacts(env: { userAgent: string; language: string; timezone: string; installed: boolean; appVersion: string }) {
+/** The fields a device sends, from what the browser says about itself and the country of its IP address. */
+export function deviceFacts(env: { userAgent: string; language: string; timezone: string; installed: boolean; appVersion: string; country: string | null }) {
   return {
     appVersion: env.appVersion.slice(0, 60),
     platform: platformOf(env.userAgent),
     runtime: env.installed ? ('installed' as const) : browserOf(env.userAgent),
     timezone: env.timezone.slice(0, 60),
     language: env.language.slice(0, 20),
-    country: countryOf(env.language),
+    country: env.country && /^[A-Z]{2}$/.test(env.country) ? env.country : null,
   };
 }
 

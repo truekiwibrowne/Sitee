@@ -14,6 +14,7 @@ import { Avatar } from '../ui/Avatar';
 import { Clip } from '../ui/Clip';
 import { CompanyName, OpenLeagueSwitch, Section, ShopPrices } from './CompanyScreen';
 import { ProcoreConnection, useProcoreShown } from './Connections';
+import { CompanyLogo } from '../export/CompanyLogo';
 
 // The company admin's Settings tab (it replaces Me for admins: an admin has no path, so no
 // character, costumes or lunchboxes). The company's settings in one place, in groups, then help
@@ -60,6 +61,10 @@ export function SettingsScreen({ orgId }: { orgId: string }) {
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <Section title="Company">
           <CompanyName orgId={orgId} />
+        </Section>
+
+        <Section title="Logo on PDFs">
+          <CompanyLogo orgId={orgId} />
         </Section>
 
         <Section title="Leaderboards">

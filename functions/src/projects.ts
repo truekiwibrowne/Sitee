@@ -2,6 +2,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { FieldValue, getFirestore, Timestamp, type DocumentReference } from 'firebase-admin/firestore';
 import {
   invitePath,
+  isDocId,
   localDateIn,
   localMinutesIn,
   paths,
@@ -32,7 +33,7 @@ const clock = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(
 export const updateProject = onCall(async (request) => {
   const admin = requireAdmin(request);
   const d = (request.data ?? {}) as Record<string, unknown>;
-  const projectId = typeof d.projectId === 'string' ? d.projectId : '';
+  const projectId = isDocId(d.projectId) ? d.projectId : '';
   const name = typeof d.name === 'string' ? d.name.trim() : '';
   const address = typeof d.address === 'string' ? d.address.trim() : '';
   const timezone = typeof d.timezone === 'string' ? d.timezone : '';
@@ -73,18 +74,22 @@ export const updateProject = onCall(async (request) => {
 /** Admin: delete a project, its zones and its tasks still to do. Sent reports stay as records. */
 export const deleteProject = onCall(async (request) => {
   const admin = requireAdmin(request);
-  const projectId = typeof (request.data as { projectId?: unknown })?.projectId === 'string' ? (request.data as { projectId: string }).projectId : '';
+  const asked = (request.data as { projectId?: unknown } | null)?.projectId;
+  const projectId = isDocId(asked) ? asked : '';
   const db = getFirestore();
   const org = admin.orgId;
+  if (!projectId) throw new HttpsError('not-found', 'That project no longer exists.');
   const ref = db.doc(`${paths.projects(org)}/${projectId}`);
-  if (!projectId || !(await ref.get()).exists) throw new HttpsError('not-found', 'That project no longer exists.');
+  if (!(await ref.get()).exists) throw new HttpsError('not-found', 'That project no longer exists.');
 
-  const [zones, tasks, members, forms, invites] = await Promise.all([
+  const [zones, tasks, members, forms, invites, jobs] = await Promise.all([
     db.collection(paths.zones(org)).where('projectId', '==', projectId).get(),
     db.collection(paths.tasks(org)).where('projectId', '==', projectId).get(),
     db.collection(paths.users(org)).where('projectIds', 'array-contains', projectId).get(),
     db.collection(paths.taskTemplates(org)).where('projectIds', 'array-contains', projectId).get(),
     db.collection('invites').where('orgId', '==', org).get(),
+    // The jobs in Assign for just this project (jobs for every project carry on for the others).
+    db.collection(paths.schedules(org)).where('projectId', '==', projectId).get(),
   ]);
   const zoneIds = zones.docs.map((z) => z.id);
   const toDo = tasks.docs.filter((t) => TO_DO.includes(t.get('status') as string));
@@ -104,10 +109,11 @@ export const deleteProject = onCall(async (request) => {
   // A form that only ran on this project would otherwise run on every project: switch it off.
   for (const f of forms.docs) {
     const left = (f.get('projectIds') as string[]).filter((id) => id !== projectId);
-    void writer.update(f.ref, { projectIds: left, ...(left.length === 0 ? { active: false } : {}) });
+    // Forms no longer belong to projects (Assign hands them out), so the form itself stays on.
+    void writer.update(f.ref, { projectIds: left });
   }
   await writer.close();
-  await deleteAll([...toDo.map((t) => t.ref), ...zones.docs.map((z) => z.ref), ref]);
+  await deleteAll([...toDo.map((t) => t.ref), ...zones.docs.map((z) => z.ref), ...jobs.docs.map((j) => j.ref), ref]);
   // Its earned value plan and reports stay as records; it just leaves the dashboard.
   await refreshEvDashboard(org, projectId);
   return { tasksRemoved: toDo.length, zonesRemoved: zoneIds.length };
@@ -121,17 +127,21 @@ export const deleteForm = onCall(async (request) => {
   const token = request.auth?.token as { orgId?: string; role?: string; admin?: boolean } | undefined;
   const isCm = !!request.auth && !!token?.orgId && token.role === 'constructionManager' && token.admin !== true;
   const who = isCm ? { uid: request.auth!.uid, orgId: token.orgId! } : requireAdmin(request);
-  const formId = typeof (request.data as { formId?: unknown })?.formId === 'string' ? (request.data as { formId: string }).formId : '';
+  const asked = (request.data as { formId?: unknown } | null)?.formId;
+  const formId = isDocId(asked) ? asked : '';
   const db = getFirestore();
+  if (!formId) throw new HttpsError('not-found', 'That form no longer exists.');
   const ref = db.doc(`${paths.taskTemplates(who.orgId)}/${formId}`);
-  const form = formId ? await ref.get() : null;
-  if (!form?.exists) throw new HttpsError('not-found', 'That form no longer exists.');
+  const form = await ref.get();
+  if (!form.exists) throw new HttpsError('not-found', 'That form no longer exists.');
   if (isCm && (form.get('category') !== 'lesson' || form.get('createdById') !== who.uid)) {
     throw new HttpsError('permission-denied', 'You can only delete lessons you made.');
   }
   await ref.update({ deleted: true, active: false });
   const tasks = await db.collection(paths.tasks(who.orgId)).where('templateId', '==', formId).get();
   const toDo = tasks.docs.filter((t) => TO_DO.includes(t.get('status') as string));
-  await deleteAll(toDo.map((t) => t.ref));
+  // And the jobs in Assign that hand this form out: they'd make nothing now, but would still be listed.
+  const jobs = await db.collection(paths.schedules(who.orgId)).where('formId', '==', formId).get();
+  await deleteAll([...toDo.map((t) => t.ref), ...jobs.docs.map((j) => j.ref)]);
   return { tasksRemoved: toDo.length };
 });

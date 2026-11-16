@@ -3,6 +3,7 @@ import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore';
 import {
   answerKeySchema,
   earlinessMultiplier,
+  isDocId,
   isoWeekId,
   lessonRetryDate,
   lessonXp,
@@ -76,7 +77,8 @@ export async function saveLessonFor(who: Who, data: { formId?: unknown; body?: u
     }
   }
   if (new Set(lesson.questions.map((q) => q.id)).size !== lesson.questions.length) throw new HttpsError('invalid-argument', 'Question ids must be unique.');
-  const formId = typeof data.formId === 'string' && data.formId ? data.formId : null;
+  if (data.formId !== undefined && data.formId !== null && !isDocId(data.formId)) throw new HttpsError('invalid-argument', 'Which lesson?');
+  const formId = isDocId(data.formId) ? data.formId : null;
   // Lessons are marked by the quiz, not a reviewer, and are worth every answer right.
   const body: TemplateBody = { ...parsed.data, fields: [], reviewRule: 'none', countsForStreak: false, unlockRules: [], xp: lessonXp(lesson) };
   await checkCanEdit(who, formId, body);
@@ -235,13 +237,13 @@ const signedIn = (request: { auth?: { uid: string; token: Record<string, unknown
 export const takeLesson = onCall(async (request) => {
   const { uid, orgId } = signedIn(request);
   const { taskId, answers } = (request.data ?? {}) as { taskId?: unknown; answers?: unknown };
-  if (typeof taskId !== 'string' || !taskId || typeof answers !== 'object' || answers === null) throw new HttpsError('invalid-argument', 'Which lesson, and your answers?');
+  if (!isDocId(taskId) || typeof answers !== 'object' || answers === null) throw new HttpsError('invalid-argument', 'Which lesson, and your answers?');
   return takeLessonFor(orgId, uid, taskId, answers as Record<string, unknown>);
 });
 
 export const buyLessonRetry = onCall(async (request) => {
   const { uid, orgId } = signedIn(request);
   const { taskId } = (request.data ?? {}) as { taskId?: unknown };
-  if (typeof taskId !== 'string' || !taskId) throw new HttpsError('invalid-argument', 'Which lesson?');
+  if (!isDocId(taskId)) throw new HttpsError('invalid-argument', 'Which lesson?');
   return buyLessonRetryFor(orgId, uid, taskId);
 });

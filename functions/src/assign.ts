@@ -3,6 +3,7 @@ import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore';
 import {
   addDays,
   ASSIGNS_TO,
+  isDocId,
   localDateIn,
   MAX_ASSIGN_ROWS,
   paths,
@@ -57,7 +58,7 @@ function caller(request: CallableRequest) {
 
 /** A job from the request, if it's the right shape. */
 function rowFrom(d: Record<string, unknown>): AssignRow | null {
-  const str = (v: unknown) => (typeof v === 'string' && v.length > 0 && v.length <= 128 ? v : null);
+  const str = (v: unknown) => (isDocId(v) && v.length <= 128 ? v : null);
   const date = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
   const ints = (v: unknown, lo: number, hi: number) =>
     Array.isArray(v) && v.length <= 31 && v.every((n) => Number.isInteger(n) && n >= lo && n <= hi) ? (v as number[]) : null;
@@ -266,7 +267,7 @@ export const assignBulk = onCall(async (request) => {
 export const cancelSchedule = onCall(async (request) => {
   const { orgId, myRole, myId } = caller(request);
   const scheduleId = (request.data as { scheduleId?: unknown })?.scheduleId;
-  if (typeof scheduleId !== 'string' || !scheduleId) throw new HttpsError('invalid-argument', 'Which job?');
+  if (!isDocId(scheduleId)) throw new HttpsError('invalid-argument', 'Which job?');
   const db = getFirestore();
   const ref = db.doc(`${paths.schedules(orgId)}/${scheduleId}`);
   const snap = await ref.get();

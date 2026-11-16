@@ -3,6 +3,7 @@ import { GoogleAuthProvider, onAuthStateChanged, signInWithEmailAndPassword, sig
 import { httpsCallable } from 'firebase/functions';
 import { DEMO_PEOPLE, STAFF_DEV_EMAIL } from '@site-streak/shared';
 import { auth, functions, usingEmulators } from './firebase';
+import { AccountsPage } from './Accounts';
 import { AppMapPage } from './MapPage';
 import { CompaniesPage } from './Companies';
 import { DevicesPage } from './Devices';
@@ -89,6 +90,7 @@ const PAGES = [
   { path: '/companies', label: 'Companies', step: 6, built: true, about: 'Every company, read-only, with each look logged.' },
   { path: '/map', label: 'App map', step: 7, built: true, about: 'Every screen in the app, who sees it, and what each button does.' },
   { path: '/website', label: 'Website', step: 8, built: true, about: 'Visits to sitestreak.app from Cloudflare Web Analytics: by day, pages, where people came from, countries and devices.' },
+  { path: '/accounts', label: 'Accounts', step: 9, built: true, about: 'Every outside service Site Streak runs on and the login used for each. Never passwords or keys.' },
 ] as const;
 type Page = (typeof PAGES)[number];
 
@@ -188,6 +190,8 @@ function Shell({ user }: { user: User }) {
           <AppMapPage />
         ) : page.path === '/website' ? (
           <WebsitePage />
+        ) : page.path === '/accounts' ? (
+          <AccountsPage />
         ) : page.step ? (
           <Soon page={page} />
         ) : (

@@ -297,6 +297,9 @@ describe('hourly tick', () => {
     const { orgId, uid } = await seedOrg();
     const week = (id: string) => db().collection(paths.leagueMembers(orgId, id));
     for (const d of (await week('2026-W45').get()).docs) await d.ref.delete(); // The demo's own table.
+    // The demo gives Grace a result for "last week" (by today's date): clear it, so this test
+    // doesn't think week 45 is already closed for her when it runs in the week after.
+    await db().doc(`${paths.users(orgId)}/${uid('foreman')}`).update({ lastLeague: null });
     await runHourlyTick(evening);
     expect((await get(paths.org(orgId))).leagueWeek).toBe('2026-W45');
     const grace = await get(`${paths.leagueMembers(orgId, '2026-W45')}/${uid('foreman')}`);
@@ -564,25 +567,25 @@ describe('bulk assigning (the Excel sheet)', () => {
     const end = monthEndOf(today());
     const rows = [
       row({ assigneeId: uid('foreman'), from: addDays(today(), 1) }),
-      row({ line: 3, assigneeId: uid('foreman'), repeat: 'daily', to: addDays(today(), 400), dueTime: '15:00' }),
+      row({ line: 3, assigneeId: uid('foreman'), repeat: 'daily', to: addDays(today(), 400), dueTime: '23:59' }),
     ];
     const result = await assignBulk.run(as(uid('siteManager'), 'siteManager', orgId, { rows }));
     const daysLeft = (Date.parse(end) - Date.parse(today())) / 86_400_000 + 1;
     expect(result).toEqual({ problems: [], schedules: 1, tasks: 1 + daysLeft });
     const schedules = await db().collection(paths.schedules(orgId)).where('assigneeId', '==', uid('foreman')).get();
-    expect(schedules.docs[0]!.data()).toMatchObject({ assigneeId: uid('foreman'), assignedById: uid('siteManager'), repeat: 'daily', dueTime: '15:00' });
+    expect(schedules.docs[0]!.data()).toMatchObject({ assigneeId: uid('foreman'), assignedById: uid('siteManager'), repeat: 'daily', dueTime: '23:59' });
 
     const firstOfNext = addDays(end, 1);
     await runHourlyTick(new Date(zonedTimeToUtc(firstOfNext, '06:00', DEMO_TIMEZONE)));
-    const next = await get(`${paths.tasks(orgId)}/${scheduleTaskId(firstOfNext, schedules.docs[0]!.id, '15:00', 'zone-a', uid('foreman'))}`);
+    const next = await get(`${paths.tasks(orgId)}/${scheduleTaskId(firstOfNext, schedules.docs[0]!.id, '23:59', 'zone-a', uid('foreman'))}`);
     expect(next).toMatchObject({ kind: 'assigned', status: 'open', assignedById: uid('siteManager'), templateId: 'rebar-hold-point' });
   });
 
   it('cancelling a repeating job removes it and its tasks still to do; done ones stay', async () => {
     const { orgId, uid } = await seedOrg();
-    await assignBulk.run(as(uid('siteManager'), 'siteManager', orgId, { rows: [row({ assigneeId: uid('foreman'), repeat: 'daily', to: addDays(today(), 60) })] }));
+    await assignBulk.run(as(uid('siteManager'), 'siteManager', orgId, { rows: [row({ assigneeId: uid('foreman'), repeat: 'daily', to: addDays(today(), 60), dueTime: '23:59' })] }));
     const scheduleId = (await db().collection(paths.schedules(orgId)).where('assigneeId', '==', uid('foreman')).get()).docs[0]!.id;
-    const todays = `${paths.tasks(orgId)}/${scheduleTaskId(today(), scheduleId, '10:00', 'zone-a', uid('foreman'))}`;
+    const todays = `${paths.tasks(orgId)}/${scheduleTaskId(today(), scheduleId, '23:59', 'zone-a', uid('foreman'))}`;
     await db().doc(todays).update({ status: 'reviewed' });
 
     await expect(cancelSchedule.run(as(uid('foreman'), 'foreman', orgId, { scheduleId }))).rejects.toThrow(/whoever assigned it/);
@@ -690,7 +693,13 @@ describe('admin: projects and forms', () => {
 
   it('deleting a project clears its zones, tasks still to do and everyone’s lists; done ones stay', async () => {
     const { orgId, uid } = await seedOrg();
+    const jobFields = { formId: 'site-walk', assigneeId: uid('siteManager'), role: null, assignedById: uid('projectManager'), zoneId: null, repeat: 'daily', weekdays: [], monthDays: [], weekOfMonth: null, yearDates: [], dueTime: null, from: today(), to: null, createdAt: Timestamp.now() };
+    await db().doc(`${paths.schedules(orgId)}/just-riverside`).set({ ...jobFields, projectId: 'riverside' });
+    const everywhere = (await db().collection(paths.schedules(orgId)).where('projectId', '==', null).get()).size;
     await deleteProject.run(asAdmin(orgId, { projectId: 'riverside' }));
+    // Its own jobs go; jobs for every project carry on.
+    expect((await db().doc(`${paths.schedules(orgId)}/just-riverside`).get()).exists).toBe(false);
+    expect((await db().collection(paths.schedules(orgId)).where('projectId', '==', null).get()).size).toBe(everywhere);
     expect((await db().doc(`${paths.projects(orgId)}/riverside`).get()).exists).toBe(false);
     expect((await db().collection(paths.zones(orgId)).get()).size).toBe(0);
     expect((await db().doc(`${paths.tasks(orgId)}/${today()}-report`).get()).exists).toBe(false);
@@ -700,7 +709,11 @@ describe('admin: projects and forms', () => {
 
   it('deleting a form hides it and removes its tasks still to do', async () => {
     const { orgId } = await seedOrg();
+    await db().doc(`${paths.schedules(orgId)}/rebar-weekly`).set({ formId: 'rebar-hold-point', assigneeId: null, role: 'foreman', assignedById: null, projectId: null, zoneId: null, repeat: 'weekly', weekdays: [1], monthDays: [], weekOfMonth: null, yearDates: [], dueTime: null, from: today(), to: null, createdAt: Timestamp.now() });
     await deleteForm.run(asAdmin(orgId, { formId: 'rebar-hold-point' }));
+    expect((await db().doc(`${paths.schedules(orgId)}/rebar-weekly`).get()).exists).toBe(false);
+    // An id that would point at another document is refused.
+    await expect(deleteForm.run(asAdmin(orgId, { formId: 'daily-site-report/private/answerKey' }))).rejects.toThrow(/no longer exists/);
     expect(await get(`${paths.taskTemplates(orgId)}/rebar-hold-point`)).toMatchObject({ deleted: true, active: false });
     expect((await db().doc(`${paths.tasks(orgId)}/${today()}-rebar`).get()).exists).toBe(false);
   });
@@ -940,11 +953,17 @@ describe('sending reports to Procore', () => {
     const taskId = `${today()}-report`;
     const photoPath = `orgs/${orgId}/zones/zone-a/submissions/${taskId}/p1.jpg`;
     await getStorage().bucket().file(photoPath).save(Buffer.from('fake jpeg bytes'), { contentType: 'image/jpeg' });
+    // Another company's photo, which this report names as its own (the path comes from the phone).
+    const stolenPath = 'orgs/another-company/zones/zone-a/submissions/their-task/p2.jpg';
+    await getStorage().bucket().file(stolenPath).save(Buffer.from('another company’s photo'), { contentType: 'image/jpeg' });
     const at = Timestamp.fromMillis(zonedTimeToUtc(today(), '08:00', DEMO_TIMEZONE));
     await db().doc(`${paths.submissions(orgId)}/${taskId}`).set({
       taskId, templateId: 'daily-site-report', authorId: foreman, zoneId: 'zone-a',
       answers: { weather: 'Light rain', labour: 14, photos: ['p1'], delays: 'Crane late', tomorrow: 'Strip formwork' },
-      photos: [{ id: 'p1', fieldId: 'photos', storagePath: photoPath, capturedAt: at, gps: null, sha256: 'a'.repeat(64), bytes: 15 }],
+      photos: [
+        { id: 'p1', fieldId: 'photos', storagePath: photoPath, capturedAt: at, gps: null, sha256: 'a'.repeat(64), bytes: 15 },
+        { id: 'p2', fieldId: 'photos', storagePath: stolenPath, capturedAt: at, gps: null, sha256: 'b'.repeat(64), bytes: 23 },
+      ],
       gps: null, startedAt: at, capturedAt: at, syncedAt: Timestamp.now(),
     });
     await handleSubmission(orgId, taskId);
@@ -1033,6 +1052,9 @@ describe('sending reports to Procore', () => {
     expect(notes.body).toContain(`name="notes_log[date]"\r\n\r\n${today()}`);
     expect(notes.body).toContain('filename="p1.jpg"');
     expect(notes.body).toContain('fake jpeg bytes');
+    // Only the report's own photo folder is read: the other company's photo isn't sent on.
+    expect(notes.body).not.toContain('another company');
+    expect(notes.body).not.toContain('filename="p2.jpg"');
 
     // The hourly job wakes it when its time comes; only the Manpower entry is sent again.
     expect(await wakeDueSends(now)).toBe(0);
@@ -1473,6 +1495,12 @@ describe('companies and invites', () => {
     expect(await get(`${paths.users(orgId)}/${me.uid}`)).toMatchObject({ name: 'Ana', role: 'admin', avatar: 'brix' });
     expect((await db().collection(paths.taskTemplates(orgId)).get()).size).toBe(DEFAULT_FORM_IDS.length);
     expect((await getAuth().getUser(me.uid)).customClaims).toEqual({ orgId, role: 'admin' });
+    // The starter forms' jobs are in Assign straight away, not after the next hourly run.
+    const jobs = await db().collection(paths.schedules(orgId)).get();
+    expect(jobs.docs.map((d) => d.id)).toContain('f_site-walk_siteManager_all_0900');
+    expect(await get(`${paths.taskTemplates(orgId)}/site-walk`)).toMatchObject({ jobsMade: true });
+    // A sign-in whose token is out of date (no company in it yet) still can't make a second one.
+    await expect(createCompany.run(as(me.uid, { email: me.email, email_verified: true }, { companyName: 'Second', yourName: 'Ana' }))).rejects.toThrow(/already in a company/);
   });
 
   it('demo visitors and people already in a company can’t create one', async () => {
@@ -1550,9 +1578,36 @@ describe('companies and invites', () => {
     expect(await get(`${paths.users(orgId)}/${member.uid}`)).toMatchObject({ role: 'admin', admin: false });
     expect((await getAuth().getUser(member.uid)).customClaims).toEqual({ orgId, role: 'admin' });
 
+    // A review waiting for the person being removed passes on, as when someone deletes their account.
+    await db().doc(`${paths.users(orgId)}/${member.uid}`).update({ role: 'siteManager', projectIds: ['riverside'], zoneIds: ['zone-a'] });
+    await db().doc(`${paths.users(orgId)}/${uid('siteManager')}`).update({ zoneIds: [] });
+    const reportId = `${today()}-report`;
+    await submit(orgId, reportId, uid('foreman'), 'daily-site-report');
+    expect(await get(`${paths.tasks(orgId)}/review_${reportId}`)).toMatchObject({ assigneeId: member.uid });
+
     await removeMember.run({ ...admin, data: { uid: member.uid } } as CallableRequest);
     expect((await db().doc(`${paths.users(orgId)}/${member.uid}`).get()).exists).toBe(false);
     expect((await getAuth().getUser(member.uid)).customClaims ?? {}).toEqual({});
+    expect(await get(`${paths.formerMembers(orgId)}/${member.uid}`)).toMatchObject({ role: 'siteManager' });
+    expect(await get(`${paths.tasks(orgId)}/review_${reportId}`)).toMatchObject({ assigneeId: uid('projectManager'), status: 'open' });
+    // Ids that would point at another document are refused.
+    await expect(removeMember.run({ ...admin, data: { uid: `${uid('foreman')}/x/y` } } as CallableRequest)).rejects.toThrow(/isn’t in your company/);
+  });
+
+  it('demo visitors can’t invite real people, and stay demo visitors when they change their own role', async () => {
+    const { orgId, uid } = await seedOrg({ sandbox: true });
+    const visitor = await getAuth().createUser({});
+    await db().doc(`${paths.users(orgId)}/${visitor.uid}`).set({ ...(await get(`${paths.users(orgId)}/${uid('siteManager')}`)), role: 'admin' });
+    const demoAdmin = as(visitor.uid, { orgId, role: 'admin', demo: true });
+    await expect(inviteMember.run({ ...demoAdmin, data: { email: 'real.person@demo.test', name: 'Real', role: 'foreman', projectIds: [], zoneIds: [] } } as CallableRequest)).rejects.toThrow(/isn’t part of the demo/);
+    await expect(inviteBulk.run({ ...demoAdmin, data: { rows: [{ line: 2, name: 'Real', email: 'real.person@demo.test', role: 'foreman', projectIds: [], zoneIds: [] }] } } as CallableRequest)).rejects.toThrow(/isn’t part of the demo/);
+    expect((await db().doc(invitePath('real.person@demo.test')).get()).exists).toBe(false);
+
+    await updateMember.run({ ...demoAdmin, data: { uid: visitor.uid, role: 'constructionManager', admin: true, projectIds: ['riverside'], zoneIds: [] } } as CallableRequest);
+    expect((await getAuth().getUser(visitor.uid)).customClaims).toEqual({ orgId, role: 'constructionManager', admin: true, demo: true });
+    // A made-up colleague has no sign-in: their role still changes in the sandbox.
+    await updateMember.run({ ...demoAdmin, data: { uid: uid('siteManager'), role: 'foreman', projectIds: ['riverside'], zoneIds: ['zone-a'] } } as CallableRequest);
+    expect(await get(`${paths.users(orgId)}/${uid('siteManager')}`)).toMatchObject({ role: 'foreman' });
   });
 });
 
@@ -1633,7 +1688,7 @@ describe('back of house: staff', () => {
       ),
     );
     const get = async (id: string) => (await db.doc(`${paths.supportTickets}/${id}`).get()).data()!;
-    const [a, b, c, d] = ids;
+    const [a, b, c, d] = ids as [string, string, string, string];
     // A pretend email service: the first address works, the next one bounces.
     const mails: Mail[] = [];
     const mailer: Mailer = async (mail) => {

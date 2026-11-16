@@ -7,7 +7,7 @@ export type Area = { id: string; name: string; about: string };
 export type Screen = { id: string; area: string; name: string; who: Who[]; what: string; buttons: Button[]; /** Not built yet: where it's planned. */ planned?: string };
 
 /** When this list was last checked against the app. */
-export const MAP_UPDATED = '7 Nov 2026';
+export const MAP_UPDATED = '16 Nov 2026';
 
 // Who can see a screen. Workers are everyone who does the work; managers assign it.
 export const ROLES = {
@@ -54,6 +54,7 @@ export const SCREENS: Screen[] = [
     buttons: [
       { label: 'Create my company', to: 'company', does: 'Company name and your name; you become its admin.' },
       { label: 'Joining your team? (after being invited)', to: 'today', does: 'Joins the company that invited this email, with the role and sites the admin chose.' },
+      { label: 'Company not on Site Streak? Just me', to: 'today', does: 'First name, role and “I’m 16 or over”: starts a personal site diary (a company of one, docs/SOLO_PLAY.md) with a site called My site and the basic forms for that role, checked by nobody. They also get the admin side, trimmed to My site, Tasks and Settings, and only the open leaderboard (joined after 3 full days).' },
     ] },
   { id: 'legal', area: 'start', name: 'Privacy policy and terms', who: ['anyone'], what: '/privacy and /terms. Drafts: privacy@sitestreak.app on the privacy policy and /delete-account, support@sitestreak.app on the terms; the governing law is still a placeholder.',
     buttons: [{ label: '← Site Streak', to: 'signin' }] },
@@ -128,6 +129,7 @@ export const SCREENS: Screen[] = [
       { label: 'Your tickets and our replies', does: 'Moves to the top while there’s a new reply; opening clears the dot.' },
       { label: 'Pick a character / costume', does: 'Shown on leaderboards and the dashboard. The picked one (and your own at the top) shows its own move; each character has one.' },
       { label: 'My reports', to: 'submission' },
+      { label: 'Export reports (project and construction managers)', to: 'export' },
       { label: 'Demo: Create a real account', to: 'signin' },
       { label: 'Delete my account', to: 'deleteAccount' },
       { label: 'Sign out', to: 'signin' },
@@ -149,6 +151,18 @@ export const SCREENS: Screen[] = [
       { label: 'Open leaderboards on/off', does: 'Lets your people play against other companies.' },
       { label: 'Connections: Procore', to: 'procore', does: 'Hidden on the live site until Site Streak passes Procore’s sandbox checks (shown in local development, or once a company is connected).' },
       { label: 'Company dashboard', to: 'dashboard' },
+      { label: 'Export reports', to: 'export' },
+    ] },
+  { id: 'export', area: 'admin', name: 'Export reports', who: ['admin', 'projectManager', 'constructionManager', 'visitor'],
+    what: 'The exporting add-on (docs/PLAN.md item 13). Pick a project (managers: only their own), a form and the days, then Find reports. Locked, with "Ask us about it" (admins) or "Ask your company admin", for companies without the add-on; the back-of-house tool switches it on; demo sandboxes have it. Built on the phone or computer; nothing is stored.',
+    buttons: [
+      { label: 'This month / Last month / Last 7 days', does: 'Sets the days.' },
+      { label: 'Find reports', does: 'Lists the reports (day, zone, who, stars).' },
+      { label: 'Excel', does: 'A sheet per form, one row per report: who, when, where, every answer, the review and stars, and links to the photos.' },
+      { label: 'CSV', does: 'The same rows for one form.' },
+      { label: 'PDF of all', does: 'One file with the company logo: a cover listing the reports, then each report with its photos (time and GPS under each) and review. Up to 150 reports.' },
+      { label: 'PDF (one report)', does: 'Just that report.' },
+      { label: '← Back', to: 'company' },
     ] },
   { id: 'procore', area: 'admin', name: 'Procore connection', who: ['admin'],
     what: 'Send reports to the company’s Procore daily log. Not for demo visitors. Hidden on the live site for now, with the form editor’s “Send to other programs”, until Site Streak passes Procore’s sandbox checks (Connections.tsx PROCORE_ON).',
@@ -177,7 +191,11 @@ export const SCREENS: Screen[] = [
       { label: 'Lots of people? Use Excel', does: 'Download the sheet, fill it in, upload it.' },
     ] },
   { id: 'adminMe', area: 'admin', name: 'Me (admin)', who: ['admin'], what: 'Like Me for workers, without past reports.',
-    buttons: [{ label: 'Report a problem', to: 'reportProblem' }, { label: 'Sign out', to: 'signin' }] },
+    buttons: [
+      { label: 'Report a problem', to: 'reportProblem' },
+      { label: 'Logo on PDFs: add, change or remove', does: 'Settings tab. A PNG or JPEG, shrunk on the phone; shown at the top of exported PDFs. Not in the demo.' },
+      { label: 'Sign out', to: 'signin' },
+    ] },
 
   // Dashboard and TVs
   { id: 'dashboard', area: 'dashboard', name: 'Company dashboard', who: ['admin'],
@@ -211,6 +229,9 @@ export const SCREENS: Screen[] = [
   { id: 'opsUsage', area: 'ops', name: 'Usage', who: ['staff'], what: 'People and companies seen, reports, lessons, sign-ups and retention, counted daily; 12-week charts; storage warnings.', buttons: [] },
   { id: 'opsDevices', area: 'ops', name: 'Versions & devices', who: ['staff'], what: 'Which app versions are in use and how many are behind; phones, browsers, countries, time zones.', buttons: [] },
   { id: 'opsCompanies', area: 'ops', name: 'Companies', who: ['staff'], what: 'Every company, read-only. Opening one is logged for everyone to see; reports show only form, date, zone and author.',
-    buttons: [{ label: 'Open a company', does: 'Logs the look, then shows projects, people, forms and recent reports.' }] },
+    buttons: [
+      { label: 'Open a company', does: 'Logs the look, then shows projects, people, forms and recent reports.' },
+      { label: 'Add-ons: Exporting on/off', does: 'Switches the paid add-on for that company (not demo sandboxes); logged with the looks.' },
+    ] },
   { id: 'opsMap', area: 'ops', name: 'App map (this page)', who: ['staff'], what: 'This map: every screen, who sees it, and what each button does. Kept up to date as screens change.', buttons: [] },
 ];

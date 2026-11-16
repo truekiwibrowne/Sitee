@@ -20,6 +20,7 @@ import { db } from "../lib/firebase";
 import { deleteProject, messageOf, updateProject } from "./api";
 import { ProcoreProjectsImport } from "./Connections";
 import { ProjectProgress } from "../progress/ProjectProgress";
+import { ExportCard, ExportScreen } from "../export/ExportScreen";
 import { ReportProblem } from "../support/ReportProblem";
 import { useDocData, useQueryData } from "../data/useFirestore";
 import { Button } from "../ui/Button";
@@ -520,10 +521,13 @@ export function CompanyScreen({ orgId }: { orgId: string }) {
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [open]);
+  }, [open, exporting]);
+
+  if (exporting) return <ExportScreen orgId={orgId} onBack={() => setExporting(false)} />;
 
   const opened = projects.find((p) => p.id === open);
   if (opened) {
@@ -550,7 +554,7 @@ export function CompanyScreen({ orgId }: { orgId: string }) {
   return (
     <div className="flex flex-col gap-6 px-5 pt-[20px] pb-8">
       <div>
-        <h1 className="text-3xl font-black">Company</h1>
+        <h1 className="text-3xl font-black">{org?.solo ? 'My site' : 'Company'}</h1>
         {org && <p className="font-bold text-muted">{org.name}</p>}
       </div>
 
@@ -598,24 +602,29 @@ export function CompanyScreen({ orgId }: { orgId: string }) {
         )}
       </Section>
 
-      <a
-        href="/dashboard"
-        target="_blank"
-        rel="noopener"
-        className="press flex items-center gap-3 rounded-card border-2 border-card-line bg-white p-4 shadow-chunky-locked"
-      >
-        <span className="grid size-11 shrink-0 place-items-center rounded-btn bg-yellow shadow-chunky-yellow">
-          <ChartIcon size={28} />
-        </span>
-        <span className="flex-1">
-          <span className="block font-black">Company dashboard</span>
-          <span className="block text-sm text-muted">
-            Leaderboard, today’s progress and H&S across every project, live.
-            Best on a computer, and where you set up office TVs.
+      {/* A company of one (docs/SOLO_PLAY.md) has no company dashboard. */}
+      {!org?.solo && (
+        <a
+          href="/dashboard"
+          target="_blank"
+          rel="noopener"
+          className="press flex items-center gap-3 rounded-card border-2 border-card-line bg-white p-4 shadow-chunky-locked"
+        >
+          <span className="grid size-11 shrink-0 place-items-center rounded-btn bg-yellow shadow-chunky-yellow">
+            <ChartIcon size={28} />
           </span>
-        </span>
-        <ChevronIcon className="text-muted" />
-      </a>
+          <span className="flex-1">
+            <span className="block font-black">Company dashboard</span>
+            <span className="block text-sm text-muted">
+              Leaderboard, today’s progress and H&S across every project, live.
+              Best on a computer, and where you set up office TVs.
+            </span>
+          </span>
+          <ChevronIcon className="text-muted" />
+        </a>
+      )}
+
+      <ExportCard onOpen={() => setExporting(true)} />
     </div>
   );
 }

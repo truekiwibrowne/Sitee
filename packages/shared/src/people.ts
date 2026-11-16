@@ -27,14 +27,25 @@ export const orgSchema = z.object({
   leagueWeek: z.string().optional(),
   /** The admin's switch: everyone in the company also plays in the open leagues, against other companies. */
   openLeague: z.boolean().default(false),
+  /** A company of one: someone playing on their own, without their company (docs/SOLO_PLAY.md). */
+  solo: z.boolean().default(false),
   /** Set once an admin opens the company dashboard: from then on Cloud Functions keep its summary up to date. */
   dashboardOn: z.boolean().default(false),
   /** What things cost in XP: one quiz retry, one streak freeze. */
   prices: z
     .object({ lessonRetry: z.number().int().min(0).max(1000), streakFreeze: z.number().int().min(0).max(5000) })
     .default({ lessonRetry: 50, streakFreeze: 200 }),
+  /**
+   * Paid add-ons the company has (docs/PLAN.md item 19). Switched on by the Site Streak team in the
+   * back-of-house tool; only Cloud Functions write it. Demo sandboxes have every one.
+   */
+  addOns: z.object({ export: z.boolean().default(false) }).default({ export: false }),
 });
 export type Org = z.infer<typeof orgSchema>;
+
+export const ADD_ONS = ['export'] as const;
+export type AddOn = (typeof ADD_ONS)[number];
+export const ADD_ON_LABEL: Record<AddOn, string> = { export: 'Exporting' };
 
 // orgs/{orgId}/projects/{projectId}
 export const projectSchema = z.object({

@@ -132,6 +132,36 @@ export async function passOnReviews(orgId: string, uid: string) {
   return { passed, scored };
 }
 
+/**
+ * Takes someone out of a company, whether they deleted their account or an admin removed them:
+ * reviews waiting for them pass on, their tasks still to do and the jobs given to them go, and so
+ * do their XP history and leaderboard places. The company keeps their reports, photos and reviews,
+ * with their name and role (formerMembers).
+ */
+export async function leaveCompany(orgId: string, uid: string, person: Pick<UserDoc, 'name' | 'role'>) {
+  const db = getFirestore();
+  const reviews = await passOnReviews(orgId, uid);
+  const tasks = (await db.collection(paths.tasks(orgId)).where('assigneeId', '==', uid).get()).docs.filter((d) =>
+    ['open', 'locked', 'late'].includes(d.get('status') as string),
+  );
+  const writer = db.bulkWriter();
+  for (const t of tasks) void writer.delete(t.ref);
+  await writer.close();
+  await deleteWhere(db.collection(paths.schedules(orgId)).where('assigneeId', '==', uid));
+  await deleteWhere(db.collection(paths.xpEvents(orgId)).where('userId', '==', uid));
+  await deleteLeaguePlaces(orgId, uid);
+
+  // What the company's records still show: just the name and role they had.
+  const record: Pick<UserDoc, 'name'> & { role: Role; leftAt: FieldValue } = { name: person.name, role: person.role, leftAt: FieldValue.serverTimestamp() };
+  await db.doc(`${paths.formerMembers(orgId)}/${uid}`).set(record);
+  await db.doc(`${paths.users(orgId)}/${uid}`).delete();
+
+  // Leaderboards and the dashboard without them.
+  await rerankLeague(orgId, isoWeekId(localDateIn('UTC'))).catch(() => undefined);
+  await queueDashboardRefresh(orgId, { canWait: false }).catch(() => undefined);
+  return { reviewsPassed: reviews.passed, reviewsScored: reviews.scored, tasksRemoved: tasks.length };
+}
+
 /** The whole company, when its only person deletes their account (they confirmed it). */
 async function deleteCompany(orgId: string, members: string[]) {
   const db = getFirestore();
@@ -180,30 +210,10 @@ export async function deleteMyAccountFor(me: Caller, data: { deleteCompany?: unk
     return { deleted: 'company' as const };
   }
 
-  const reviews = await passOnReviews(orgId, me.uid);
-  // Their tasks still to do and the jobs given to them; done work stays.
-  const tasks = (await db.collection(paths.tasks(orgId)).where('assigneeId', '==', me.uid).get()).docs.filter((d) =>
-    ['open', 'locked', 'late'].includes(d.get('status') as string),
-  );
-  const writer = db.bulkWriter();
-  for (const t of tasks) void writer.delete(t.ref);
-  await writer.close();
-  await deleteWhere(db.collection(paths.schedules(orgId)).where('assigneeId', '==', me.uid));
-  await deleteWhere(db.collection(paths.xpEvents(orgId)).where('userId', '==', me.uid));
-  await deleteLeaguePlaces(orgId, me.uid);
+  const left = await leaveCompany(orgId, me.uid, mine);
   await deletePersonalExtras(me.uid);
-
-  // What the company's records still show: just the name and role they had.
-  const record: Pick<UserDoc, 'name'> & { role: Role; leftAt: FieldValue } = { name: mine.name, role: mine.role, leftAt: FieldValue.serverTimestamp() };
-  await db.doc(`${paths.formerMembers(orgId)}/${me.uid}`).set(record);
-  await db.doc(`${paths.users(orgId)}/${me.uid}`).delete();
   await auth.deleteUser(me.uid).catch(() => undefined);
-
-  // Leaderboards and the dashboard without them.
-  const today = localDateIn('UTC');
-  await rerankLeague(orgId, isoWeekId(today)).catch(() => undefined);
-  await queueDashboardRefresh(orgId, { canWait: false }).catch(() => undefined);
-  logger.info('Deleted an account', { orgId, reviewsPassed: reviews.passed, reviewsScored: reviews.scored, tasksRemoved: tasks.length });
+  logger.info('Deleted an account', { orgId, ...left });
   return { deleted: 'account' as const };
 }
 

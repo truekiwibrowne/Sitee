@@ -2,6 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { collection, getDocs, limit, orderBy, query, where } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import {
+  ADD_ON_LABEL,
+  ADD_ONS,
   CATEGORY_LABEL,
   FREQUENCY_LABEL,
   lookLogSchema,
@@ -9,14 +11,16 @@ import {
   ROLE_LABEL,
   type CompaniesList,
   type CompanyDetail,
+  type AddOn,
   type Frequency,
   type LookLog,
 } from '@site-streak/shared';
 import { db, functions } from './firebase';
-import { field, link, when } from './ui';
+import { field, ghost, link, when } from './ui';
 
 // Companies, read-only (docs/BACK_OF_HOUSE.md, part 4). Everything comes from the staffCompanies
-// and staffCompany Cloud Functions; opening a company logs the look (shown at the bottom).
+// and staffCompany Cloud Functions; opening a company logs the look (shown at the bottom). The one
+// change staff can make is switching a paid add-on on or off (staffSetAddOn), which is logged too.
 
 const date = (ms: number | null) => (ms ? new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '–');
 
@@ -98,7 +102,7 @@ function Looks({ orgId, go }: { orgId: string | null; go: (to: string) => void }
       {looks.length === 0 ? (
         <p className="mt-1 text-muted">None yet.</p>
       ) : (
-        <Table head={['When', 'Who', 'Company']}>
+        <Table head={['When', 'Who', 'Company', 'Changed']}>
           {looks.map((l) => (
             <tr key={l.id} className="border-b border-line">
               <td className={`${td} whitespace-nowrap tabular-nums`}>{when(l.at.toMillis())}</td>
@@ -112,6 +116,7 @@ function Looks({ orgId, go }: { orgId: string | null; go: (to: string) => void }
                   </button>
                 )}
               </td>
+              <td className={td}>{l.change ?? ''}</td>
             </tr>
           ))}
         </Table>
@@ -136,7 +141,7 @@ function CompanyList({ go }: { go: (to: string) => void }) {
           {data.companies.length} companies · {data.demoSandboxes} demo sandboxes right now (not listed)
         </span>
       </div>
-      <Table head={['Company', 'Created', 'People', 'Projects', 'Last active', 'Dashboard', 'Open leagues', 'Procore']}>
+      <Table head={['Company', 'Created', 'People', 'Projects', 'Last active', 'Dashboard', 'Open leagues', 'Procore', 'Add-ons']}>
         {shown.map((c) => (
           <tr key={c.id} className="border-b border-line hover:bg-faint">
             <td className={td}>
@@ -151,12 +156,45 @@ function CompanyList({ go }: { go: (to: string) => void }) {
             <td className={td}>{c.dashboardOn ? 'On' : ''}</td>
             <td className={td}>{c.openLeague ? 'On' : ''}</td>
             <td className={td}>{c.procore ?? ''}</td>
+            <td className={td}>{c.addOns.map((a) => ADD_ON_LABEL[a]).join(', ')}</td>
           </tr>
         ))}
       </Table>
       {shown.length === 0 && <p className="mt-2 text-muted">No companies match.</p>}
       <Looks orgId={null} go={go} />
     </section>
+  );
+}
+
+/** Paid add-ons (docs/PLAN.md item 19): on or off, one button each. Each switch is logged. */
+function AddOns({ orgId, on }: { orgId: string; on: AddOn[] }) {
+  const [list, setList] = useState(on);
+  const [busy, setBusy] = useState<AddOn | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const flip = async (addOn: AddOn) => {
+    const next = !list.includes(addOn);
+    if (!window.confirm(`Switch the ${ADD_ON_LABEL[addOn].toLowerCase()} add-on ${next ? 'on' : 'off'} for this company?`)) return;
+    setBusy(addOn);
+    setError(null);
+    try {
+      await httpsCallable(functions, 'staffSetAddOn')({ orgId, addOn, on: next });
+      setList((l) => (next ? [...l, addOn] : l.filter((a) => a !== addOn)));
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2">
+      <span>Add-ons:</span>
+      {ADD_ONS.map((a) => (
+        <button key={a} type="button" className={ghost} disabled={busy !== null} onClick={() => void flip(a)}>
+          {ADD_ON_LABEL[a]}: {list.includes(a) ? 'on' : 'off'} ({list.includes(a) ? 'switch off' : 'switch on'})
+        </button>
+      ))}
+      {error && <span className="text-bad">{error}</span>}
+    </div>
   );
 }
 
@@ -187,6 +225,7 @@ function CompanyPage({ orgId, go }: { orgId: string; go: (to: string) => void })
       <p className="mt-1">
         Dashboard {c.dashboardOn ? 'on' : 'off'} · open leagues {c.openLeague ? 'on' : 'off'} · Procore {c.procore ? `connected to ${c.procore}` : 'not connected'} · daily XP cap {c.dailyXpCap}
       </p>
+      <AddOns orgId={orgId} on={c.addOns} />
 
       <div className="mt-5 grid gap-6 lg:grid-cols-2">
         <section>

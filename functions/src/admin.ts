@@ -2,12 +2,15 @@ import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { fillNow } from './jobs.js';
+import { leaveCompany } from './account.js';
 import {
   DEFAULT_TEMPLATES,
   invitePath,
   inviteSchema,
+  isDocId,
   isEmail,
   isRole,
+  jobsFromForm,
   MAX_PEOPLE_ROWS,
   paths,
   type Role,
@@ -23,7 +26,7 @@ const DAILY_COMPANY_CAP = 50;
 
 type Claims = { orgId?: string; role?: Role; admin?: boolean };
 
-function signedInWithEmail(request: CallableRequest) {
+export function signedInWithEmail(request: CallableRequest) {
   const auth = request.auth;
   if (!auth) throw new HttpsError('unauthenticated', 'Sign in first.');
   if (auth.token.firebase.sign_in_provider === 'anonymous') {
@@ -34,15 +37,38 @@ function signedInWithEmail(request: CallableRequest) {
   return { uid: auth.uid, email, verified: auth.token.email_verified === true, claims: auth.token as Claims };
 }
 
-export function requireAdmin(request: CallableRequest): { uid: string; orgId: string } {
-  const claims = request.auth?.token as Claims | undefined;
+export function requireAdmin(request: CallableRequest): { uid: string; orgId: string; demo: boolean } {
+  const claims = request.auth?.token as (Claims & { demo?: boolean }) | undefined;
   if (!request.auth || !claims?.orgId || !isCompanyAdmin(claims)) {
     throw new HttpsError('permission-denied', 'Only your company admin can do this.');
   }
-  return { uid: request.auth.uid, orgId: claims.orgId };
+  return { uid: request.auth.uid, orgId: claims.orgId, demo: claims.demo === true };
 }
 
-function cleanName(value: unknown, what: string): string {
+/**
+ * The admin of a real company. Demo visitors are anonymous, so they mustn't reach anything that
+ * touches real people or accounts: an invite from a sandbox would pull a real person into it (and
+ * block their own company from inviting them).
+ */
+function requireRealAdmin(request: CallableRequest, what: string) {
+  const admin = requireAdmin(request);
+  if (admin.demo) throw new HttpsError('failed-precondition', `${what} isn’t part of the demo. Create your company to try it.`);
+  return admin;
+}
+
+/** The claims that aren't about the company (the Site Streak team's own), kept when a role changes. */
+export async function keptClaims(uid: string): Promise<{ staff?: true }> {
+  const user = await getAuth().getUser(uid).catch(() => null);
+  return user?.customClaims?.staff === true ? { staff: true } : {};
+}
+
+/** Whether this sign-in is already in a company, from the account itself (a token can be up to an hour old). */
+export async function alreadyInCompany(uid: string): Promise<string | null> {
+  const orgId = (await getAuth().getUser(uid).catch(() => null))?.customClaims?.orgId;
+  return typeof orgId === 'string' ? orgId : null;
+}
+
+export function cleanName(value: unknown, what: string): string {
   if (typeof value !== 'string' || !value.trim() || value.trim().length > 80) {
     throw new HttpsError('invalid-argument', `Enter ${what} (up to 80 characters).`);
   }
@@ -67,7 +93,7 @@ async function checkPlaces(orgId: string, projectIds: unknown, zoneIds: unknown)
   return { projectIds: projects, zoneIds: zones };
 }
 
-function newMember(fields: Pick<UserDoc, 'name' | 'email' | 'role' | 'projectIds' | 'zoneIds'>) {
+export function newMember(fields: Pick<UserDoc, 'name' | 'email' | 'role' | 'projectIds' | 'zoneIds'>) {
   return {
     ...fields,
     avatar: 'brix',
@@ -83,7 +109,7 @@ function newMember(fields: Pick<UserDoc, 'name' | 'email' | 'role' | 'projectIds
 /** Anyone signed in (not a demo visitor, not already in a company) can start a company and becomes its admin. */
 export const createCompany = onCall(async (request) => {
   const me = signedInWithEmail(request);
-  if (me.claims.orgId) throw new HttpsError('failed-precondition', 'You’re already in a company.');
+  if (me.claims.orgId || (await alreadyInCompany(me.uid))) throw new HttpsError('failed-precondition', 'You’re already in a company.');
   const data = (request.data ?? {}) as { companyName?: unknown; yourName?: unknown };
   const companyName = cleanName(data.companyName, 'your company name');
   const yourName = cleanName(data.yourName, 'your name');
@@ -96,8 +122,14 @@ export const createCompany = onCall(async (request) => {
     if (made >= DAILY_COMPANY_CAP) throw new HttpsError('resource-exhausted', 'Too many new companies today. Please try tomorrow.');
     tx.set(counter, { companies: made + 1 }, { merge: true });
     tx.set(orgRef, { name: companyName, dailyXpCap: 300, demo: false, createdAt: FieldValue.serverTimestamp() });
+    // The starter forms, and the standing jobs that hand each one out (Assign), made straight
+    // away so the company's routine is there before the next hourly run.
+    const today = new Date().toISOString().slice(0, 10);
     for (const [id, template] of Object.entries(DEFAULT_TEMPLATES)) {
-      tx.set(db.doc(`${paths.taskTemplates(orgRef.id)}/${id}`), { ...template, createdAt: FieldValue.serverTimestamp() });
+      tx.set(db.doc(`${paths.taskTemplates(orgRef.id)}/${id}`), { ...template, jobsMade: true, createdAt: FieldValue.serverTimestamp() });
+      for (const { id: jobId, ...job } of jobsFromForm(template, id, today)) {
+        tx.set(db.doc(`${paths.schedules(orgRef.id)}/${jobId}`), { ...job, createdAt: FieldValue.serverTimestamp() });
+      }
     }
     tx.set(
       db.doc(`${paths.users(orgRef.id)}/${me.uid}`),
@@ -110,10 +142,10 @@ export const createCompany = onCall(async (request) => {
 
 /** Admin: invite someone by email with a role, projects and zones. They join when they next sign in. */
 export const inviteMember = onCall(async (request) => {
-  const admin = requireAdmin(request);
+  const admin = requireRealAdmin(request, 'Inviting people');
   const data = (request.data ?? {}) as Record<string, unknown>;
   const email = typeof data.email === 'string' ? data.email.trim().toLowerCase() : '';
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new HttpsError('invalid-argument', 'That email address doesn’t look right.');
+  if (!isEmail(email)) throw new HttpsError('invalid-argument', 'That email address doesn’t look right.');
   if (!isRole(data.role)) throw new HttpsError('invalid-argument', 'Pick a role.');
   const name = cleanName(data.name, 'their name');
   const places = await checkPlaces(admin.orgId, data.projectIds, data.zoneIds);
@@ -143,7 +175,7 @@ export const inviteMember = onCall(async (request) => {
  * problems come back. Someone already invited by this company gets their invite updated.
  */
 export const inviteBulk = onCall(async (request) => {
-  const admin = requireAdmin(request);
+  const admin = requireRealAdmin(request, 'Inviting people');
   const rows = (request.data as { rows?: unknown } | null)?.rows;
   if (!Array.isArray(rows) || rows.length === 0 || rows.length > MAX_PEOPLE_ROWS) {
     throw new HttpsError('invalid-argument', `Upload between 1 and ${MAX_PEOPLE_ROWS} people.`);
@@ -201,8 +233,9 @@ export const inviteBulk = onCall(async (request) => {
 
 /** Admin: withdraw an invite that hasn't been claimed. */
 export const cancelInvite = onCall(async (request) => {
-  const admin = requireAdmin(request);
+  const admin = requireRealAdmin(request, 'Inviting people');
   const email = String((request.data as { email?: unknown } | null)?.email ?? '').toLowerCase();
+  if (!isEmail(email)) throw new HttpsError('not-found', 'No invite for that email.');
   const ref = getFirestore().doc(invitePath(email));
   const snap = await ref.get();
   if (snap.get('orgId') !== admin.orgId) throw new HttpsError('not-found', 'No invite for that email.');
@@ -213,7 +246,8 @@ export const cancelInvite = onCall(async (request) => {
 /** First sign-in: if there's an invite for my (verified) email, join that company. */
 export const claimInvite = onCall(async (request) => {
   const me = signedInWithEmail(request);
-  if (me.claims.orgId) return { orgId: me.claims.orgId, already: true };
+  const existing = me.claims.orgId ?? (await alreadyInCompany(me.uid));
+  if (existing) return { orgId: existing, already: true };
   if (!me.verified) throw new HttpsError('failed-precondition', 'Confirm your email first.', { reason: 'unverified' });
 
   const db = getFirestore();
@@ -240,8 +274,9 @@ export const claimInvite = onCall(async (request) => {
  * (`admin`, only with a work role: role 'admin' already runs the company). Nobody can take
  * away their own admin rights, so a company always keeps at least one admin.
  */
-export async function updateMemberFor(admin: { uid: string; orgId: string }, data: Record<string, unknown>) {
-  const uid = typeof data.uid === 'string' ? data.uid : '';
+export async function updateMemberFor(admin: { uid: string; orgId: string; demo?: boolean }, data: Record<string, unknown>) {
+  const uid = isDocId(data.uid) ? data.uid : '';
+  if (!uid) throw new HttpsError('not-found', 'That person isn’t in your company.');
   if (!isRole(data.role)) throw new HttpsError('invalid-argument', 'Pick a role.');
   const alsoAdmin = data.role !== 'admin' && data.admin === true;
   if (uid === admin.uid && data.role !== 'admin' && !alsoAdmin) {
@@ -252,7 +287,9 @@ export async function updateMemberFor(admin: { uid: string; orgId: string }, dat
   if (!(await ref.get()).exists) throw new HttpsError('not-found', 'That person isn’t in your company.');
   // Sign-in claims first: the app watches the user doc and renews its sign-in when the role there
   // changes (AuthProvider), so the new claims must already be in place by then.
-  await getAuth().setCustomUserClaims(uid, { orgId: admin.orgId, role: data.role, ...(alsoAdmin ? { admin: true } : {}) });
+  // A demo visitor stays a demo visitor (their sandbox's made-up colleagues have no sign-in at all).
+  const claims = { orgId: admin.orgId, role: data.role, ...(alsoAdmin ? { admin: true } : {}), ...(admin.demo ? { demo: true } : {}), ...(await keptClaims(uid)) };
+  if (!admin.demo || uid === admin.uid) await getAuth().setCustomUserClaims(uid, claims);
   await ref.update({ role: data.role, admin: alsoAdmin, ...places });
   // A new role or project counts from today: the jobs that now apply to them, made straight away.
   await fillNow(admin.orgId, { userId: uid });
@@ -261,14 +298,25 @@ export async function updateMemberFor(admin: { uid: string; orgId: string }, dat
 
 export const updateMember = onCall(async (request) => updateMemberFor(requireAdmin(request), (request.data ?? {}) as Record<string, unknown>));
 
-/** Admin: remove someone from the company. Their past reports stay. */
-export const removeMember = onCall(async (request) => {
-  const admin = requireAdmin(request);
-  const uid = String((request.data as { uid?: unknown } | null)?.uid ?? '');
+/**
+ * Admin: remove someone from the company. Their reports, photos and reviews stay, under their
+ * name; reviews waiting for them pass on, and their tasks still to do, XP history and leaderboard
+ * places go (leaveCompany). Their sign-in loses the company at once: its sessions are ended, so a
+ * phone still signed in can't keep reading the company's data until its token runs out.
+ */
+export async function removeMemberFor(admin: { uid: string; orgId: string; demo?: boolean }, data: { uid?: unknown } | null) {
+  const uid = isDocId(data?.uid) ? data.uid : '';
   if (uid === admin.uid) throw new HttpsError('failed-precondition', 'You can’t remove yourself.');
-  const ref = getFirestore().doc(`${paths.users(admin.orgId)}/${uid}`);
-  if (!(await ref.get()).exists) throw new HttpsError('not-found', 'That person isn’t in your company.');
-  await ref.delete();
-  await getAuth().setCustomUserClaims(uid, null);
+  const snap = uid ? await getFirestore().doc(`${paths.users(admin.orgId)}/${uid}`).get() : null;
+  if (!snap?.exists) throw new HttpsError('not-found', 'That person isn’t in your company.');
+  await leaveCompany(admin.orgId, uid, { name: String(snap.get('name') ?? ''), role: snap.get('role') as Role });
+  // A sandbox's made-up colleagues have no sign-in to change.
+  if (!admin.demo) {
+    const kept = await keptClaims(uid);
+    await getAuth().setCustomUserClaims(uid, Object.keys(kept).length ? kept : null);
+    await getAuth().revokeRefreshTokens(uid);
+  }
   return { uid };
-});
+}
+
+export const removeMember = onCall(async (request) => removeMemberFor(requireAdmin(request), request.data as { uid?: unknown } | null));

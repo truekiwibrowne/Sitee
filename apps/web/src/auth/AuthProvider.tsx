@@ -90,6 +90,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       doc(db, `${paths.users(orgId)}/${uid}`),
       (snap) => {
         const data = snap.data();
+        // Their place in the company is gone (an admin removed them, or a demo ran out): renew the
+        // sign-in once, which now has no company (or is ended), so the app leaves the company's
+        // screens instead of sitting on stale ones. Not from the phone's own cache, which can be empty offline.
+        if (!snap.exists() && !snap.metadata.fromCache && renewedFor.current !== 'gone') {
+          renewedFor.current = 'gone';
+          void auth.currentUser?.getIdToken(true).catch(() => signOut(auth).catch(() => undefined));
+          return;
+        }
         if (!data || !isRole(data.role)) return;
         const want = `${data.role}/${data.admin === true}`;
         if (want === `${role}/${admin}` || want === renewedFor.current) return;

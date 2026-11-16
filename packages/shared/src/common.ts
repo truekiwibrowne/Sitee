@@ -16,7 +16,12 @@ export const timestamp = z.custom<TimestampLike>(
   'Expected a Firestore Timestamp',
 );
 
-export const id = z.string().min(1);
+/**
+ * A Firestore document id. No "/" (ids from the app are put into document paths by Cloud
+ * Functions, and a slash would point at a different document), and not "." or "..".
+ */
+export const isDocId = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 300 && !v.includes('/') && v !== '.' && v !== '..';
+export const id = z.string().refine(isDocId, 'Expected an id');
 
 /** A calendar day in the site's own timezone, e.g. "2026-10-30". Streaks and daily tasks key on this. */
 export const localDate = z.iso.date();

@@ -400,12 +400,18 @@ describe('setup collections', () => {
   it('support tickets: anyone signs in and sends their own, reads only theirs, can only mark replies seen; staff read them all', async () => {
     const { serverTimestamp: now } = firebase.firestore.FieldValue;
     const ticket = (over: Record<string, unknown> = {}) => ({
-      uid: 'f1', orgId: ORG, role: 'foreman', name: 'Grace', email: 'grace@demo.test',
+      uid: 'f1', orgId: ORG, role: 'foreman', name: 'Grace', email: '',
       message: 'The report won’t send', severity: 'blocking', screenshotPath: null,
       context: { appVersion: 'abc · 2026-11-05', platform: 'ios', userAgent: 'x', screen: 'Today', viewport: '390x844', online: true, language: 'en', timezone: 'Africa/Kampala', recentErrors: [] },
       status: 'new', createdAt: now(), ...over,
     });
     const tickets = (db: ReturnType<typeof foreman>) => db.collection('supportTickets');
+    // Replies are emailed to the ticket's address: only the sender's own confirmed email, or none.
+    const confirmed = () => as('f1', { orgId: ORG, role: 'foreman', email: 'grace@demo.test', email_verified: true });
+    await assertSucceeds(tickets(confirmed()).doc('t0').set(ticket({ email: 'grace@demo.test' })));
+    await assertFails(tickets(confirmed()).doc('t0b').set(ticket({ email: 'victim@elsewhere.test' })));
+    await assertFails(tickets(as('f1', { orgId: ORG, role: 'foreman', email: 'grace@demo.test', email_verified: false })).doc('t0c').set(ticket({ email: 'grace@demo.test' })));
+    await assertFails(tickets(foreman()).doc('t0d').set(ticket({ email: 'grace@demo.test' })));
     await assertSucceeds(tickets(foreman()).doc('t1').set(ticket()));
     await assertSucceeds(tickets(foreman()).doc('t2').set(ticket({ screenshotPath: 'support/f1/t2.jpg' })));
     await assertSucceeds(tickets(foreman()).doc('t1').get());

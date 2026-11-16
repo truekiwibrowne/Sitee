@@ -142,7 +142,8 @@ export function LeagueScreen({ orgId, uid }: { orgId: string; uid: string }) {
 
   const daysText = daysLeft === 1 ? 'Ends tonight' : daysLeft ? `${daysLeft} days left` : 'This week';
   // Companies in the open leagues: a switch between the company table and the open one.
-  const views = org?.openLeague ? (
+  // Solo players (a company of one) only have the open one, so no switch.
+  const views = org?.openLeague && !org.solo ? (
     <div role="tablist" aria-label="Which leaderboard" className="grid grid-cols-2 gap-1 rounded-btn border-2 border-card-line bg-white p-1">
       {(
         [
@@ -164,11 +165,11 @@ export function LeagueScreen({ orgId, uid }: { orgId: string; uid: string }) {
     </div>
   ) : null;
 
-  if (views && view === 'open') {
+  if (org?.solo || (views && view === 'open')) {
     return (
       <div className="flex flex-col gap-5 px-5 pt-4 pb-8">
         {views}
-        <OpenLeague orgId={orgId} uid={uid} user={user} daysLeft={daysText} />
+        <OpenLeague orgId={orgId} uid={uid} user={user} daysLeft={daysText} solo={org?.solo === true} />
       </div>
     );
   }

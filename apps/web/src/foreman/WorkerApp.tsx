@@ -6,6 +6,7 @@ import { MyLessons } from '../lessons/MyLessons';
 import { SupportButton } from '../support/SupportButton';
 import { useUnreadReply } from '../support/useMyTickets';
 import { SubmissionView } from '../history/History';
+import { ExportScreen } from '../export/ExportScreen';
 import { ReportForm } from '../report/ReportForm';
 import { AssignScreen } from './AssignScreen';
 import { ReviewScreen } from './ReviewScreen';
@@ -28,6 +29,7 @@ export function WorkerApp({ orgId, uid, modeSwitch }: { orgId: string; uid: stri
   const [reviewing, setReviewing] = useState<(Task & { id: string }) | null>(null);
   const [progress, setProgress] = useState<'streak' | 'xp' | null>(null);
   const [lesson, setLesson] = useState<{ id: string | null; body: TemplateBody } | null>(null);
+  const [exporting, setExporting] = useState(false);
   const { data: user } = useDocData(`${paths.users(orgId)}/${uid}`, userSchema);
   const unread = useUnreadReply(uid);
   const makesLessons = user?.role === 'constructionManager';
@@ -36,7 +38,7 @@ export function WorkerApp({ orgId, uid, modeSwitch }: { orgId: string; uid: stri
   // Each screen opens at the top, not wherever the last one was scrolled to.
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [openTask, viewing, reviewing, progress, lesson, tab]);
+  }, [openTask, viewing, reviewing, progress, lesson, tab, exporting]);
 
   const overlay = lesson && user ? (
     <LessonEditor
@@ -73,6 +75,8 @@ export function WorkerApp({ orgId, uid, modeSwitch }: { orgId: string; uid: stri
     <XpScreen orgId={orgId} uid={uid} onBack={() => setProgress(null)} />
   ) : viewing ? (
     <SubmissionView orgId={orgId} uid={uid} submissionId={viewing} onBack={() => setViewing(null)} />
+  ) : exporting ? (
+    <ExportScreen orgId={orgId} onBack={() => setExporting(false)} />
   ) : null;
 
   return (
@@ -91,7 +95,7 @@ export function WorkerApp({ orgId, uid, modeSwitch }: { orgId: string; uid: stri
             />
           )}
           {tab === 'league' && <LeagueScreen orgId={orgId} uid={uid} />}
-          {tab === 'me' && <MeScreen onOpenSubmission={setViewing} />}
+          {tab === 'me' && <MeScreen onOpenSubmission={setViewing} onExport={() => setExporting(true)} />}
         </main>
         {!overlay && <SupportButton />}
         <BottomNav tabs={workerTabs(!!user && ASSIGNS_TO[user.role].length > 0).map((t) => (t.id === 'me' ? { ...t, dot: unread } : t))} active={tab} onChange={setTab} />

@@ -210,7 +210,7 @@ async function seedEvPlan() {
     { id: 'wp-frame-b', code: '3.2', name: 'Frame and slabs, Block B', budget: 230_000_000, start: day(5), finish: day(80), zoneId: 'zone-b' },
     { id: 'wp-roof', code: '4.1', name: 'Roofing', budget: 75_000_000, start: day(70), finish: day(100), zoneId: null },
     { id: 'wp-mep', code: '5.1', name: 'Mechanical and electrical first fix', budget: 120_000_000, start: day(40), finish: day(120), zoneId: null },
-  ];
+  ].map((p) => ({ ...p, procoreCostCodeId: null }));
   const pm = seedUid(DEMO_PEOPLE.find((p) => p.role === 'projectManager')!);
   await db.doc(`${paths.evPlans(ORG_ID)}/riverside`).set(evPlanSchema.parse({ currency: 'UGX', packages, updatedAt: Timestamp.now(), updatedById: pm }));
   // Six weeks of reports, ending last week, so the chart has a history and this week's report

@@ -28,7 +28,8 @@ const split = (cell: string) =>
     .split(/[;\n]/)
     .map((s) => s.trim())
     .filter(Boolean);
-export const isEmail = (v: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v);
+/** An email address we can invite. No "/": invites are kept under the address, as a document id. */
+export const isEmail = (v: string) => v.length <= 200 && /^[^@\s/]+@[^@\s/]+\.[^@\s/]+$/.test(v);
 
 /** Reads the People sheet rows (under the header). Returns the invites, or every problem. */
 export function peopleRowsFromSheet(sheetRows: string[][], lists: PeopleLists): { rows: InviteRow[]; problems: string[] } {

@@ -27,10 +27,13 @@ The structure was informed by Procore's privacy notice, user terms and API terms
 | The policy says | Where it's true |
 | --- | --- |
 | Device check-ins are deleted 90 days after the device was last seen | `cleanupOldDevices` in the hourly job |
+| Device check-ins record the country from the IP address, which is not kept | `deviceCountry` in `functions/src/deviceCountry.ts` looks it up in a bundled table (`functions/data/ip-country.bin`) and returns only the country; the address is never stored, logged or sent anywhere |
 | Demo sandboxes are deleted after 24 hours | `cleanupExpiredDemos` |
+| A personal site diary (a company of one) is seen only by its owner; its owner appears on the open leaderboards (first name, character, costume, standing) once everything due is done on 3 days; anyone 16 or over can start one | `createSoloDiary` in `functions/src/solo.ts`, `soloReadyForOpen` in `packages/shared/src/solo.ts` used by `openLeague.ts` (docs/SOLO_PLAY.md) |
 | Deleting your account removes sign-in, email, character, XP, streak, lunchboxes, trophies, leaderboard places, tasks still to do, device check-ins and help requests; the company keeps reports, photos and reviews under your name; alone in a company, the company goes too | `deleteMyAccountFor` in `functions/src/account.ts` (former members: `orgs/{orgId}/formerMembers`) |
 | Other companies see only first name, character and costume, and league standing, and only with open leagues on | `openLeague.ts`, `OPEN_MEMBER_FIELDS` |
 | Only our servers change XP, streaks and leagues | `firestore.rules` |
+| Exports (exporting add-on only): admins every project, project and construction managers their own; Excel, CSV and PDF with name, role, times, GPS, answers, photos and reviews; spreadsheet photo links work for anyone with the file; the company logo is stored for PDFs | `canExport` / `exportProjectIds` in `packages/shared/src/reportExport.ts`, `apps/web/src/export/`; the add-on flag `addOns.export` on the org (written only by `staffSetAddOn` in `functions/src/companies.ts`); the logo at `orgs/{orgId}/branding/logo` (`storage.rules`: admins only) |
 | Staff opening a company's details is logged | `staffCompany` in `functions/src/companies.ts` writes `ops/looks/log` first |
 | No analytics, ads or trackers in the app | Nothing of the kind in `apps/web` |
 | The website (sitestreak.app) counts visits with Cloudflare Web Analytics: no cookies, totals only (page, referrer, device, browser, country) | The beacon script in `apps/site`; read by `staffWebTraffic` in `functions/src/webTraffic.ts` for the back-of-house Website page |

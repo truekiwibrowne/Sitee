@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { browserOf, checkInDue, countryOf, deviceFacts, versionDate } from './devices.js';
+import { browserOf, checkInDue, deviceFacts, versionDate } from './devices.js';
 
 const ua = {
   iphoneSafari: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1',
@@ -21,19 +21,18 @@ describe('device check-ins', () => {
     expect(browserOf('curl/8.0')).toBe('other');
   });
 
-  it('takes the country from the language setting’s region, if it has one', () => {
-    expect(countryOf('en-UG')).toBe('UG');
-    expect(countryOf('en_gb')).toBe('GB');
-    expect(countryOf('zh-Hant-TW')).toBe('TW');
-    expect(countryOf('en')).toBeNull();
-    expect(countryOf('es-419')).toBeNull();
+  it('takes the country from the IP lookup, not the language setting', () => {
+    const base = { userAgent: ua.iphoneSafari, language: 'en-NZ', timezone: 'Asia/Bangkok', installed: false, appVersion: 'dev' };
+    expect(deviceFacts({ ...base, country: 'TH' }).country).toBe('TH');
+    expect(deviceFacts({ ...base, country: null }).country).toBeNull();
+    expect(deviceFacts({ ...base, country: 'nz' }).country).toBeNull();
   });
 
   it('describes an installed app as installed, whatever its browser', () => {
-    expect(deviceFacts({ userAgent: ua.androidChrome, language: 'en-UG', timezone: 'Africa/Kampala', installed: true, appVersion: 'abc · 2026-11-06' })).toEqual({
+    expect(deviceFacts({ userAgent: ua.androidChrome, language: 'en-UG', timezone: 'Africa/Kampala', installed: true, appVersion: 'abc · 2026-11-06', country: 'UG' })).toEqual({
       appVersion: 'abc · 2026-11-06', platform: 'android', runtime: 'installed', timezone: 'Africa/Kampala', language: 'en-UG', country: 'UG',
     });
-    expect(deviceFacts({ userAgent: ua.iphoneSafari, language: 'en', timezone: 'Europe/London', installed: false, appVersion: 'dev' }).runtime).toBe('safari');
+    expect(deviceFacts({ userAgent: ua.iphoneSafari, language: 'en', timezone: 'Europe/London', installed: false, appVersion: 'dev', country: null }).runtime).toBe('safari');
   });
 
   it('checks in once a day per device and person', () => {

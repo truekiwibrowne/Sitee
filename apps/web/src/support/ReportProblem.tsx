@@ -68,13 +68,17 @@ export function ReportProblem({ onClose, start }: { onClose: () => void; start?:
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone.slice(0, 60),
         recentErrors: recentErrors(),
       };
+      // Replies are emailed to this address: the rules only take the sign-in's own confirmed
+      // email (or none), so the token decides, not what the app happens to show.
+      const token = (await user.getIdTokenResult().catch(() => null))?.claims;
+      const email = token?.email_verified === true && typeof token.email === 'string' ? token.email : '';
       const write = setDoc(ticketRef, {
         uid: user.uid,
         orgId: claims?.orgId ?? null,
         orgName: org?.name.slice(0, 80) ?? null,
         role: claims?.role ?? null,
         name: name.slice(0, 80),
-        email: (user.email ?? '').slice(0, 200),
+        email,
         message: message.trim().slice(0, SUPPORT_MESSAGE_MAX),
         severity,
         screenshotPath,

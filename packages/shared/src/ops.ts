@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { id, timestamp } from './common.js';
 import type { Role } from './roles.js';
 import type { FormCategory } from './templates.js';
+import { ADD_ONS, type AddOn } from './people.js';
 
 // The back-of-house tool (docs/BACK_OF_HOUSE.md), for the Site Streak team only. Staff have a
 // `staff: true` custom claim, which only the claimStaff Cloud Function gives, and only to
@@ -24,6 +25,10 @@ export function staffEmails(list: string | undefined): string[] {
 
 export const staffCompanyInputSchema = z.object({ orgId: id });
 
+/** The one thing staff change on a company: switching a paid add-on on or off (docs/PLAN.md item 19). */
+export const staffAddOnInputSchema = z.object({ orgId: id, addOn: z.enum(ADD_ONS), on: z.boolean() });
+export type StaffAddOnInput = z.infer<typeof staffAddOnInputSchema>;
+
 /** ops/looks/log/{id}: who opened which company's details, and when. */
 export const lookLogSchema = z.object({
   staffUid: z.string(),
@@ -31,6 +36,8 @@ export const lookLogSchema = z.object({
   orgId: z.string(),
   orgName: z.string(),
   at: timestamp,
+  /** Set when it was a change, not just a look, e.g. "export add-on on". */
+  change: z.string().optional(),
 });
 export type LookLog = z.infer<typeof lookLogSchema>;
 
@@ -45,6 +52,8 @@ export type CompanyRow = {
   lastActiveAt: number | null;
   dashboardOn: boolean;
   openLeague: boolean;
+  /** Paid add-ons switched on. */
+  addOns: AddOn[];
   /** The linked Procore company's name, if connected. */
   procore: string | null;
 };

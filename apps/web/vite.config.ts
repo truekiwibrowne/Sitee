@@ -44,8 +44,9 @@ export default defineConfig({
       },
       workbox: {
         navigateFallback: '/index.html',
-        // The Excel library is big and only admins and managers use it: fetch it when needed.
-        globIgnores: ['**/exceljs*.js'],
+        // The Excel and PDF libraries are big and only admins and managers use them: fetch them
+        // when needed. jsPDF's extras (html2canvas, DOMPurify, canvg as index.es) come with it.
+        globIgnores: ['**/exceljs*.js', '**/jspdf*.js', '**/html2canvas*.js', '**/purify.es*.js', '**/index.es-*.js'],
       },
     }),
   ],

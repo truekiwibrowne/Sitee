@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { doc, updateDoc } from 'firebase/firestore';
 import {
+  canExport,
   CHARACTER_INFO,
   CHARACTERS,
   COSTUME_INFO,
@@ -17,6 +18,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { DeleteAccount } from '../auth/DeleteAccount';
 import { useDocData } from '../data/useFirestore';
 import { HistoryList } from '../history/History';
+import { ExportCard } from '../export/ExportScreen';
 import { db } from '../lib/firebase';
 import { Avatar } from '../ui/Avatar';
 import { Brix } from '../ui/Brix';
@@ -101,7 +103,8 @@ function CostumePicker({ orgId, uid, me }: { orgId: string; uid: string; me: Use
 }
 
 /** Profile tab: who you are, your character, your past reports, demo notice and sign out. */
-export function MeScreen({ onOpenSubmission }: { onOpenSubmission?: (submissionId: string) => void }) {
+/** `onExport`: project and construction managers' way to Export reports. */
+export function MeScreen({ onOpenSubmission, onExport }: { onOpenSubmission?: (submissionId: string) => void; onExport?: () => void }) {
   const { user, claims, signOut } = useAuth();
   const { data: me } = useDocData(user && claims ? `${paths.users(claims.orgId)}/${user.uid}` : null, userSchema);
   // A reply from us puts Help at the top, and keeps it there while you're on Me.
@@ -148,6 +151,8 @@ export function MeScreen({ onOpenSubmission }: { onOpenSubmission?: (submissionI
           <HistoryList orgId={claims.orgId} uid={user.uid} onOpen={onOpenSubmission} />
         </section>
       )}
+
+      {onExport && canExport(claims) && <ExportCard onOpen={onExport} />}
 
       {!helpFirst && <MyTickets uid={user.uid} />}
 

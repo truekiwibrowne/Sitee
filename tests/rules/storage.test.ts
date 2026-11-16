@@ -7,7 +7,7 @@ import {
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import 'firebase/compat/storage';
-import { paths, photoPath } from '@site-streak/shared';
+import { logoPath, paths, photoPath } from '@site-streak/shared';
 
 const ORG = 'demo-org';
 const SANDBOX = 'demo-visitor1';
@@ -122,5 +122,34 @@ describe('support screenshots', () => {
     await assertSucceeds(storageAs('staff-1', { staff: true }).ref('support/f1/t1.jpg').getDownloadURL());
     await assertFails(storageAs('a1', { orgId: ORG, role: 'admin' }).ref('support/f1/t1.jpg').getDownloadURL());
     await assertFails(env.unauthenticatedContext().storage().ref('support/anon/t5.jpg').put(bytes(KB), jpeg).then((s) => s));
+  });
+});
+
+describe('company logo', () => {
+  const logo = logoPath(ORG);
+  const png = { contentType: 'image/png' };
+  const admin = () => storageAs('a1', { orgId: ORG, role: 'admin' });
+  const alsoAdmin = () => storageAs('cm1', { orgId: ORG, role: 'constructionManager', admin: true });
+
+  it('company admins upload, replace and remove it: PNG or JPEG, up to 500 KB', async () => {
+    await assertSucceeds(upload(admin(), logo, 100 * KB, png));
+    await assertSucceeds(upload(alsoAdmin(), logo, 100 * KB, jpeg));
+    await assertFails(upload(admin(), logo, 600 * KB, png));
+    await assertFails(upload(admin(), logo, 10 * KB, { contentType: 'image/svg+xml' }));
+    await assertSucceeds(admin().ref(logo).delete());
+  });
+
+  it('nobody else changes it, and demo visitors can’t add one', async () => {
+    await assertFails(upload(siteManager(), logo, 10 * KB, png));
+    await assertFails(upload(storageAs('pm1', { orgId: ORG, role: 'projectManager' }), logo, 10 * KB, png));
+    await assertFails(upload(outsider(), logo, 10 * KB, png));
+    await assertFails(upload(storageAs('visitor1', { orgId: SANDBOX, role: 'admin', demo: true }), logoPath(SANDBOX), 10 * KB, png));
+  });
+
+  it('everyone in the company can read it, nobody outside', async () => {
+    await upload(admin(), logo, 10 * KB, png);
+    await assertSucceeds(foreman().ref(logo).getMetadata());
+    await assertFails(outsider().ref(logo).getMetadata());
+    await assertFails(siteManager().ref(logo).delete());
   });
 });

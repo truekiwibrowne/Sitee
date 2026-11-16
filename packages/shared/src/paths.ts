@@ -62,6 +62,9 @@ export const invitePath = (email: string) => `invites/${email.trim().toLowerCase
 /** Path segment for project-level tasks, which have no zone. Storage rules expect it. */
 export const NO_ZONE = 'project';
 
+/** Storage path for the company logo on exported PDFs (PNG or JPEG, uploaded by an admin). */
+export const logoPath = (orgId: string) => `orgs/${orgId}/branding/logo`;
+
 /** Storage path for a report photo. Photos never go in the repo. */
 export const photoPath = (orgId: string, zoneId: string | null, submissionId: string, photoId: string) =>
   `orgs/${orgId}/zones/${zoneId ?? NO_ZONE}/submissions/${submissionId}/${photoId}.jpg`;
