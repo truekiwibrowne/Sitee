@@ -96,7 +96,8 @@ Procore is the first connection, built so others can follow: each is another sen
 | **Smartsheet** | Project teams that plan in it | A row per report, photos attached (already in this design). |
 | **Fieldwire** | Site teams, punch lists and tasks | Tasks and inspections *(check)*; import projects. |
 | **Oracle Aconex** | Large projects, document control | Completed reports as documents or forms *(check)*. |
-| **Others on request** (e.g. Sitemate Dashpivot, HammerTech, Buildertrend, Trimble Viewpoint) | Depends on market | Decide case by case; the webhook may be enough. |
+| **Buildertrend** (added to the backlog 17 Nov 2026) | Home builders and remodellers, mostly small to mid-size, strong in the US | Daily logs with photos; import jobs as projects *(check whether Buildertrend offers an open API or only partner integrations, and its terms and fees)*. |
+| **Others on request** (e.g. Sitemate Dashpivot, HammerTech, Trimble Viewpoint) | Depends on market | Decide case by case; the webhook may be enough. |
 
 Order to suggest: webhook, then the tool your first paying customers actually use (ask them), then Microsoft 365. Which connections a plan includes is part of pricing (PLAN.md backlog, item 5).
 
