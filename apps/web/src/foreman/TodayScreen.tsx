@@ -49,7 +49,8 @@ const offsetAt = (i: number) => PATH_OFFSETS[i % PATH_OFFSETS.length]!;
 /** The guide starts worrying this close to the next due time. */
 const WORRY_MINUTES = 120;
 
-type Celebration = { gain: string; message: string } | null;
+/** `gain` is XP that has actually arrived; null when none has yet (e.g. waiting for review). */
+type Celebration = { gain: string | null; message: string } | null;
 type Item = Task & { id: string };
 
 const callOpenLunchbox = httpsCallable<{ date: string; box: 1 | 2 }, OpenedLunchbox>(functions, 'openLunchbox');
@@ -199,14 +200,20 @@ export function TodayScreen({ orgId, uid, visible, onOpenTask, onViewSubmission,
     if (!finished && xpGain <= 0) return;
 
     tapHaptic();
+    // Only XP that has really arrived is shown: a report waiting for review earns nothing until it's checked.
+    const waiting = finished?.status === 'submitted' && xpGain <= 0;
     setCelebration({
-      gain: xpGain > 0 ? `+${xpGain} XP` : `+${finished!.xp} XP`,
+      gain: xpGain > 0 ? `+${xpGain} XP` : null,
       message: finished
         ? sent.get(finished.id)
           ? `${finished.title} saved! It sends the moment you have signal.`
-          : dayDone
-            ? `${finished.title} in! That’s today done: your streak is safe.`
-            : `${finished.title} done. Nice work!`
+          : waiting
+            ? dayDone
+              ? `${finished.title} sent for checking. That’s today done: your streak is safe.`
+              : `${finished.title} sent for checking. Your XP lands once it’s checked.`
+            : dayDone
+              ? `${finished.title} in! That’s today done: your streak is safe.`
+              : `${finished.title} done. Nice work!`
         : `+${xpGain} XP landed. Nice work!`,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -376,7 +383,7 @@ export function TodayScreen({ orgId, uid, visible, onOpenTask, onViewSubmission,
           <p className="flex-1 rounded-card border-2 border-card-line bg-white px-3.5 py-2.5 text-[15px] leading-snug" aria-live="polite">
             {message}
           </p>
-          {celebration && (
+          {celebration?.gain && (
             <span className="absolute -top-1.5 left-12 animate-pop rounded-full bg-teal px-2.5 py-1 text-[15px] font-black text-white shadow-[0_3px_0_var(--color-teal-shadow)]">
               {celebration.gain}
             </span>

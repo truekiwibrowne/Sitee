@@ -33,7 +33,8 @@ function subtitle(task: Task, state: NodeState, waitingOn: string | null, pendin
   switch (state) {
     case 'done':
       if (pendingSync) return 'Saved · sends when you have signal';
-      return task.status === 'submitted' ? `Sent for review · +${task.xp} XP` : `Done · +${task.xp} XP`;
+      // Waiting for review: no XP yet. It's paid once checked, and the stars change the amount.
+      return task.status === 'submitted' ? 'Waiting for review · XP when it’s checked' : `Done · +${task.xp} XP`;
     case 'locked':
       return lockedNote ?? (waitingOn ? `Waiting on ${waitingOn.toLowerCase()}` : 'Locked for now');
     case 'late':
