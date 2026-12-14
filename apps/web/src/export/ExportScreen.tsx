@@ -22,10 +22,12 @@ import { useAuth } from '../auth/AuthProvider';
 import { db } from '../lib/firebase';
 import { useDocData, useQueryData } from '../data/useFirestore';
 import { Button } from '../ui/Button';
-import { ErrorNote, Select, TextField } from '../ui/Field';
+import { ErrorNote, Select } from '../ui/Field';
 import { ChevronIcon, LockIcon } from '../ui/Icons';
 import { loadReports } from './loadReports';
 import { loadLogo, type Logo } from './logo';
+import { dateOrder } from '../lib/dates';
+import { DateField } from '../ui/DateField';
 
 // Export reports (docs/PLAN.md item 13, the exporting add-on): pick a project, a form and the days;
 // then Excel, CSV, one PDF of them all, or a PDF of one. Company admins can export every project;
@@ -85,7 +87,7 @@ export function ExportScreen({ orgId, onBack }: { orgId: string; onBack: () => v
   const project = myProjects.find((p) => p.id === projectId) ?? null;
   const form = formChoices.find((f) => f.id === formId) ?? null;
   const fileName = exportFileName({ project: project?.name ?? null, form: form?.name ?? null, from, to });
-  const rangeText = from === to ? dayLabel(from) : `${dayLabel(from)} to ${dayLabel(to)}`;
+  const rangeText = from === to ? dayLabel(from, dateOrder()) : `${dayLabel(from, dateOrder())} to ${dayLabel(to, dateOrder())}`;
   const about = [`${org.name}`, `Project: ${project?.name ?? 'All my projects'}`, `Form: ${form?.name ?? 'All forms'}`, `Days: ${rangeText}`, `Made ${new Date().toLocaleString()}`];
   const company = { name: org.name, logo: logo ?? null };
 
@@ -143,8 +145,8 @@ export function ExportScreen({ orgId, onBack }: { orgId: string; onBack: () => v
           options={[{ value: ALL, label: claims.role === 'admin' || claims.admin ? 'All projects' : 'All my projects' }, ...myProjects.map((p) => ({ value: p.id, label: p.name }))]}
         />
         <Select label="Form" value={formId} onChange={setFormId} options={[{ value: ALL, label: 'All forms' }, ...formChoices.map((f) => ({ value: f.id, label: f.deleted ? `${f.name} (deleted)` : f.name }))]} />
-        <TextField label="From" type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} />
-        <TextField label="To" type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
+        <DateField label="From" value={from} max={to} onChange={setFrom} />
+        <DateField label="To" value={to} min={from} onChange={setTo} />
       </div>
       <div className="flex flex-wrap gap-2">
         <QuickRange label="This month" onClick={() => { setFrom(firstOfMonth(today)); setTo(today); }} />
@@ -211,7 +213,7 @@ export function ExportScreen({ orgId, onBack }: { orgId: string; onBack: () => v
                       <span className="min-w-0">
                         <span className="block truncate font-black">{r.form?.name ?? r.title}</span>
                         <span className="block text-sm text-muted">
-                          {[dayLabel(r.day), r.zone ?? r.project, r.author.name, review ? `${review.stars} of 3 stars` : null].filter(Boolean).join(' · ')}
+                          {[dayLabel(r.day, dateOrder()), r.zone ?? r.project, r.author.name, review ? `${review.stars} of 3 stars` : null].filter(Boolean).join(' · ')}
                         </span>
                       </span>
                       <button

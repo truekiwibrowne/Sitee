@@ -10,6 +10,8 @@ import { useDeviceCheckIn } from './support/deviceCheckIn';
 import { LegalPage, legalPathOf } from './legal/LegalPage';
 import { ModeSwitch, useAppMode } from './shell/ModeSwitch';
 import { isCompanyAdmin } from '@site-streak/shared';
+import { DateOrderSync } from './shell/DateFormat';
+import { useDateOrder } from './lib/dates';
 
 // The office TV page has its own sign-in (an anonymous one), so it loads only on /tv.
 const TvApp = lazy(() => import('./tv/TvApp').then((m) => ({ default: m.TvApp })));
@@ -19,6 +21,8 @@ export function App() {
   const { loading, user, claims } = useAuth();
   const showSplash = useSplash(loading);
   const [mode, setMode] = useAppMode();
+  // Every screen formats dates in the person's order (lib/dates.ts): re-render when it changes.
+  useDateOrder();
   // Once a day, which version and device this is (docs/BACK_OF_HOUSE.md). Not office TVs, and
   // not a demo visitor still waiting for their sandbox.
   useDeviceCheckIn(isTvPath() || (user?.isAnonymous && !claims) ? null : (user?.uid ?? null), claims);
@@ -38,18 +42,29 @@ export function App() {
   if (!user || (user.isAnonymous && !claims)) return <SignIn />;
 
   if (!claims) return <Welcome />;
+  const sync = <DateOrderSync orgId={claims.orgId} uid={user.uid} />;
 
   // The company dashboard, a wide page for a computer (docs/DASHBOARD.md).
-  if (isCompanyAdmin(claims) && isDashboardPath()) return <DashboardApp orgId={claims.orgId} uid={user.uid} />;
-  if (claims.role === 'admin') return <AdminApp orgId={claims.orgId} uid={user.uid} />;
+  if (isCompanyAdmin(claims) && isDashboardPath()) return <>{sync}<DashboardApp orgId={claims.orgId} uid={user.uid} /></>;
+  if (claims.role === 'admin') return <>{sync}<AdminApp orgId={claims.orgId} uid={user.uid} /></>;
   // A work role with the admin tick: their own path, or the admin screens, one switch away.
   if (claims.admin) {
     const modeSwitch = <ModeSwitch mode={mode} onChange={setMode} />;
-    return mode === 'admin' ? (
-      <AdminApp orgId={claims.orgId} uid={user.uid} modeSwitch={modeSwitch} />
-    ) : (
-      <WorkerApp orgId={claims.orgId} uid={user.uid} modeSwitch={modeSwitch} />
+    return (
+      <>
+        {sync}
+        {mode === 'admin' ? (
+          <AdminApp orgId={claims.orgId} uid={user.uid} modeSwitch={modeSwitch} />
+        ) : (
+          <WorkerApp orgId={claims.orgId} uid={user.uid} modeSwitch={modeSwitch} />
+        )}
+      </>
     );
   }
-  return <WorkerApp orgId={claims.orgId} uid={user.uid} />;
+  return (
+    <>
+      {sync}
+      <WorkerApp orgId={claims.orgId} uid={user.uid} />
+    </>
+  );
 }

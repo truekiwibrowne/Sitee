@@ -37,6 +37,11 @@ describe('earned value plan', () => {
     expect(sheetDate('1.2.2027')).toBe('2027-02-01');
     expect(sheetDate('31/02/2027')).toBeNull();
     expect(sheetDate('next week')).toBeNull();
+    // Month first for people who write dates that way.
+    expect(sheetDate('11/30/2026', 'mdy')).toBe('2026-11-30');
+    expect(sheetDate('2/1/2027', 'mdy')).toBe('2027-02-01');
+    expect(sheetDate('30/11/2026', 'mdy')).toBeNull();
+    expect(sheetDate('2026-11-30', 'mdy')).toBe('2026-11-30');
     expect(sheetMoney('1,250,000')).toBe(1250000);
     expect(sheetMoney('UGX 1 250 000')).toBe(1250000);
     expect(sheetMoney('99.5')).toBe(99.5);

@@ -4,6 +4,7 @@ import { gps, id, timeOfDay, timestamp } from './common.js';
 import { openedLunchboxSchema } from './lunchbox.js';
 import { ROLES } from './roles.js';
 import { streakDayResultSchema } from './streak.js';
+import { DATE_ORDERS } from './time.js';
 
 // Company (org) → Projects → Zones. A project is one construction site; zones are
 // areas within it (Block A, Level 2…). People are assigned to projects and zones.
@@ -107,6 +108,8 @@ export const userSchema = z.object({
   avatar: z.enum(CHARACTERS),
   /** A costume their character wears, from the ones they've won. */
   costume: z.enum(COSTUMES).nullable().default(null),
+  /** Day or month first in dates. Set from the country they sign up in; they can change it on Me. */
+  dateOrder: z.enum(DATE_ORDERS).optional(),
   // Set by admins (through Cloud Functions).
   role: roleSchema,
   /** Also company admin, on top of their work role (see isCompanyAdmin). Set by Cloud Functions. */

@@ -29,6 +29,7 @@ import { ErrorNote, Select, TextField } from '../ui/Field';
 import { RepeatingJobs } from './RepeatingJobs';
 import { dayLabel, TaskList } from './TaskList';
 import { downloadAssignTemplate, readAssignExcel, type AssignLists } from './assignExcel';
+import { DateField } from '../ui/DateField';
 
 // The one place work is handed out (docs/PLAN.md "Assigning"): who (someone in the roles below
 // you, ASSIGNS_TO; admins: anyone, or everyone in a role), what (any form or lesson), where and
@@ -365,10 +366,10 @@ export function AssignScreen({ orgId, uid, onBack, onDone, lessons, asAdmin = fa
             </div>
           )}
           <div className="grid grid-cols-2 gap-2">
-            <TextField label={howOften === 'once' ? 'Day' : howOften === 'yearly' ? 'First time (and the date each year)' : 'Starts'} type="date" min={today} value={start} onChange={(e) => setFrom(e.target.value)} />
+            <DateField label={howOften === 'once' ? 'Day' : howOften === 'yearly' ? 'First time (and the date each year)' : 'Starts'} className="col-span-2" min={today} value={start} onChange={setFrom} />
             <TextField label="Due by (optional)" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
           </div>
-          {repeating && <TextField label="Until (leave blank to keep going until you stop it)" type="date" min={start} value={until} onChange={(e) => setUntil(e.target.value)} />}
+          {repeating && <DateField label="Until (leave blank to keep going until you stop it)" optional min={start} value={until} onChange={setUntil} />}
           {form && (role || person) && (
             <p className="text-sm text-muted">
               {form.name} {summary()}.{' '}

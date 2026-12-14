@@ -24,6 +24,7 @@ import { ShareInvite } from './ShareInvite';
 import { cancelInvite, inviteBulk, inviteMember, messageOf, removeMember, updateMember, type EmailStatus } from './api';
 import { downloadPeopleTemplate, readPeopleExcel } from './peopleExcel';
 import { ChevronIcon } from '../ui/Icons';
+import { locale } from '../lib/dates';
 
 // Admin: invite people (one at a time, or many from Excel) and set their role, projects and zones.
 
@@ -196,7 +197,7 @@ function EditMember({ uid, isMe, initial, projects, zones, onDone }: { uid: stri
 /** Under each invite in "Waiting to join": whether we emailed it. */
 function InviteEmailStatus({ lastEmail }: { lastEmail: { status: EmailStatus; at: { toMillis(): number } } | undefined }) {
   if (!lastEmail) return <span className="block text-sm text-muted">Not emailed</span>;
-  const when = new Date(lastEmail.at.toMillis()).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  const when = new Date(lastEmail.at.toMillis()).toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
   if (lastEmail.status === 'sent') return <span className="block text-sm text-muted">Emailed {when}</span>;
   return <span className="block text-sm font-bold text-coral-shadow">Email didn’t send ({when}): use Send invite</span>;
 }

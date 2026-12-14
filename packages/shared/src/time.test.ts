@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatTimeOfDay, isoWeekId, isWorkday, localDateIn, localMinutesIn, minutesOf, zonedTimeToUtc } from './time.js';
+import { dateOrderFor, formatTimeOfDay, isoWeekId, numericDate, isWorkday, localDateIn, localMinutesIn, minutesOf, zonedTimeToUtc } from './time.js';
 
 describe('site-local time', () => {
   // 21:30 UTC on 30 Oct is already 31 Oct in Kampala (UTC+3).
@@ -44,5 +44,27 @@ describe('isWorkday', () => {
   it('is Monday to Saturday', () => {
     expect(isWorkday('2026-10-31')).toBe(true); // Saturday
     expect(isWorkday('2026-11-01')).toBe(false); // Sunday
+  });
+});
+
+describe('date order', () => {
+  it('is month first in the US and a few others, day first everywhere else', () => {
+    expect(dateOrderFor('US')).toBe('mdy');
+    expect(dateOrderFor('PH')).toBe('mdy');
+    expect(dateOrderFor('UG')).toBe('dmy');
+    expect(dateOrderFor('GB')).toBe('dmy');
+    expect(dateOrderFor('TH')).toBe('dmy');
+  });
+  it('falls back to the phone language, then day first', () => {
+    expect(dateOrderFor(null, 'en-US')).toBe('mdy');
+    expect(dateOrderFor(null, 'en-GB')).toBe('dmy');
+    expect(dateOrderFor(null, 'en')).toBe('dmy');
+    expect(dateOrderFor(null, null)).toBe('dmy');
+    // The country wins over the phone's language.
+    expect(dateOrderFor('KE', 'en-US')).toBe('dmy');
+  });
+  it('writes a day as numbers in that order', () => {
+    expect(numericDate('2026-12-04', 'dmy')).toBe('04/12/2026');
+    expect(numericDate('2026-12-04', 'mdy')).toBe('12/04/2026');
   });
 });

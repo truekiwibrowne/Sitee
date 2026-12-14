@@ -2,6 +2,7 @@ import type { Gps } from './common.js';
 import { isCompanyAdmin, ROLE_LABEL, type Role } from './roles.js';
 import { CATEGORY_LABEL, type AnswerValue, type Answers, type TaskTemplate } from './templates.js';
 import { isEvAnswer } from './earnedValue.js';
+import { dateLocale, type DateOrder } from './time.js';
 
 // Exporting reports (docs/PLAN.md item 13, the exporting add-on). The app gathers the reports a
 // manager can see, then these turn them into spreadsheet rows, CSV and PDF text. Built in the
@@ -86,9 +87,9 @@ export function localDateTime(ms: number, timeZone: string): string {
   return `${get('year')}-${get('month')}-${get('day')} ${get('hour')}:${get('minute')}`;
 }
 
-/** "Mon 16 Nov 2026" for a "YYYY-MM-DD" day. */
-export function dayLabel(day: string): string {
-  return new Date(`${day}T12:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+/** "Mon 16 Nov 2026" (or "Mon, Nov 16, 2026", month first) for a "YYYY-MM-DD" day. */
+export function dayLabel(day: string, order: DateOrder = 'dmy'): string {
+  return new Date(`${day}T12:00:00Z`).toLocaleDateString(dateLocale(order), { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 export function gpsText(gps: Gps | null): string {

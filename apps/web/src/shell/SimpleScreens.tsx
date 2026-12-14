@@ -16,6 +16,7 @@ import {
 } from '@site-streak/shared';
 import { useAuth } from '../auth/AuthProvider';
 import { DeleteAccount } from '../auth/DeleteAccount';
+import { DateFormatSetting } from './DateFormat';
 import { useDocData } from '../data/useFirestore';
 import { HistoryList } from '../history/History';
 import { ExportCard } from '../export/ExportScreen';
@@ -155,6 +156,8 @@ export function MeScreen({ onOpenSubmission, onExport }: { onOpenSubmission?: (s
       {onExport && canExport(claims) && <ExportCard onOpen={onExport} />}
 
       {!helpFirst && <MyTickets uid={user.uid} />}
+
+      <DateFormatSetting orgId={claims.orgId} uid={user.uid} />
 
       {user.email && <p className="text-sm text-muted break-all">Signed in as {user.email}</p>}
       <Button variant="ghost" onClick={signOut}>

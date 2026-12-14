@@ -6,6 +6,7 @@ import { Celebrate } from './Celebrate';
 import { ChartTile, type ChartDoc } from './ChartTile';
 import { EvTile, evProjects } from './EvTile';
 import { FeedTile, FeedTicker, LeaderboardTile, LessonsTile, PodiumTile, SafetyTile, SpotlightTile, StreaksTile, TodayTile } from './tiles';
+import { locale } from '../lib/dates';
 
 // The three ways to show the dashboard on a 16:9 screen (docs/DASHBOARD.md), each drawn on
 // the 1600 × 900 stage:
@@ -72,7 +73,7 @@ const spotlights = (live: DashboardLive, compact = false): Panel[] =>
 /** The company name, week and clock across the top of the picture. */
 export function StageHeader({ name, live, now }: { name: string; live: DashboardLive; now: Date }) {
   const week = live.week.replace(/^\d{4}-W0?/, 'Week ');
-  const date = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  const date = now.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' });
   return (
     <header className="flex h-16 shrink-0 items-center gap-4">
       <span className="grid size-14 shrink-0 place-items-center rounded-btn bg-yellow text-3xl font-black shadow-chunky-yellow">{name.charAt(0).toUpperCase()}</span>

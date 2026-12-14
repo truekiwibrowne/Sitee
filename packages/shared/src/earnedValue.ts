@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { id, localDate, timestamp } from './common.js';
+import { numericDate, type DateOrder } from './time.js';
 
 // Planned value and earned value (docs/EARNED_VALUE.md). Each project has one plan: work
 // packages with a budget and planned dates. Planned value spreads each package's budget evenly
@@ -82,14 +83,18 @@ export function planSpan(packages: Pick<WorkPackage, 'start' | 'finish'>[]) {
 // The Excel sheet: one package per row.
 export const EV_PLAN_COLUMNS = ['Code', 'Work package', 'Budget', 'Planned start', 'Planned finish', 'Zone (optional)'];
 
-/** "2026-11-06", "6/11/2026" or "6.11.2026" (day first) as YYYY-MM-DD, or null. */
-export function sheetDate(text: string): string | null {
+/**
+ * "2026-11-06", or "6/11/2026" / "6.11.2026" read in the person's date order (day first unless
+ * they write the month first), as YYYY-MM-DD, or null.
+ */
+export function sheetDate(text: string, order: DateOrder = 'dmy'): string | null {
   const t = text.trim();
   let y: number, m: number, d: number;
   const iso = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
-  const dmy = t.match(/^(\d{1,2})[/.](\d{1,2})[/.](\d{4})$/);
+  const slashed = t.match(/^(\d{1,2})[/.](\d{1,2})[/.](\d{4})$/);
   if (iso) [y, m, d] = [Number(iso[1]), Number(iso[2]), Number(iso[3])];
-  else if (dmy) [d, m, y] = [Number(dmy[1]), Number(dmy[2]), Number(dmy[3])];
+  else if (slashed && order === 'mdy') [m, d, y] = [Number(slashed[1]), Number(slashed[2]), Number(slashed[3])];
+  else if (slashed) [d, m, y] = [Number(slashed[1]), Number(slashed[2]), Number(slashed[3])];
   else return null;
   const date = new Date(Date.UTC(y, m - 1, d));
   if (date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) return null;
@@ -106,7 +111,11 @@ export function sheetMoney(text: string): number | null {
 export type SheetPackage = Omit<WorkPackage, 'id' | 'procoreCostCodeId'> & { line: number };
 
 /** The Plan sheet's rows as packages (without ids yet), or what to fix. Empty rows are skipped. */
-export function evPlanFromSheet(rows: string[][], zones: { id: string; name: string }[]): { packages: SheetPackage[]; problems: string[] } {
+export function evPlanFromSheet(
+  rows: string[][],
+  zones: { id: string; name: string }[],
+  order: DateOrder = 'dmy',
+): { packages: SheetPackage[]; problems: string[] } {
   const packages: SheetPackage[] = [];
   const problems: string[] = [];
   const codes = new Set<string>();
@@ -116,15 +125,15 @@ export function evPlanFromSheet(rows: string[][], zones: { id: string; name: str
     const at = `Row ${i + 2}`;
     const before = problems.length;
     const budget = sheetMoney(budgetText);
-    const start = sheetDate(startText);
-    const finish = sheetDate(finishText);
+    const start = sheetDate(startText, order);
+    const finish = sheetDate(finishText, order);
     const zone = zoneText ? zones.find((z) => z.name.toLowerCase() === zoneText.toLowerCase()) : null;
     if (!code || code.length > 20) problems.push(`${at}: give it a code of up to 20 characters (e.g. 3.1).`);
     else if (codes.has(code.toLowerCase())) problems.push(`${at}: the code ${code} is used twice.`);
     if (!name || name.length > 80) problems.push(`${at}: name the work package (up to 80 characters).`);
     if (budget === null || budget <= 0) problems.push(`${at}: the budget should be a number above 0.`);
-    if (!start) problems.push(`${at}: the planned start should be a date, like 2026-11-30 or 30/11/2026.`);
-    if (!finish) problems.push(`${at}: the planned finish should be a date, like 2026-11-30 or 30/11/2026.`);
+    if (!start) problems.push(`${at}: the planned start should be a date, like 2026-11-30 or ${numericDate('2026-11-30', order)}.`);
+    if (!finish) problems.push(`${at}: the planned finish should be a date, like 2026-11-30 or ${numericDate('2026-11-30', order)}.`);
     if (start && finish && finish < start) problems.push(`${at}: it finishes before it starts.`);
     if (zoneText && !zone) problems.push(`${at}: there’s no zone called “${zoneText}” on this project.`);
     codes.add(code.toLowerCase());

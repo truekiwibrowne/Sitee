@@ -1,4 +1,5 @@
 import { daysBetween } from '@site-streak/shared';
+import { formatDay } from '../lib/dates';
 
 // The earned value chart (docs/EARNED_VALUE.md): the plan line against each report's earned
 // value, both as % of the budget, with today marked. Used on the admin's project page and
@@ -6,8 +7,8 @@ import { daysBetween } from '@site-streak/shared';
 
 type Point = { date: string; pct: number };
 
-const niceDate = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-const shortDate = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const niceDate = (date: string) => formatDay(date, { day: 'numeric', month: 'short', year: 'numeric' });
+const shortDate = (date: string) => formatDay(date, { day: 'numeric', month: 'short' });
 
 export function EvLegend({ className = '' }: { className?: string }) {
   return (

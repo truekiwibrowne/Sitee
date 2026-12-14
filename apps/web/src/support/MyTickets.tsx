@@ -5,8 +5,9 @@ import { db } from '../lib/firebase';
 import { Button } from '../ui/Button';
 import { ReportProblem } from './ReportProblem';
 import { useMyTickets } from './useMyTickets';
+import { locale } from '../lib/dates';
 
-const day = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+const day = (ms: number) => new Date(ms).toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
 
 /** On Me: report a problem, how the ones you've sent are going, and our replies. */
 export function MyTickets({ uid }: { uid: string }) {

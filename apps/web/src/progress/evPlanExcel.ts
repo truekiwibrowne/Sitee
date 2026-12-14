@@ -1,4 +1,5 @@
-import { EV_PLAN_COLUMNS, evPlanFromSheet, type SheetPackage, type WorkPackage } from '@site-streak/shared';
+import { EV_PLAN_COLUMNS, evPlanFromSheet, numericDate, type SheetPackage, type WorkPackage } from '@site-streak/shared';
+import { dateOrder } from '../lib/dates';
 import { addHelpSheet, dropdown, newWorkbook, openWorkbook, rowsOf, saveWorkbook, styleHeader } from '../lib/excel';
 
 // A project's earned value plan as Excel: one work package per row. The rows → packages logic
@@ -13,7 +14,7 @@ export async function downloadEvPlan(projectName: string, currency: string, pack
     '',
     'Code: your own reference, like 1.1 or the BoQ section. Keep codes the same when you update the plan, so progress already reported stays with each package.',
     `Budget: what the package is worth, in ${currency}, as a number (1,250,000 is fine).`,
-    'Planned start and finish: dates, like 2026-11-30 or 30/11/2026. Planned value spreads each package’s budget evenly between them.',
+    `Planned start and finish: dates, like 2026-11-30 or ${numericDate('2026-11-30', dateOrder())}. Planned value spreads each package’s budget evenly between them.`,
     'Zone: optional, from the drop-down.',
     '',
     'Save, then in Site Streak open the project and press Upload from Excel. Check the packages, then Save the plan.',
@@ -43,5 +44,5 @@ export async function readEvPlan(file: File, zones: { id: string; name: string }
   if (!book) return { packages: [], problems: ['That file isn’t an Excel workbook (.xlsx). Download the template and fill that in.'] };
   const sheet = book.getWorksheet('Plan');
   if (!sheet) return { packages: [], problems: ['The workbook needs the Plan sheet from the Site Streak template.'] };
-  return evPlanFromSheet(rowsOf(sheet, EV_PLAN_COLUMNS.length), zones);
+  return evPlanFromSheet(rowsOf(sheet, EV_PLAN_COLUMNS.length), zones, dateOrder());
 }

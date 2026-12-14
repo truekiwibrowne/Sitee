@@ -4,6 +4,7 @@ import { orgSchema, paths, projectSchema, userSchema } from '@site-streak/shared
 import { db } from '../lib/firebase';
 import { useAuth } from '../auth/AuthProvider';
 import { DeleteAccount } from '../auth/DeleteAccount';
+import { DateFormatSetting } from '../shell/DateFormat';
 import { useDocData, useQueryData } from '../data/useFirestore';
 import { LegalLinks } from '../legal/LegalPage';
 import { MyTickets } from '../support/MyTickets';
@@ -103,6 +104,7 @@ export function SettingsScreen({ orgId }: { orgId: string }) {
       </div>
 
       <Section title="Your account">
+        <DateFormatSetting orgId={orgId} uid={user.uid} />
         {user.email && <p className="text-sm break-all text-muted">Signed in as {user.email}</p>}
         <Button variant="ghost" onClick={signOut}>
           Sign out

@@ -7,6 +7,8 @@ import { useQueryData } from '../data/useFirestore';
 import { messageOf } from '../admin/api';
 import { Button } from '../ui/Button';
 import { Check, ErrorNote, Select, TextField } from '../ui/Field';
+import { formatDay } from '../lib/dates';
+import { DateField } from '../ui/DateField';
 
 // Admin: give one lesson to many people at once, of any roles, for a day. Uses the same
 // assignBulk function as the Excel sheet, so permissions are checked there.
@@ -60,7 +62,7 @@ export function LessonAssign({ orgId, lesson, onDone }: { orgId: string; lesson:
       const { data } = await callAssignBulk({ rows });
       if (data.problems.length) setProblems(data.problems.map((p) => p.replace(/^Row (\d+)/, (_, n: string) => picked[Number(n) - 1]?.name ?? `Person ${n}`)));
       else {
-        const when = new Date(`${day}T12:00:00Z`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+        const when = formatDay(day, { weekday: 'short', day: 'numeric', month: 'short' });
         setDone(`“${lesson.name}” is on ${data.tasks} ${data.tasks === 1 ? 'person’s' : 'people’s'} path for ${when}.`);
         setChosen([]);
       }
@@ -110,7 +112,7 @@ export function LessonAssign({ orgId, lesson, onDone }: { orgId: string; lesson:
         {pool.length === 0 && <p className="py-3 text-sm text-muted">Nobody on this project yet.</p>}
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <TextField label="Day" type="date" min={today} value={day} onChange={(e) => setDate(e.target.value)} />
+        <DateField label="Day" className="col-span-2" min={today} value={day} onChange={setDate} />
         <TextField label="Due by (optional)" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
       </div>
       <div className="flex gap-2">

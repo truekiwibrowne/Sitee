@@ -8,6 +8,7 @@ import { Button } from '../ui/Button';
 import { Check, ErrorNote, Select } from '../ui/Field';
 import { chooseProcoreCompany, disconnectProcore, importFromProcore, messageOf, procoreProjects, refreshFromProcore, retrySend, startProcoreLink } from './api';
 import { CheckIcon } from '../ui/Icons';
+import { locale } from '../lib/dates';
 
 // Admin: connecting Procore, matching projects, and how sending reports there is going
 // (docs/INTEGRATIONS.md). Which forms go is set on each form.
@@ -25,7 +26,7 @@ export function useProcoreShown(orgId: string) {
   return PROCORE_ON || !!conn;
 }
 
-const when = (ms: number) => new Date(ms).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const when = (ms: number) => new Date(ms).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 function SendLog({ orgId }: { orgId: string }) {
   const q = query(collection(db, paths.outbox(orgId)), orderBy('createdAt', 'desc'), limit(15));

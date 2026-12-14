@@ -161,10 +161,11 @@ service cloud.firestore {
 
       match /users/{userId} {
         allow read: if inOrg(orgId);
-        // People may change their own name, character and costume. Role, projects, zones and
-        // all game state (including what they've won) are server-only.
+        // People may change their own name, character, costume and date format. Role, projects,
+        // zones and all game state (including what they've won) are server-only.
         allow update: if inOrg(orgId) && userId == uid()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'avatar', 'costume'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'avatar', 'costume', 'dateOrder'])
+          && request.resource.data.get('dateOrder', 'dmy') in ['dmy', 'mdy']
           && request.resource.data.name is string
           && request.resource.data.name.size() > 0
           && request.resource.data.name.size() <= 80

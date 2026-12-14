@@ -130,6 +130,7 @@ export const SCREENS: Screen[] = [
       { label: 'Pick a character / costume', does: 'Shown on leaderboards and the dashboard. The picked one (and your own at the top) shows its own move; each character has one.' },
       { label: 'My reports', to: 'submission' },
       { label: 'Export reports (project and construction managers)', to: 'export' },
+      { label: 'Dates: Day first / Month first', does: 'How every date in the app is written (14/12/2026 or 12/14/2026), and the order of the date pickers. Set the first time from the country you open the app in.' },
       { label: 'Demo: Create a real account', to: 'signin' },
       { label: 'Delete my account', to: 'deleteAccount' },
       { label: 'Sign out', to: 'signin' },
@@ -194,6 +195,7 @@ export const SCREENS: Screen[] = [
     buttons: [
       { label: 'Report a problem', to: 'reportProblem' },
       { label: 'Logo on PDFs: add, change or remove', does: 'Settings tab. A PNG or JPEG, shrunk on the phone; shown at the top of exported PDFs. Not in the demo.' },
+      { label: 'Dates: Day first / Month first', does: 'Settings tab, Your account. As on Me.' },
       { label: 'Sign out', to: 'signin' },
     ] },
 

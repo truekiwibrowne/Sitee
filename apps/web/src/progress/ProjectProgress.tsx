@@ -19,6 +19,7 @@ import { Button } from '../ui/Button';
 import { EvPlanEditor } from './EvPlanEditor';
 import { scheduleWords } from './EvAnswerView';
 import { EvLegend, EvLines } from './EvLines';
+import { formatDay } from '../lib/dates';
 
 // A project's earned value at a glance (docs/EARNED_VALUE.md, step 3): where it stands at the
 // last report, the plan line against the reports over time, a rough forecast finish, and each
@@ -35,7 +36,7 @@ function shortMoney(amount: number, currency: string) {
 }
 
 const pctOf = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
-const niceDate = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const niceDate = (date: string) => formatDay(date, { day: 'numeric', month: 'short', year: 'numeric' });
 
 function Card({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: 'good' | 'bad' }) {
   return (

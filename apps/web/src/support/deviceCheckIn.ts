@@ -32,7 +32,7 @@ function save(saved: Saved) {
 }
 
 /** The country of this connection's IP address, or null (offline, or unknown). */
-async function ipCountry(): Promise<string | null> {
+export async function ipCountry(): Promise<string | null> {
   try {
     return (await httpsCallable<void, { country: string | null }>(functions, 'deviceCountry')()).data.country;
   } catch {

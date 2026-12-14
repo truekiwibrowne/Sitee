@@ -14,6 +14,7 @@ import {
 import { saveFile } from '../device/files';
 import type { Logo } from './logo';
 import { photoBytes } from './loadReports';
+import { dateOrder } from '../lib/dates';
 
 // Reports as PDFs with the company logo (docs/PLAN.md item 13): one report, or a whole date
 // range in one file with a cover page and a list of what's in it. jsPDF is loaded only when
@@ -213,7 +214,7 @@ async function photoGrid(w: Writer, report: ExportReport, ids: string[]) {
 
 async function writeReport(w: Writer, r: ExportReport, progress: Progress) {
   const title = r.form?.name ?? r.title;
-  w.head = `${w.company.name} · ${title} · ${dayLabel(r.day)}${r.zone ? ` · ${r.zone}` : ''}`;
+  w.head = `${w.company.name} · ${title} · ${dayLabel(r.day, dateOrder())}${r.zone ? ` · ${r.zone}` : ''}`;
   w.letterhead();
   w.para(title, 18, 'bold');
   const sub = formSubtitle(r.form);
@@ -225,7 +226,7 @@ async function writeReport(w: Writer, r: ExportReport, progress: Progress) {
   w.facts([
     ['Project', r.project],
     ['Zone', r.zone ?? 'Whole project'],
-    ['Report for', dayLabel(r.day)],
+    ['Report for', dayLabel(r.day, dateOrder())],
     ['By', `${r.author.name}${r.author.role ? `, ${ROLE_LABEL[r.author.role]}` : ''}`],
     ['Due', r.dueAt === null ? 'Any time that day' : t(r.dueAt)],
     ['Sent', `${t(r.capturedAt)}${late ? ' (late)' : ''}`],
@@ -242,7 +243,7 @@ async function writeReport(w: Writer, r: ExportReport, progress: Progress) {
       const ids = Array.isArray(r.answers[f.id]) ? (r.answers[f.id] as string[]) : [];
       if (ids.length === 0) w.para('No photos', 10, 'normal', MUTED);
       else {
-        progress(`Adding photos for ${r.author.name}, ${dayLabel(r.day)}`);
+        progress(`Adding photos for ${r.author.name}, ${dayLabel(r.day, dateOrder())}`);
         w.y += 1;
         await photoGrid(w, r, ids);
       }

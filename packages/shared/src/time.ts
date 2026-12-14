@@ -93,3 +93,28 @@ export function zonedTimeToUtc(date: string, timeOfDay: string, timeZone: string
   // A second pass corrects for a daylight-saving change between the guess and the answer.
   return asIfUtc - (wallClock(first) - first);
 }
+
+// Date format: day first (14/12/2026, "14 Dec") or month first (12/14/2026, "Dec 14"). Each
+// person has their own, set from the country they sign up in and changeable on Me.
+export type DateOrder = 'dmy' | 'mdy';
+export const DATE_ORDERS = ['dmy', 'mdy'] as const;
+
+/** Countries that write the month first: the US and its territories, and a few close to it. */
+export const MONTH_FIRST_COUNTRIES = ['US', 'PR', 'GU', 'VI', 'AS', 'MP', 'UM', 'FM', 'MH', 'PW', 'PH'];
+
+/** From a country (ISO code, e.g. "US"), else the phone's language (e.g. "en-US"), else day first. */
+export function dateOrderFor(country: string | null | undefined, language?: string | null): DateOrder {
+  const region = country || language?.split('-')[1]?.toUpperCase() || null;
+  return region && MONTH_FIRST_COUNTRIES.includes(region) ? 'mdy' : 'dmy';
+}
+
+/** The locale that writes dates in this order (month names stay English). */
+export function dateLocale(order: DateOrder): string {
+  return order === 'mdy' ? 'en-US' : 'en-GB';
+}
+
+/** "14/12/2026" or "12/14/2026" for a "YYYY-MM-DD" day. */
+export function numericDate(day: string, order: DateOrder): string {
+  const [y = '', m = '', d = ''] = day.split('-');
+  return order === 'mdy' ? `${m}/${d}/${y}` : `${d}/${m}/${y}`;
+}

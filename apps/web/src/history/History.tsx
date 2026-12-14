@@ -22,11 +22,12 @@ import { db, storage } from '../lib/firebase';
 import { useDocData, useQueryData } from '../data/useFirestore';
 import { getPhoto } from '../report/photoStore';
 import { StarIcon } from '../ui/Icons';
+import { locale } from '../lib/dates';
 
 // Past reports: what you sent, the photos, and what your reviewer thought.
 
 export const when = (ms: number) =>
-  new Date(ms).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  new Date(ms).toLocaleString(locale(), { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 /** My reports, newest first. */
 export function HistoryList({ orgId, uid, onOpen }: { orgId: string; uid: string; onOpen: (submissionId: string) => void }) {

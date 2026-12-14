@@ -1,12 +1,13 @@
 import { daysBetween, type DashboardProject, type EvDashboardProject } from '@site-streak/shared';
 import { EvLegend, EvLines } from '../progress/EvLines';
 import { Tile } from './tiles';
+import { formatDay } from '../lib/dates';
 
 // Earned value on the company dashboard (docs/EARNED_VALUE.md): one project's plan line against
 // its weekly reports, as % of its budget, with % done, schedule and forecast finish. No money
 // here: the office TVs show it too.
 
-const niceDate = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const niceDate = (date: string) => formatDay(date, { day: 'numeric', month: 'short', year: 'numeric' });
 
 function schedule(spi: number | null) {
   if (spi === null) return { word: 'Not started', tone: 'text-muted' };
@@ -44,7 +45,7 @@ export function EvTile({ project, ev, compact = false, className }: { project: D
     <Tile
       kicker="Earned value"
       title={project.name}
-      aside={ev.reports.length ? `last report ${new Date(`${ev.asOf}T12:00:00Z`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' })}` : 'no reports yet'}
+      aside={ev.reports.length ? `last report ${formatDay(ev.asOf, { day: 'numeric', month: 'short' })}` : 'no reports yet'}
       className={className}
     >
       <div className={`flex min-h-0 flex-1 gap-5 ${compact ? 'flex-col' : 'flex-row'}`}>

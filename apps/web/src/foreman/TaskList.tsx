@@ -1,4 +1,5 @@
 import { formatTimeOfDay, localMinutesIn, weekStartOf, type Task } from '@site-streak/shared';
+import { locale } from '../lib/dates';
 
 // Someone's tasks for this week or month as a list grouped by day (week) or by week (month).
 // Managers see it when assigning, to check what the person already has on.
@@ -8,7 +9,7 @@ type Item = Task & { id: string };
 /** "Thu 5 Nov" for a "YYYY-MM-DD" day. */
 export function dayLabel(date: string, opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' }) {
   const [y = 0, m = 1, d = 1] = date.split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(undefined, { ...opts, timeZone: 'UTC' });
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(locale(), { ...opts, timeZone: 'UTC' });
 }
 
 function statusChip(t: Item, today: string, readOnly: boolean): { label: string; className: string } {

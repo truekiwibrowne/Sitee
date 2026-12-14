@@ -141,7 +141,7 @@ describe('XP and game state are server-only', () => {
     },
   );
 
-  it('a user can change their own name, character and costume, and only those', async () => {
+  it('a user can change their own name, character, costume and date format, and only those', async () => {
     await assertSucceeds(foreman().doc(`${paths.users(ORG)}/f1`).update({ name: 'Grace N.' }));
     await assertSucceeds(foreman().doc(`${paths.users(ORG)}/f1`).update({ avatar: 'blocx' }));
     for (const avatar of FREE_CHARACTERS) await assertSucceeds(foreman().doc(`${paths.users(ORG)}/f1`).update({ avatar }));
@@ -157,6 +157,12 @@ describe('XP and game state are server-only', () => {
     await assertFails(foreman().doc(`${paths.users(ORG)}/f1`).update({ avatar: 'not-a-character' }));
     await assertFails(foreman().doc(`${paths.users(ORG)}/f1`).update({ name: 'Grace', xpTotal: 999 }));
     await assertFails(foreman().doc(`${paths.users(ORG)}/sm1`).update({ name: 'Hacked' }));
+    // Date format: day or month first, nothing else, and only their own.
+    await assertSucceeds(foreman().doc(`${paths.users(ORG)}/f1`).update({ dateOrder: 'mdy' }));
+    await assertSucceeds(foreman().doc(`${paths.users(ORG)}/f1`).update({ dateOrder: 'dmy' }));
+    await assertFails(foreman().doc(`${paths.users(ORG)}/f1`).update({ dateOrder: 'ymd' }));
+    await assertFails(foreman().doc(`${paths.users(ORG)}/f1`).update({ dateOrder: 'mdy', streak: 50 }));
+    await assertFails(foreman().doc(`${paths.users(ORG)}/sm1`).update({ dateOrder: 'mdy' }));
   });
 
   it('nobody can create their own user doc or league entry', async () => {

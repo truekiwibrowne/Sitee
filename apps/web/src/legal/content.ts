@@ -39,7 +39,7 @@ export const PRIVACY: LegalDoc = {
           'your name and email address, from the sign-in you choose (Google, or an email and password);',
           'your company, your role (for example foreman or site manager), and the projects and zones you work on;',
           'if your company invites you: the name, email address, role, projects and zones your admin entered, which we use to email you the invite (with your admin’s first name and the company’s name);',
-          'the character, costume and settings you pick.',
+          'the character, costume and settings you pick, including your date format, which is first set from the country you open the app in.',
         ],
         'The work you do in the app:',
         [

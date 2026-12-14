@@ -24,6 +24,7 @@ import { messageOf } from '../admin/api';
 import { Button } from '../ui/Button';
 import { ErrorNote, inputClass, TextField } from '../ui/Field';
 import { downloadEvPlan, readEvPlan } from './evPlanExcel';
+import { DateField } from '../ui/DateField';
 
 // A project's earned value plan (docs/EARNED_VALUE.md): its work packages, each with a budget
 // and planned dates. Each change is saved by the saveEvPlan Cloud Function, which checks it; an
@@ -70,8 +71,8 @@ function PackageForm({ initial, zones, onSave, onCancel, onRemove }: { initial: 
       </div>
       <TextField label="Budget" type="number" inputMode="decimal" min={0} value={p.budget || ''} onChange={(e) => set({ budget: Number(e.target.value) })} />
       <div className="grid grid-cols-2 gap-2">
-        <TextField label="Planned start" type="date" value={p.start} onChange={(e) => set({ start: e.target.value })} />
-        <TextField label="Planned finish" type="date" value={p.finish} onChange={(e) => set({ finish: e.target.value })} />
+        <DateField label="Planned start" className="col-span-2" value={p.start} onChange={(start) => set({ start })} />
+        <DateField label="Planned finish" className="col-span-2" value={p.finish} onChange={(finish) => set({ finish })} />
       </div>
       {zones.length > 0 && (
         <label className="flex flex-col gap-1.5 text-sm">
