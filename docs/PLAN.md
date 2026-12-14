@@ -321,6 +321,22 @@ Site Streak only works for whole teams, so nobody will use it alone: the website
    - **Endless demo:** stay in the demo and keep a streak on the demo company's tasks.
    - Each needs the privacy policy and terms updated, and the website's crew side updated, in the same change.
 
+21. **A tutorial on first sign-in (asked for 14 Dec 2026; not started).** A short, skippable walk-through the first time someone opens the app, with Brix as the guide, that can be replayed from Me → Help. Shown once per person (remember it on their user doc).
+   - **Admins (setting up a company):** create the first project and zones, pick or build forms, invite people, assign the first jobs, and where to see reports and the dashboard. Ideally it does the real setup as it goes, not a slideshow.
+   - **Team members (invited in):** the path and today's tasks, sending a report (photos, offline), XP and stars, the two lunchboxes, streaks and rain days, the league, and the help button.
+   - **By role, small differences:** foremen see their zones and daily report; site managers and up also see reviews and the Assign tab; someone who is also company admin sees the My work / Admin switch. Solo diary and demo users get the team member version without the company parts.
+   - Update the app map (`apps/ops/src/mapScreens.ts`) when it's built.
+22. **Other languages (asked for 14 Dec 2026; not started).** Each person picks their language on Me (starting from the phone's language), separately from the company. Needs:
+   - every piece of app text moved into translation files, a library for it (ask first, per the stack rule), and dates, numbers and money shown the local way;
+   - which languages first (likely from where the first companies are, e.g. Swahili, French, Spanish, Thai) and who translates and checks the construction terms;
+   - forms and questions written by an admin stay in the language they were written in, with per-form translations perhaps later; the starter forms and lessons need translating;
+   - emails, the privacy policy and terms, back-of-house stays English; the website later; right-to-left languages (e.g. Arabic) need the layout checked.
+23. **Company role names and order (asked for 14 Dec 2026; not started).** Different countries name the roles differently (a foreman may be a supervisor, leading hand or chargehand; a site manager a site engineer or superintendent), and some put the construction manager below the project manager, others above. Today the four roles and their order are fixed in code (`ROLE_LADDER` and `ASSIGNS_TO` in packages/shared/src/roles.ts), and review routing, assigning, Auth claims, starter forms and leagues all lean on it. Design before building:
+   - **Rename:** each company sets its own name for each role (kept on the company doc, written by a Cloud Function), shown everywhere in the app; the role's id underneath stays the same. Ready-made sets by country (UK, US, Australia/NZ, East Africa) to pick at setup. Easy, and could come first.
+   - **Reorder:** the company sets the order of the ladder, and review routing ("checked by the role above") and who-can-assign-whom follow the company's order instead of the fixed one. Medium: it touches the functions, the rules and their tests.
+   - **Add roles:** extra levels (e.g. a general foreman, or a contracts manager) make the ladder any length. The biggest change: claims, rules, starter forms per role, the league and tests. Decide whether renaming and reordering are enough first.
+   - Between companies (open leagues) show the person's own company's name for their role, or none; ties in with item 22 (role names translated).
+
 ### Later (recorded, not yet built)
 
 - **Template builder:** built (Nov 2026) as the admin Forms tab with ISO-aligned starters. Still to do: importing a company's existing forms (PDF/Word), and assigning "as needed" forms by hand.
