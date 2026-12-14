@@ -7,7 +7,7 @@ initializeApp();
 // require. maxInstances keeps a runaway trigger from scaling up the bill.
 setGlobalOptions({ region: 'us-central1', maxInstances: 10 });
 
-export { cancelInvite, claimInvite, createCompany, inviteBulk, inviteMember, removeMember, updateMember } from './admin.js';
+export { cancelInvite, claimInvite, createCompany, emailInvite, inviteBulk, inviteMember, removeMember, updateMember } from './admin.js';
 export { hourlyTick } from './daily.js';
 export { deleteMyAccount } from './account.js';
 export { openFinalBox, openLunchbox, openStreakBox } from './lunchbox.js';

@@ -210,5 +210,7 @@ export const inviteSchema = z.object({
   zoneIds: z.array(id),
   invitedById: id,
   createdAt: timestamp,
+  /** The last time we emailed them this invite, and how it went (functions/src/admin.ts). */
+  lastEmail: z.object({ status: z.enum(['sent', 'failed', 'skipped']), at: timestamp }).optional(),
 });
 export type Invite = z.infer<typeof inviteSchema>;

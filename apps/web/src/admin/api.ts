@@ -10,7 +10,9 @@ type Places = { projectIds: string[]; zoneIds: string[] };
 export const createCompany = httpsCallable<{ companyName: string; yourName: string }, { orgId: string }>(functions, 'createCompany');
 export const createSoloDiary = httpsCallable<{ firstName: string; role: WorkRole; timeZone: string; over16: boolean }, { orgId: string }>(functions, 'createSoloDiary');
 export const claimInvite = httpsCallable<void, { orgId: string; already: boolean }>(functions, 'claimInvite');
-export const inviteMember = httpsCallable<{ email: string; name: string; role: Role } & Places, { email: string }>(functions, 'inviteMember');
+export type EmailStatus = 'sent' | 'failed' | 'skipped';
+export const inviteMember = httpsCallable<{ email: string; name: string; role: Role } & Places, { email: string; emailed: EmailStatus }>(functions, 'inviteMember');
+export const emailInvite = httpsCallable<{ email: string }, { email: string; emailed: EmailStatus }>(functions, 'emailInvite');
 export const cancelInvite = httpsCallable<{ email: string }, { email: string }>(functions, 'cancelInvite');
 export const updateMember = httpsCallable<{ uid: string; role: Role; admin?: boolean } & Places, { uid: string }>(functions, 'updateMember');
 export const removeMember = httpsCallable<{ uid: string }, { uid: string }>(functions, 'removeMember');
@@ -40,7 +42,7 @@ export const disconnectProcore = httpsCallable<void, { ok: true }>(functions, 'd
 export const retrySend = httpsCallable<{ jobId: string }, void>(functions, 'retrySend');
 
 /** Invite many people at once from the People sheet (functions/src/admin.ts). */
-export const inviteBulk = httpsCallable<{ rows: InviteRow[] }, { problems: string[]; invited: number }>(functions, 'inviteBulk');
+export const inviteBulk = httpsCallable<{ rows: InviteRow[] }, { problems: string[]; invited: number; emailed?: number }>(functions, 'inviteBulk');
 export const importFromProcore = httpsCallable<{ procoreProjectIds: number[] }, { imported: number; checkTimeZone: string[] }>(functions, 'importFromProcore');
 export const refreshFromProcore = httpsCallable<void, { projects: number; projectsRenamed: number; zonesAdded: number; zonesRenamed: number; missing: string[] }>(
   functions,

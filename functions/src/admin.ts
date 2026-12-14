@@ -1,8 +1,9 @@
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https';
 import { getAuth } from 'firebase-admin/auth';
-import { FieldValue, getFirestore } from 'firebase-admin/firestore';
+import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { fillNow } from './jobs.js';
 import { leaveCompany } from './account.js';
+import { inviteEmail, resendMailer, withMail, type Mailer, type MailResult } from './mail.js';
 import {
   DEFAULT_TEMPLATES,
   invitePath,
@@ -13,6 +14,7 @@ import {
   jobsFromForm,
   MAX_PEOPLE_ROWS,
   paths,
+  ROLE_LABEL,
   type Role,
   type UserDoc,
   isCompanyAdmin,
@@ -141,7 +143,7 @@ export const createCompany = onCall(async (request) => {
 });
 
 /** Admin: invite someone by email with a role, projects and zones. They join when they next sign in. */
-export const inviteMember = onCall(async (request) => {
+export const inviteMember = onCall(withMail, async (request) => {
   const admin = requireRealAdmin(request, 'Inviting people');
   const data = (request.data ?? {}) as Record<string, unknown>;
   const email = typeof data.email === 'string' ? data.email.trim().toLowerCase() : '';
@@ -166,7 +168,8 @@ export const inviteMember = onCall(async (request) => {
     invitedById: admin.uid,
   });
   await db.doc(invitePath(email)).set({ ...invite, createdAt: FieldValue.serverTimestamp() });
-  return { email };
+  const emailed = await emailInviteFor(admin.orgId, email, inviterName(request));
+  return { email, emailed: emailed.status };
 });
 
 /**
@@ -174,7 +177,7 @@ export const inviteMember = onCall(async (request) => {
  * Everything is checked again here; if any row has a problem, nobody is invited and the
  * problems come back. Someone already invited by this company gets their invite updated.
  */
-export const inviteBulk = onCall(async (request) => {
+export const inviteBulk = onCall({ ...withMail, timeoutSeconds: 300 }, async (request) => {
   const admin = requireRealAdmin(request, 'Inviting people');
   const rows = (request.data as { rows?: unknown } | null)?.rows;
   if (!Array.isArray(rows) || rows.length === 0 || rows.length > MAX_PEOPLE_ROWS) {
@@ -228,8 +231,68 @@ export const inviteBulk = onCall(async (request) => {
     batch.set(db.doc(invitePath(v.email)), { ...invite, createdAt: FieldValue.serverTimestamp() });
   }
   await batch.commit();
-  return { problems: [], invited: invites.length };
+  // One at a time, a little apart: Resend takes a few emails a second.
+  let emailed = 0;
+  for (const [i, v] of invites.entries()) {
+    if (i > 0) await new Promise((r) => setTimeout(r, INVITE_EMAIL_GAP_MS));
+    if ((await emailInviteFor(admin.orgId, v.email, inviterName(request))).status === 'sent') emailed++;
+  }
+  return { problems: [], invited: invites.length, emailed };
 });
+
+/** Admin: email an invite again (or for the first time, for invites made before emails). */
+export const emailInvite = onCall(withMail, async (request) => {
+  const admin = requireRealAdmin(request, 'Inviting people');
+  const email = String((request.data as { email?: unknown } | null)?.email ?? '').trim().toLowerCase();
+  if (!isEmail(email)) throw new HttpsError('not-found', 'No invite for that email.');
+  const result = await emailInviteFor(admin.orgId, email, inviterName(request));
+  if (result.detail === 'No invite') throw new HttpsError('not-found', 'No invite for that email.');
+  return { email, emailed: result.status };
+});
+
+// Invite emails (functions/src/mail.ts). Resend's free plan sends 100 emails a day across
+// everything (support replies and ticket alerts too), so invites get most of it, capped. Past the
+// cap, or if email fails, the admin still has "Send invite" to share it themselves.
+export const INVITE_EMAILS_PER_DAY = 60;
+const INVITE_EMAIL_GAP_MS = 600;
+
+/** The admin's first name, for "Sam invited you". */
+function inviterName(request: CallableRequest) {
+  const name = (request.auth?.token as { name?: unknown } | undefined)?.name;
+  return typeof name === 'string' ? name : '';
+}
+
+/**
+ * Emails the invite for this address, if it's this company's: under the day's cap, logged, and
+ * the outcome kept on the invite so People → Waiting to join can show it.
+ */
+export async function emailInviteFor(orgId: string, email: string, from: string, mailer: Mailer = resendMailer, now = new Date()): Promise<MailResult> {
+  const db = getFirestore();
+  const ref = db.doc(invitePath(email));
+  const parsed = inviteSchema.safeParse((await ref.get()).data());
+  if (!parsed.success || parsed.data.orgId !== orgId) return { status: 'skipped', detail: 'No invite' };
+  const invite = parsed.data;
+  const day = db.doc(`ops/mail/days/${now.toISOString().slice(0, 10)}`);
+  const underCap = await db.runTransaction(async (tx) => {
+    const count = ((await tx.get(day)).get('invite') as number | undefined) ?? 0;
+    if (count >= INVITE_EMAILS_PER_DAY) return false;
+    tx.set(day, { invite: count + 1 }, { merge: true });
+    return true;
+  });
+  const result: MailResult = underCap
+    ? await mailer({
+        to: invite.email,
+        ...inviteEmail({ name: invite.name, email: invite.email, orgName: invite.orgName, roleLabel: ROLE_LABEL[invite.role] }, from),
+        idempotencyKey: `invite-${orgId}-${invite.email}-${now.getTime()}`,
+      })
+    : { status: 'skipped', detail: `Over ${INVITE_EMAILS_PER_DAY} invite emails today.` };
+  const at = Timestamp.fromDate(now);
+  await Promise.all([
+    db.collection(paths.mailLog).add({ kind: 'invite', orgId, to: invite.email, status: result.status, detail: result.detail, at }),
+    ref.update({ lastEmail: { status: result.status, at } }).catch(() => undefined),
+  ]);
+  return result;
+}
 
 /** Admin: withdraw an invite that hasn't been claimed. */
 export const cancelInvite = onCall(async (request) => {

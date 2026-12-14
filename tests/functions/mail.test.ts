@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { escapeHtml, newTicketEmail, ticketReplyEmail } from '../../functions/src/mail.js';
+import { escapeHtml, inviteEmail, newTicketEmail, ticketReplyEmail } from '../../functions/src/mail.js';
 
 // The branded emails (functions/src/mail.ts). No emulators needed.
 
@@ -44,5 +44,20 @@ describe('branded emails', () => {
     expect(html).toContain('Hi Grace,');
     expect(html).toContain('You reported');
     expect(html).toContain('href="https://sitee-eeac7.web.app"');
+  });
+
+  it('invites: who invited them, the company, the role, the steps and a button, all escaped', () => {
+    const invite = { name: 'Nia <b>Otieno</b>', email: 'nia@x.test', orgName: 'Acme & Sons', roleLabel: 'Site manager' };
+    const { subject, text, html } = inviteEmail(invite, 'Sam Admin', 'https://app.test');
+    expect(subject).toBe('Sam invited you to Site Streak');
+    expect(text).toContain('Sam invited you to join Acme & Sons on Site Streak as site manager.');
+    expect(text).toContain('1. Open https://app.test');
+    expect(text).toContain('sign up with this email: nia@x.test');
+    expect(text).toContain('Check for my invite');
+    expect(html).toContain('Acme &amp; Sons');
+    expect(html).not.toContain('<b>Otieno</b>');
+    expect(html).toContain('href="https://app.test"');
+    // No inviter name: the company stands in.
+    expect(inviteEmail(invite, '  ').subject).toBe('Acme & Sons invited you to Site Streak');
   });
 });

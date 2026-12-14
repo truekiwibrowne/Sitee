@@ -184,9 +184,9 @@ export const SCREENS: Screen[] = [
   { id: 'people', area: 'admin', name: 'People', who: ['admin'],
     what: 'The team, people invited but not joined yet, and Excel for lots of people.',
     buttons: [
-      { label: 'Invite someone', does: 'Name, email, role, projects and zones; they join from Welcome.' },
+      { label: 'Invite someone', does: 'Name, email, role, projects and zones; emails them the invite (up to 60 a day) and says if it couldn’t; they join from Welcome. The People sheet invites many at once and emails each.' },
       { label: 'A person: change role, sites or remove', does: 'Removing ends their access; their reports stay with the company.' },
-      { label: 'Waiting to join: Send invite', does: 'Shows a ready-made message (the app’s address, sign up with this email, confirm it, Check for my invite) to send by the phone’s share sheet, WhatsApp, text or copy. Site Streak doesn’t email invites until the domain is set up.' },
+      { label: 'Waiting to join: Send invite', does: 'Shows a ready-made message (the app’s address, sign up with this email, confirm it, Check for my invite) to send by the phone’s share sheet, WhatsApp, text or copy, plus Email to email it again. Under each invite: Emailed (date), Not emailed, or Email didn’t send.' },
       { label: 'Waiting to join: cancel', does: 'Withdraws the invite.' },
       { label: 'Lots of people? Use Excel', does: 'Download the sheet, fill it in, upload it.' },
     ] },

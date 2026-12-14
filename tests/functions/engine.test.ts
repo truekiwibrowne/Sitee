@@ -57,7 +57,7 @@ import { staffCompaniesFor, staffCompanyFor } from '../../functions/src/companie
 import { refreshEvDashboard, saveEvPlanFor } from '../../functions/src/earnedValue.js';
 import { claimStaffFor, cleanupOldDevices, countUsageFor, countUsageIfDue, NEW_TICKET_EMAILS_PER_DAY, staffTicketFor, tellSupportInbox } from '../../functions/src/ops.js';
 import { ticketReplyEmail, type Mail, type Mailer } from '../../functions/src/mail.js';
-import { claimInvite, createCompany, inviteBulk, inviteMember, removeMember, updateMember } from '../../functions/src/admin.js';
+import { claimInvite, createCompany, emailInviteFor, INVITE_EMAILS_PER_DAY, inviteBulk, inviteMember, removeMember, updateMember } from '../../functions/src/admin.js';
 import { deleteMyAccountFor } from '../../functions/src/account.js';
 
 beforeAll(() => {
@@ -71,14 +71,18 @@ const today = () => localDateIn(DEMO_TIMEZONE);
 const DEMO_PEOPLE_BY_ROLE = Object.fromEntries(DEMO_PEOPLE.map((p) => [p.role, p])) as Record<DemoPerson['role'], DemoPerson>;
 let orgCount = 0;
 
-/** A fresh copy of the demo company. Real (not demo) unless `sandbox` is set. */
-async function seedOrg(opts: { sandbox?: boolean; dailyXpCap?: number } = {}) {
+/**
+ * A fresh copy of the demo company. Real (not demo) unless `sandbox` is set. `asOf` seeds it as
+ * it would have been at that moment (its jobs start on the 1st of that month), for tests that
+ * run the hourly job on fixed dates; otherwise it's seeded as of now.
+ */
+async function seedOrg(opts: { sandbox?: boolean; dailyXpCap?: number; asOf?: Date } = {}) {
   const n = ++orgCount; // This company's own number, even after more are seeded.
   const orgId = opts.sandbox ? `demo-visitor${n}` : `test-org-${n}-${Date.now()}`;
   const uidFor = (p: DemoPerson) => (opts.sandbox ? (p.role === 'foreman' ? `visitor${n}` : `${orgId}-${p.key}`) : `${p.key}-${n}`);
   const docs = buildDemoOrg({
     orgId,
-    now: Timestamp.now(),
+    now: opts.asOf ? Timestamp.fromDate(opts.asOf) : Timestamp.now(),
     uidFor,
     toTimestamp: (ms) => Timestamp.fromMillis(ms),
     ...(opts.sandbox ? { expiresAt: Timestamp.fromMillis(Date.now() + 3_600_000) } : {}),
@@ -234,9 +238,12 @@ describe('hourly tick', () => {
   const evening = new Date(zonedTimeToUtc(monday, '19:00', DEMO_TIMEZONE));
 
   const tuesdayNight = new Date(zonedTimeToUtc('2026-11-03', '00:30', DEMO_TIMEZONE));
+  // The company as it was that Monday morning. Seeded as of the real today, its jobs would start
+  // on the 1st of the real month, after these dates, and the ticks would make nothing.
+  const asOf = new Date(zonedTimeToUtc(monday, '06:00', DEMO_TIMEZONE));
   /** The demo already marks the last few days kept and gives Grace a freeze; these tests judge Monday themselves. */
   const seedForMonday = async () => {
-    const org = await seedOrg();
+    const org = await seedOrg({ asOf });
     await db().doc(`${paths.users(org.orgId)}/${org.uid('foreman')}`).update({ streakDays: {}, streakFreezes: 0 });
     return org;
   };
@@ -286,7 +293,7 @@ describe('hourly tick', () => {
   });
 
   it('people with nothing due keep their streak', async () => {
-    const { orgId, uid } = await seedOrg();
+    const { orgId, uid } = await seedOrg({ asOf });
     await runHourlyTick(evening);
     await runHourlyTick(tuesdayNight);
     // The construction manager's forms are monthly: nothing on Monday.
@@ -294,7 +301,7 @@ describe('hourly tick', () => {
   });
 
   it('works out par each day, and at the end of the week moves people up and down a tier', async () => {
-    const { orgId, uid } = await seedOrg();
+    const { orgId, uid } = await seedOrg({ asOf });
     const week = (id: string) => db().collection(paths.leagueMembers(orgId, id));
     for (const d of (await week('2026-W45').get()).docs) await d.ref.delete(); // The demo's own table.
     // The demo gives Grace a result for "last week" (by today's date): clear it, so this test
@@ -1481,7 +1488,7 @@ describe('companies and invites', () => {
     await expect(inviteMember.run(admin({ email: `taken-${stamp}@demo.test`, name: 'T', role: 'foreman', projectIds: [], zoneIds: [] }))).rejects.toThrow(/another company/);
 
     const ok = await inviteBulk.run(admin({ rows: [nia, tom] }));
-    expect(ok).toEqual({ problems: [], invited: 2 });
+    expect(ok).toEqual({ problems: [], invited: 2, emailed: 0 });
     // A zone brings its project.
     expect(await get(invitePath(nia.email))).toMatchObject({ orgId, name: 'Nia Okoth', role: 'foreman', projectIds: ['riverside'], zoneIds: ['zone-b'], invitedById: uid('admin') });
     expect(await get(invitePath(tom.email))).toMatchObject({ role: 'projectManager', projectIds: ['riverside'] });
@@ -1532,6 +1539,44 @@ describe('companies and invites', () => {
     await expect(
       inviteMember.run(as(uid('siteManager'), { orgId, role: 'siteManager' }, { email: 'x@demo.test', name: 'X', role: 'foreman', projectIds: [], zoneIds: [] })),
     ).rejects.toThrow(/Only your company admin/);
+  });
+
+  it('emails the invite to the person invited, a capped number a day, and keeps how it went on the invite', async () => {
+    const { orgId, uid } = await seedOrg();
+    const run = `inv${Date.now()}`;
+    const email = `${run}@demo.test`;
+    // Made without sending (email isn't set up in tests), as invites were before emails existed.
+    await inviteMember.run(as(uid('admin'), { orgId, role: 'admin' }, { email, name: 'Nia Otieno', role: 'foreman', projectIds: [], zoneIds: [] }));
+    const mails: Mail[] = [];
+    const mailer: Mailer = async (mail) => {
+      mails.push(mail);
+      return { status: 'sent', detail: 'Resend id 7' };
+    };
+    const day = new Date(Date.UTC(2002, 0, Number(run.slice(-2)) % 28 + 1));
+    await db().doc(`ops/mail/days/${day.toISOString().slice(0, 10)}`).delete();
+
+    expect(await emailInviteFor(orgId, email, 'Sam Admin', mailer, day)).toEqual({ status: 'sent', detail: 'Resend id 7' });
+    expect(mails[0]!.to).toBe(email);
+    expect(mails[0]!.subject).toBe('Sam invited you to Site Streak');
+    expect(mails[0]!.text).toContain('Hi Nia,');
+    expect(mails[0]!.text).toContain('as foreman');
+    expect(mails[0]!.text).toContain(`sign up with this email: ${email}`);
+    expect((await db().doc(`invites/${email}`).get()).get('lastEmail')).toEqual({ status: 'sent', at: Timestamp.fromDate(day) });
+    const log = (await db().collection(paths.mailLog).where('to', '==', email).get()).docs.map((d) => d.data());
+    expect(log.map((m) => [m.kind, m.status, m.orgId])).toEqual(expect.arrayContaining([['invite', 'sent', orgId]]));
+
+    // Another company's invite, or none, isn't emailed.
+    expect(await emailInviteFor('other-org', email, 'Sam', mailer, day)).toEqual({ status: 'skipped', detail: 'No invite' });
+    expect(await emailInviteFor(orgId, `nobody-${run}@demo.test`, 'Sam', mailer, day)).toEqual({ status: 'skipped', detail: 'No invite' });
+
+    // A failed send is kept so the admin sees it.
+    expect(await emailInviteFor(orgId, email, 'Sam', async () => ({ status: 'failed', detail: '422: bad' }), day)).toMatchObject({ status: 'failed' });
+    expect((await db().doc(`invites/${email}`).get()).get('lastEmail.status')).toBe('failed');
+
+    // Past the day's cap, nothing more is sent.
+    await db().doc(`ops/mail/days/${day.toISOString().slice(0, 10)}`).set({ invite: INVITE_EMAILS_PER_DAY }, { merge: true });
+    expect(await emailInviteFor(orgId, email, 'Sam', mailer, day)).toEqual({ status: 'skipped', detail: `Over ${INVITE_EMAILS_PER_DAY} invite emails today.` });
+    expect(mails).toHaveLength(1);
   });
 
   it('invites must use the company’s own projects and zones', async () => {

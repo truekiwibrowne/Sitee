@@ -21,7 +21,7 @@ import { Button } from '../ui/Button';
 import { Check, ErrorNote, inputClass, TextField } from '../ui/Field';
 import { Clip } from '../ui/Clip';
 import { ShareInvite } from './ShareInvite';
-import { cancelInvite, inviteBulk, inviteMember, messageOf, removeMember, updateMember } from './api';
+import { cancelInvite, inviteBulk, inviteMember, messageOf, removeMember, updateMember, type EmailStatus } from './api';
 import { downloadPeopleTemplate, readPeopleExcel } from './peopleExcel';
 import { ChevronIcon } from '../ui/Icons';
 
@@ -90,7 +90,14 @@ function PlacePicker({ projects, zones, value, onChange }: { projects: Named<Pro
   );
 }
 
-function InviteForm({ projects, zones, onDone }: { projects: Named<Project>[]; zones: Named<Zone>[]; onDone: () => void }) {
+/** What happened to an invite email, in words for the admin. */
+function emailNote(status: EmailStatus, email: string) {
+  if (status === 'sent') return `Invite emailed to ${email}. If it doesn’t turn up (check junk), use “Send invite” to share it another way.`;
+  if (status === 'failed') return `We couldn’t email ${email}. Use “Send invite” to share it by WhatsApp or text instead.`;
+  return `We couldn’t email the invite just now. Use “Send invite” to share it by WhatsApp or text instead.`;
+}
+
+function InviteForm({ projects, zones, onDone }: { projects: Named<Project>[]; zones: Named<Zone>[]; onDone: (note: string) => void }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<Role>('foreman');
@@ -103,8 +110,8 @@ function InviteForm({ projects, zones, onDone }: { projects: Named<Project>[]; z
     setBusy(true);
     setError('');
     try {
-      await inviteMember({ name: name.trim(), email: email.trim(), role, ...places });
-      onDone();
+      const { data } = await inviteMember({ name: name.trim(), email: email.trim(), role, ...places });
+      onDone(emailNote(data.emailed, data.email));
     } catch (err) {
       setError(messageOf(err));
       setBusy(false);
@@ -122,11 +129,11 @@ function InviteForm({ projects, zones, onDone }: { projects: Named<Project>[]; z
         <Button type="submit" variant="ink" className="flex-1" disabled={busy || !name.trim() || !email.includes('@')}>
           {busy ? 'Sending…' : 'Send invite'}
         </Button>
-        <Button variant="ghost" onClick={onDone}>
+        <Button variant="ghost" onClick={() => onDone('')}>
           Cancel
         </Button>
       </div>
-      <p className="text-sm text-muted">They sign up to Site Streak with this email, and they’re in. Next, send them the invite from “Waiting to join”.</p>
+      <p className="text-sm text-muted">We email them the invite. They sign up to Site Streak with this email, and they’re in.</p>
     </form>
   );
 }
@@ -186,6 +193,14 @@ function EditMember({ uid, isMe, initial, projects, zones, onDone }: { uid: stri
   );
 }
 
+/** Under each invite in "Waiting to join": whether we emailed it. */
+function InviteEmailStatus({ lastEmail }: { lastEmail: { status: EmailStatus; at: { toMillis(): number } } | undefined }) {
+  if (!lastEmail) return <span className="block text-sm text-muted">Not emailed</span>;
+  const when = new Date(lastEmail.at.toMillis()).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  if (lastEmail.status === 'sent') return <span className="block text-sm text-muted">Emailed {when}</span>;
+  return <span className="block text-sm font-bold text-coral-shadow">Email didn’t send ({when}): use Send invite</span>;
+}
+
 /** Download the People sheet, upload it filled in, check who'll be invited, invite them all. */
 function BulkInvite({ lists }: { lists: PeopleLists }) {
   const fileInput = useRef<HTMLInputElement>(null);
@@ -211,7 +226,13 @@ function BulkInvite({ lists }: { lists: PeopleLists }) {
     try {
       const { data } = await inviteBulk({ rows });
       if (data.problems.length) setProblems(data.problems);
-      else setDone(`Invited ${data.invited} ${data.invited === 1 ? 'person' : 'people'}. They join when they sign up with the email you gave: send each one their invite from “Waiting to join”.`);
+      else {
+        const notEmailed = data.invited - (data.emailed ?? 0);
+        setDone(
+          `Invited ${data.invited} ${data.invited === 1 ? 'person' : 'people'} and emailed ${notEmailed ? `${data.emailed ?? 0} of them` : data.invited === 1 ? 'them' : 'them all'}. They join when they sign up with the email you gave.` +
+            (notEmailed ? ` ${notEmailed} couldn’t be emailed: send theirs from “Waiting to join”.` : ''),
+        );
+      }
       setRows(null);
     } catch (err) {
       setProblems([messageOf(err)]);
@@ -284,6 +305,7 @@ export function PeopleScreen({ orgId, uid }: { orgId: string; uid: string }) {
   const { data: zones } = useQueryData(collection(db, paths.zones(orgId)), `${orgId}/zones`, zoneSchema);
   const { data: invites } = useQueryData(query(collection(db, 'invites'), where('orgId', '==', orgId)), `${orgId}/invites`, inviteSchema);
   const [inviting, setInviting] = useState(false);
+  const [inviteNote, setInviteNote] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
 
   const placeNames = (ids: string[], list: Named<{ name: string }>[]) =>
@@ -294,10 +316,25 @@ export function PeopleScreen({ orgId, uid }: { orgId: string; uid: string }) {
       <h1 className="text-3xl font-black">People</h1>
 
       {inviting ? (
-        <InviteForm projects={projects} zones={zones} onDone={() => setInviting(false)} />
+        <InviteForm
+          projects={projects}
+          zones={zones}
+          onDone={(note) => {
+            setInviting(false);
+            setInviteNote(note);
+          }}
+        />
       ) : (
-        <Button onClick={() => setInviting(true)}>Invite someone</Button>
+        <Button
+          onClick={() => {
+            setInviteNote('');
+            setInviting(true);
+          }}
+        >
+          Invite someone
+        </Button>
       )}
+      {inviteNote && <p className="rounded-btn bg-cream p-3 text-sm font-bold">{inviteNote}</p>}
 
       {invites.length > 0 && (
         <section className="flex flex-col gap-2">
@@ -309,6 +346,7 @@ export function PeopleScreen({ orgId, uid }: { orgId: string; uid: string }) {
                 <span className="block truncate text-sm text-muted">
                   {i.email} · {ROLE_LABEL[i.role]}
                 </span>
+                <InviteEmailStatus lastEmail={i.lastEmail} />
               </span>
               <span className="flex shrink-0 gap-3">
                 <button type="button" className="min-h-11 text-sm font-bold text-muted underline" onClick={() => void cancelInvite({ email: i.email }).catch(console.error)}>

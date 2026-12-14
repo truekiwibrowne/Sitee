@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { ROLE_LABEL, type Invite } from '@site-streak/shared';
 import { useAuth } from '../auth/AuthProvider';
+import { emailInvite, messageOf } from './api';
 
-// People → Waiting to join → Send invite. Site Streak doesn't email invites yet (that needs the
-// sitestreak.app domain, docs/PLAN.md), so the admin sends the invite themselves: the phone's
-// share sheet, WhatsApp, a text message, or copied to paste anywhere. Nothing leaves the
-// admin's device except through the app they pick.
+// People → Waiting to join → Send invite. Site Streak emails each invite (functions/src/admin.ts,
+// emailInviteFor), but on site WhatsApp or a text is often quicker to land, so the admin can also
+// send it themselves: the phone's share sheet, WhatsApp, a text message, or copied to paste
+// anywhere. Nothing leaves the admin's device except through the app they pick.
 
 /** Where people open Site Streak. Local builds point at themselves; the store apps at the live site. */
 const APP_URL = /^https?:/.test(window.location.origin) ? window.location.origin : 'https://sitee-eeac7.web.app';
@@ -26,6 +27,8 @@ export function ShareInvite({ invite }: { invite: Pick<Invite, 'name' | 'email' 
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [emailing, setEmailing] = useState<'idle' | 'busy' | 'sent'>('idle');
+  const [emailError, setEmailError] = useState('');
   const text = inviteMessage(invite, (user?.displayName ?? '').split(' ')[0] ?? '');
   const canShare = typeof navigator.share === 'function';
 
@@ -35,6 +38,22 @@ export function ShareInvite({ invite }: { invite: Pick<Invite, 'name' | 'email' 
       setCopied(true);
     } catch {
       setCopied(false);
+    }
+  }
+
+  async function email() {
+    setEmailing('busy');
+    setEmailError('');
+    try {
+      const { data } = await emailInvite({ email: invite.email });
+      if (data.emailed === 'sent') setEmailing('sent');
+      else {
+        setEmailing('idle');
+        setEmailError(`We couldn’t email ${invite.email} just now. Send it by WhatsApp or text instead.`);
+      }
+    } catch (err) {
+      setEmailing('idle');
+      setEmailError(messageOf(err));
     }
   }
 
@@ -57,6 +76,9 @@ export function ShareInvite({ invite }: { invite: Pick<Invite, 'name' | 'email' 
             Share…
           </button>
         )}
+        <button type="button" className={link} disabled={emailing !== 'idle'} onClick={() => void email()}>
+          {emailing === 'busy' ? 'Emailing…' : emailing === 'sent' ? 'Emailed' : 'Email'}
+        </button>
         <a className={link} href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer">
           WhatsApp
         </a>
@@ -70,6 +92,7 @@ export function ShareInvite({ invite }: { invite: Pick<Invite, 'name' | 'email' 
           Close
         </button>
       </div>
+      {emailError && <p className="text-sm font-bold text-coral-shadow">{emailError}</p>}
     </div>
   );
 }

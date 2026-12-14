@@ -180,3 +180,51 @@ export function newTicketEmail(
     }),
   };
 }
+
+/**
+ * The invite to join a company. Same steps as the message admins can share themselves
+ * (apps/web/src/admin/ShareInvite.tsx): sign up with this email, confirm it, check for the invite.
+ */
+export function inviteEmail(
+  invite: { name: string; email: string; orgName: string; roleLabel: string },
+  from: string,
+  appUrl = APP_URL,
+) {
+  const first = invite.name.trim().split(/\s+/)[0] || 'there';
+  const by = from.trim().split(/\s+/)[0] || '';
+  const role = invite.roleLabel.toLowerCase();
+  const subject = `${by || invite.orgName} invited you to Site Streak`;
+  const steps = [
+    `Open ${appUrl}`,
+    `Tap “New here? Create account” and sign up with this email: ${invite.email}`,
+    'Open the confirmation link we email you (check junk too), then tap “Check for my invite”.',
+  ];
+  const stepsHtml = [
+    'Open Site Streak with the button below.',
+    `Tap <b>New here? Create account</b> and sign up with this email: <b>${escapeHtml(invite.email)}</b>`,
+    'Open the confirmation link we email you (check junk too), then tap <b>Check for my invite</b>.',
+  ];
+  return {
+    subject,
+    text: [
+      `Hi ${first},`,
+      `${by ? `${by} invited you` : 'You’re invited'} to join ${invite.orgName} on Site Streak as ${role}.`,
+      steps.map((s, i) => `${i + 1}. ${s}`).join('\n'),
+      'The Site Streak team',
+      'Not expecting this? You can ignore this email.',
+    ].join('\n\n'),
+    html: layout({
+      title: subject,
+      preheader: `Join ${invite.orgName} on Site Streak as ${role}.`,
+      body: [
+        p(`Hi ${escapeHtml(first)},`),
+        p(`${by ? `${escapeHtml(by)} invited you` : 'You’re invited'} to join <b>${escapeHtml(invite.orgName)}</b> on Site Streak as ${escapeHtml(role)}.`),
+        `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px;">${stepsHtml
+          .map((s, i) => `<tr><td style="padding:0 10px 10px 0;${FONT}font-size:16px;font-weight:900;color:${C.ink};vertical-align:top;">${i + 1}.</td><td style="padding:0 0 10px;${FONT}font-size:16px;line-height:24px;font-weight:600;color:${C.ink};">${s}</td></tr>`)
+          .join('')}</table>`,
+        button(appUrl, `Join ${invite.orgName}`),
+      ].join(''),
+      footer: `You’re getting this because someone at ${escapeHtml(invite.orgName)} invited ${escapeHtml(invite.email)} to Site Streak. Not expecting it? Ignore this email.<br>Site Streak · <a href="https://sitestreak.app" style="color:${C.muted};">sitestreak.app</a>`,
+    }),
+  };
+}

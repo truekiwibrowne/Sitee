@@ -38,4 +38,5 @@ The structure was informed by Procore's privacy notice, user terms and API terms
 | No analytics, ads or trackers in the app | Nothing of the kind in `apps/web` |
 | The website (sitestreak.app) counts visits with Cloudflare Web Analytics: no cookies, totals only (page, referrer, device, browser, country) | The beacon script in `apps/site`; read by `staffWebTraffic` in `functions/src/webTraffic.ts` for the back-of-house Website page |
 | Support replies are emailed (Resend) | `functions/src/mail.ts`, on since 13 Nov 2026 (`MAIL_FROM`) |
+| Company invites are emailed (Resend): the invited person's name, email, role and company, and the admin's first name; up to 60 a day, then the admin shares the invite themselves | `inviteEmail` in `functions/src/mail.ts`, `emailInviteFor` in `functions/src/admin.ts`, since 14 Dec 2026 |
 | A short note of each new help request (name, company, role, message, severity; no email address or device details) goes to our support inbox (Resend → Cloudflare Email Routing → Gmail) | `newTicketEmail` in `functions/src/mail.ts`, `onTicketCreated` in `functions/src/ops.ts`; off unless `MAIL_TICKETS_TO` is set |
