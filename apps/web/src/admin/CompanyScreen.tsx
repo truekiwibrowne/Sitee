@@ -26,6 +26,8 @@ import { useDocData, useQueryData } from "../data/useFirestore";
 import { Button } from "../ui/Button";
 import { Check, ErrorNote, inputClass, TextField } from "../ui/Field";
 import { ChartIcon, ChevronIcon } from "../ui/Icons";
+import { SetupChecklist } from "./SetupChecklist";
+import type { SetupStepId } from "@site-streak/shared";
 
 // Admin: the company's projects and zones, and the way to the company dashboard. The company's
 // settings (name, open leaderboards, XP shop prices, connections) are on the Settings tab
@@ -34,9 +36,9 @@ import { ChartIcon, ChevronIcon } from "../ui/Icons";
 const deviceTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const timeZones = Intl.supportedValuesOf("timeZone");
 
-export function Section({ title, children }: { title: string; children: ReactNode }) {
+export function Section({ title, children, id }: { title: string; children: ReactNode; id?: string }) {
   return (
-    <section className="flex flex-col gap-3">
+    <section id={id} className="flex scroll-mt-4 flex-col gap-3">
       <h2 className="text-lg font-black">{title}</h2>
       {children}
     </section>
@@ -502,7 +504,8 @@ function ProjectPage({
   );
 }
 
-export function CompanyScreen({ orgId }: { orgId: string }) {
+/** `onGo`: the "Get set up" steps that live on other tabs (forms, people, assign). */
+export function CompanyScreen({ orgId, onGo }: { orgId: string; onGo?: (step: SetupStepId) => void }) {
   const { data: org } = useDocData(paths.org(orgId), orgSchema);
   const { data: projects } = useQueryData(
     collection(db, paths.projects(orgId)),
@@ -558,7 +561,22 @@ export function CompanyScreen({ orgId }: { orgId: string }) {
         {org && <p className="font-bold text-muted">{org.name}</p>}
       </div>
 
-      <Section title="Projects and zones">
+      {onGo && (
+        <SetupChecklist
+          orgId={orgId}
+          onGo={(step) => {
+            if (step !== "project") return onGo(step);
+            setNote(null);
+            // A project with no zones yet opens, to add them; otherwise add a project.
+            const bare = projects.find((p) => !zones.some((z) => z.projectId === p.id));
+            if (bare) return setOpen(bare.id);
+            setAdding(true);
+            document.getElementById("projects")?.scrollIntoView({ block: "start" });
+          }}
+        />
+      )}
+
+      <Section title="Projects and zones" id="projects">
         <ProcoreProjectsImport orgId={orgId} />
         {projects.length === 0 && !adding && (
           <p className="text-muted">

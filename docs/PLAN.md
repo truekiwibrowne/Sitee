@@ -321,7 +321,7 @@ Site Streak only works for whole teams, so nobody will use it alone: the website
    - **Endless demo:** stay in the demo and keep a streak on the demo company's tasks.
    - Each needs the privacy policy and terms updated, and the website's crew side updated, in the same change.
 
-21. **A tutorial on first sign-in (asked for 14 Dec 2026; not started).** A short, skippable walk-through the first time someone opens the app, with Brix as the guide, that can be replayed from Me → Help. Shown once per person (remember it on their user doc).
+21. **A tutorial on first sign-in (asked for 14 Dec 2026; built 15 Dec: team member tour in `apps/web/src/shell/Tour.tsx` + `packages/shared/src/tour.ts`, admin “Get set up” list in `apps/web/src/admin/SetupChecklist.tsx` + `packages/shared/src/setup.ts`).** A short, skippable walk-through the first time someone opens the app, with Brix as the guide, that can be replayed from Me → Help. Shown once per person (remember it on their user doc).
    - **Admins (setting up a company):** create the first project and zones, pick or build forms, invite people, assign the first jobs, and where to see reports and the dashboard. Ideally it does the real setup as it goes, not a slideshow.
    - **Team members (invited in):** the path and today's tasks, sending a report (photos, offline), XP and stars, the two lunchboxes, streaks and rain days, the league, and the help button.
    - **By role, small differences:** foremen see their zones and daily report; site managers and up also see reviews and the Assign tab; someone who is also company admin sees the My work / Admin switch. Solo diary and demo users get the team member version without the company parts.

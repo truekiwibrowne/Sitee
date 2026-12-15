@@ -10,6 +10,8 @@ import { ADD_ONS, type AddOn } from './people.js';
 
 /** The staff test account the emulator seed makes. */
 export const STAFF_DEV_EMAIL = 'staff@sitestreak.test';
+/** Emulator only: someone signed up but in no company yet, to try setting one up (scripts/seed.ts). */
+export const NEWCOMER_DEV_EMAIL = 'newcomer@demo.test';
 
 /** STAFF_EMAILS ("a@x.com, b@y.com") as a list of lower-case addresses. */
 export function staffEmails(list: string | undefined): string[] {

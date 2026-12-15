@@ -9,6 +9,7 @@ import { CompanyScreen } from './CompanyScreen';
 import { FormsScreen } from './FormsScreen';
 import { PeopleScreen } from './PeopleScreen';
 import { SettingsScreen } from './SettingsScreen';
+import { markFormsSeen } from './SetupChecklist';
 import { SupportButton } from '../support/SupportButton';
 
 type AdminTab = 'company' | 'forms' | 'assign' | 'people' | 'settings';
@@ -89,6 +90,11 @@ export function AdminApp({ orgId, uid, modeSwitch }: { orgId: string; uid: strin
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [tab]);
+  // Opening Forms ticks "Check your forms" on the Get set up list.
+  const formsSeen = !org || org.demo || org.setup.forms === true;
+  useEffect(() => {
+    if (tab === 'forms' && !formsSeen) markFormsSeen(orgId);
+  }, [tab, formsSeen, orgId]);
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[260px_1fr]">
@@ -97,7 +103,7 @@ export function AdminApp({ orgId, uid, modeSwitch }: { orgId: string; uid: strin
         {modeSwitch && <div className="px-5 pt-[max(12px,env(safe-area-inset-top))] lg:hidden">{modeSwitch}</div>}
         {/* The frame leaves room for the phone's cutout (or the switch does); tab screens don't again. */}
         <main className={`flex flex-1 flex-col ${modeSwitch ? '' : 'pt-[env(safe-area-inset-top)]'}`}>
-          {tab === 'company' && <CompanyScreen orgId={orgId} />}
+          {tab === 'company' && <CompanyScreen orgId={orgId} onGo={(step) => setTab(step === 'project' ? 'company' : step)} />}
           {tab === 'forms' && <FormsScreen orgId={orgId} />}
           {tab === 'assign' && <AssignScreen orgId={orgId} uid={uid} asAdmin />}
           {tab === 'people' && <PeopleScreen orgId={orgId} uid={uid} />}

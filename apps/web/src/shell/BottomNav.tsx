@@ -34,6 +34,7 @@ export function BottomNav<T extends string>({ tabs, active, onChange }: { tabs: 
           <button
             key={t.id}
             type="button"
+            data-tour={`tab-${t.id}`}
             onClick={() => onChange(t.id)}
             aria-current={on ? 'page' : undefined}
             className={`flex min-h-13 flex-col items-center justify-center gap-0.5 text-xs ${on ? 'font-black text-ink' : 'font-bold text-muted'}`}

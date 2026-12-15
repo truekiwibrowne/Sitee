@@ -104,8 +104,8 @@ function CostumePicker({ orgId, uid, me }: { orgId: string; uid: string; me: Use
 }
 
 /** Profile tab: who you are, your character, your past reports, demo notice and sign out. */
-/** `onExport`: project and construction managers' way to Export reports. */
-export function MeScreen({ onOpenSubmission, onExport }: { onOpenSubmission?: (submissionId: string) => void; onExport?: () => void }) {
+/** `onExport`: project and construction managers' way to Export reports. `onTour`: watch the first-time tour again. */
+export function MeScreen({ onOpenSubmission, onExport, onTour }: { onOpenSubmission?: (submissionId: string) => void; onExport?: () => void; onTour?: () => void }) {
   const { user, claims, signOut } = useAuth();
   const { data: me } = useDocData(user && claims ? `${paths.users(claims.orgId)}/${user.uid}` : null, userSchema);
   // A reply from us puts Help at the top, and keeps it there while you're on Me.
@@ -156,6 +156,12 @@ export function MeScreen({ onOpenSubmission, onExport }: { onOpenSubmission?: (s
       {onExport && canExport(claims) && <ExportCard onOpen={onExport} />}
 
       {!helpFirst && <MyTickets uid={user.uid} />}
+
+      {onTour && (
+        <Button variant="ghost" caps={false} onClick={onTour}>
+          Show me around again
+        </Button>
+      )}
 
       <DateFormatSetting orgId={claims.orgId} uid={user.uid} />
 

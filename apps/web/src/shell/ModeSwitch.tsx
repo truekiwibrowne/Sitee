@@ -28,7 +28,7 @@ export function useAppMode(): [AppMode, (mode: AppMode) => void] {
 
 export function ModeSwitch({ mode, onChange }: { mode: AppMode; onChange: (mode: AppMode) => void }) {
   return (
-    <div role="tablist" aria-label="My work or admin" className="grid grid-cols-2 gap-1 rounded-btn border-2 border-card-line bg-white p-1">
+    <div role="tablist" aria-label="My work or admin" data-tour="mode-switch" className="grid grid-cols-2 gap-1 rounded-btn border-2 border-card-line bg-white p-1">
       {(
         [
           ['work', 'My work'],

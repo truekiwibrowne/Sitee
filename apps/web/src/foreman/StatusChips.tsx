@@ -48,15 +48,15 @@ export function StatusChips(props: {
   const { streak, xp, tier, rank, onStreak, onXp, onLeague } = props;
   return (
     <div className="flex justify-between gap-2">
-      <button type="button" onClick={onStreak} className={`${chip} text-coral-shadow`} aria-label={`${streak}-day streak. Open streak`}>
+      <button type="button" data-tour="streak" onClick={onStreak} className={`${chip} text-coral-shadow`} aria-label={`${streak}-day streak. Open streak`}>
         <FlameIcon />
         {streak}
       </button>
-      <button type="button" onClick={onXp} className={`${chip} text-teal-shadow`} aria-label={`${xp} XP. Open XP`}>
+      <button type="button" data-tour="xp" onClick={onXp} className={`${chip} text-teal-shadow`} aria-label={`${xp} XP. Open XP`}>
         <GemIcon />
         {xp.toLocaleString('en-US')}
       </button>
-      <button type="button" onClick={onLeague} className={`${chip} text-ink`} aria-label={`${TIER_LABEL[tier]} leaderboard${rank ? `, rank ${rank}` : ''}. Open leaderboard`}>
+      <button type="button" data-tour="league" onClick={onLeague} className={`${chip} text-ink`} aria-label={`${TIER_LABEL[tier]} leaderboard${rank ? `, rank ${rank}` : ''}. Open leaderboard`}>
         <TierShield tier={tier} />
         {TIER_LABEL[tier]}
         {rank ? ` #${rank}` : ''}

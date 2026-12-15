@@ -9,7 +9,7 @@
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
-import { buildDemoOrg, buildEvSnapshot, evDashboardEntry, DEMO_PEOPLE, deviceSchema, paths, STAFF_DEV_EMAIL, supportTicketSchema, usageDaySchema, evPlanSchema, STARTER_FORMS, type DemoPerson, type Device, type SupportContext } from '@site-streak/shared';
+import { buildDemoOrg, buildEvSnapshot, evDashboardEntry, DEMO_PEOPLE, deviceSchema, paths, STAFF_DEV_EMAIL, NEWCOMER_DEV_EMAIL, supportTicketSchema, usageDaySchema, evPlanSchema, STARTER_FORMS, type DemoPerson, type Device, type SupportContext } from '@site-streak/shared';
 
 // Never let this script reach a real project.
 process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080';
@@ -42,6 +42,21 @@ async function upsertAuthUser(p: DemoPerson) {
   const alsoAdmin = p.role === 'constructionManager';
   await auth.setCustomUserClaims(uid, { orgId: ORG_ID, role: p.role, ...(alsoAdmin ? { admin: true } : {}) });
   if (alsoAdmin) await db.doc(`orgs/${ORG_ID}/users/${uid}`).update({ admin: true });
+}
+
+/**
+ * Someone signed up but in no company yet: to try setting a company up from scratch (the admin's
+ * "Get set up" list). Each seed takes them out of any company they made last time.
+ */
+async function upsertNewcomer() {
+  const uid = 'newcomer-dev';
+  const props = { email: NEWCOMER_DEV_EMAIL, emailVerified: true, displayName: 'Nina New', password: DEV_PASSWORD };
+  try {
+    await auth.updateUser(uid, props);
+  } catch {
+    await auth.createUser({ uid, ...props });
+  }
+  await auth.setCustomUserClaims(uid, null);
 }
 
 /** A Site Streak team member for the back-of-house tool (apps/ops), in no company. */
@@ -279,6 +294,7 @@ async function seed() {
 
   for (const p of DEMO_PEOPLE) await upsertAuthUser(p);
   await upsertStaffUser();
+  await upsertNewcomer();
   const tickets = await seedTickets();
   const devices = await seedDevices();
   await seedUsage();

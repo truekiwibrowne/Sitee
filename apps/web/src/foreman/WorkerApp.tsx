@@ -1,5 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { ASSIGNS_TO, paths, userSchema, type Task, type TemplateBody } from '@site-streak/shared';
+import { doc, updateDoc } from 'firebase/firestore';
+import { ASSIGNS_TO, orgSchema, paths, tourSteps, userSchema, type Task, type TemplateBody } from '@site-streak/shared';
+import { useAuth } from '../auth/AuthProvider';
+import { db } from '../lib/firebase';
+import { Tour } from '../shell/Tour';
 import { useDocData } from '../data/useFirestore';
 import { blankLesson, LessonEditor } from '../lessons/LessonEditor';
 import { MyLessons } from '../lessons/MyLessons';
@@ -32,6 +36,20 @@ export function WorkerApp({ orgId, uid, modeSwitch }: { orgId: string; uid: stri
   const [exporting, setExporting] = useState(false);
   const { data: user } = useDocData(`${paths.users(orgId)}/${uid}`, userSchema);
   const unread = useUnreadReply(uid);
+  const { claims } = useAuth();
+  const { data: org } = useDocData(paths.org(orgId), orgSchema);
+  // The first-time tour: once for someone new (no XP yet) or trying the demo; again from Me.
+  const [touring, setTouring] = useState(false);
+  const [tourOffered, setTourOffered] = useState(false);
+  if (user && org && !tourOffered) {
+    setTourOffered(true);
+    if (!user.tourDone && (user.xpTotal === 0 || claims?.demo)) setTouring(true);
+  }
+  function endTour() {
+    setTouring(false);
+    // Offline-safe: Firestore queues it.
+    if (!user?.tourDone) void updateDoc(doc(db, paths.users(orgId), uid), { tourDone: true }).catch(console.error);
+  }
   const makesLessons = user?.role === 'constructionManager';
   usePhotoUploader();
 
@@ -95,12 +113,24 @@ export function WorkerApp({ orgId, uid, modeSwitch }: { orgId: string; uid: stri
             />
           )}
           {tab === 'league' && <LeagueScreen orgId={orgId} uid={uid} />}
-          {tab === 'me' && <MeScreen onOpenSubmission={setViewing} onExport={() => setExporting(true)} />}
+          {tab === 'me' && (
+            <MeScreen
+              onOpenSubmission={setViewing}
+              onExport={() => setExporting(true)}
+              onTour={() => {
+                setTab('today');
+                setTouring(true);
+              }}
+            />
+          )}
         </main>
         {!overlay && <SupportButton />}
         <BottomNav tabs={workerTabs(!!user && ASSIGNS_TO[user.role].length > 0).map((t) => (t.id === 'me' ? { ...t, dot: unread } : t))} active={tab} onChange={setTab} />
       </div>
       {overlay}
+      {touring && !overlay && tab === 'today' && user && org && (
+        <Tour steps={tourSteps({ firstName: user.name.split(' ')[0]!, role: user.role, solo: org.solo, admin: !!modeSwitch })} avatar={user.avatar} costume={user.costume} onDone={endTour} />
+      )}
     </>
   );
 }

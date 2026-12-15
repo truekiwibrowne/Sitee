@@ -63,9 +63,17 @@ export const SCREENS: Screen[] = [
     buttons: [{ label: 'I agree', to: 'welcome' }] },
 
   // Worker app
+  { id: 'tour', area: 'worker', name: 'First-time tour', who: WORKERS,
+    what: 'The screen dims and their character explains one part of Today at a time: the path, sending a report, reviews (site managers and up), XP, lunchboxes, streak, leaderboard, the Assign tab (those who assign), the My work / Admin switch (company admins), and the ? button. Solo diaries skip the company parts. Shown once (saved on the user doc); again from Me.',
+    buttons: [
+      { label: 'Show me / Next / Back', does: 'Moves through the steps; the part being explained stays lit.' },
+      { label: 'Skip (or Escape)', to: 'today', does: 'Ends it; not shown again.' },
+      { label: 'Let’s go!', to: 'today', does: 'Ends it; not shown again.' },
+    ] },
   { id: 'today', area: 'worker', name: 'Today (the path)', who: WORKERS,
     what: 'One path for the whole month. Each stop is a task, lesson or review; two lunchboxes a day. Brix says what’s next. Top bar: streak, XP, league. Someone on no project yet sees a note instead (the path starts the day after they’re added).',
     buttons: [
+      { label: 'First-time tour', to: 'tour', does: 'Opens by itself the first time someone new (no XP yet) or a demo visitor opens the app.' },
       { label: 'A task: Start', to: 'report' },
       { label: 'A lesson: Start', to: 'lesson' },
       { label: 'A review stop', to: 'review' },
@@ -130,6 +138,7 @@ export const SCREENS: Screen[] = [
       { label: 'Pick a character / costume', does: 'Shown on leaderboards and the dashboard. The picked one (and your own at the top) shows its own move; each character has one.' },
       { label: 'My reports', to: 'submission' },
       { label: 'Export reports (project and construction managers)', to: 'export' },
+      { label: 'Show me around again', to: 'tour' },
       { label: 'Dates: Day first / Month first', does: 'How every date in the app is written (14/12/2026 or 12/14/2026), and the order of the date pickers. Set the first time from the country you open the app in.' },
       { label: 'Demo: Create a real account', to: 'signin' },
       { label: 'Delete my account', to: 'deleteAccount' },
@@ -142,8 +151,13 @@ export const SCREENS: Screen[] = [
 
   // Admin app
   { id: 'company', area: 'admin', name: 'Company', who: ['admin'],
-    what: 'The company’s name (fixed once made), projects and zones, settings, and connections.',
+    what: 'The company’s name (fixed once made), projects and zones, settings, and connections. A new company also has the “Get set up” list at the top (not solo diaries or demos).',
     buttons: [
+      { label: 'Get set up: Add a project and its zones', does: 'Opens a project with no zones yet, else the add-project form. Ticks once a project has a zone.' },
+      { label: 'Get set up: Check your forms', to: 'tasks', does: 'Ticks when the Tasks tab is opened.' },
+      { label: 'Get set up: Invite your team', to: 'people', does: 'Ticks once anyone is invited or has joined.' },
+      { label: 'Get set up: Assign the first job', to: 'adminAssign', does: 'Ticks once any task is handed out. The list goes away when all four are done.' },
+      { label: 'Get set up: Hide this list', does: 'Puts it away for the whole company.' },
       { label: 'Ask to change the name', to: 'reportProblem', does: 'Opens Report a problem, filled in.' },
       { label: 'Add a project / zone', does: 'Name, address and time zone; zones are areas inside it.' },
       { label: 'A project: Earned value', to: 'progress' },

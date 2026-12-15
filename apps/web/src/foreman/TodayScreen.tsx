@@ -328,7 +328,7 @@ export function TodayScreen({ orgId, uid, visible, onOpenTask, onViewSubmission,
     const template = templateById.get(t.templateId ?? '');
     const later = t.date > today;
     stops.push(
-      <div key={t.id} ref={t.id === focusId ? focusRef : undefined}>
+      <div key={t.id} ref={t.id === focusId ? focusRef : undefined} data-tour={t.id === focusId ? 'path' : undefined}>
         <TaskNode
           task={t}
           state={nodeState(t)}
@@ -350,7 +350,7 @@ export function TodayScreen({ orgId, uid, visible, onOpenTask, onViewSubmission,
   const addBox = (b: (typeof boxes)[number]) => {
     const key = `box-${b.date}-${b.box}`;
     stops.push(
-      <div key={key} ref={key === focusId ? focusRef : undefined}>
+      <div key={key} ref={key === focusId ? focusRef : undefined} data-tour="lunchbox">
         <Lunchbox
           box={b.box}
           state={b.state}

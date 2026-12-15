@@ -9,7 +9,7 @@ import {
   signInWithPopup,
   updateProfile,
 } from 'firebase/auth';
-import { DEMO_PEOPLE, ROLE_LABEL, type Role } from '@site-streak/shared';
+import { DEMO_PEOPLE, NEWCOMER_DEV_EMAIL, ROLE_LABEL, type Role } from '@site-streak/shared';
 import { auth } from '../lib/firebase';
 import { Button } from '../ui/Button';
 import { Brix } from '../ui/Brix';
@@ -318,6 +318,17 @@ function DevSignIn({ onError }: { onError: (msg: string) => void }) {
           {u.name} · {ROLE_LABEL[u.role]}
         </Button>
       ))}
+      <Button
+        variant="ghost"
+        caps={false}
+        onClick={() =>
+          signInWithEmailAndPassword(auth, NEWCOMER_DEV_EMAIL, DEV_PASSWORD).catch(() =>
+            onError('Dev sign-in failed. Run `npm run seed` with the emulators running.'),
+          )
+        }
+      >
+        Nina New · No company yet
+      </Button>
     </Disclosure>
   );
 }

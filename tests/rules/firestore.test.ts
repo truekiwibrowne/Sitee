@@ -141,7 +141,7 @@ describe('XP and game state are server-only', () => {
     },
   );
 
-  it('a user can change their own name, character, costume and date format, and only those', async () => {
+  it('a user can change their own name, character, costume, date format and tour flag, and only those', async () => {
     await assertSucceeds(foreman().doc(`${paths.users(ORG)}/f1`).update({ name: 'Grace N.' }));
     await assertSucceeds(foreman().doc(`${paths.users(ORG)}/f1`).update({ avatar: 'blocx' }));
     for (const avatar of FREE_CHARACTERS) await assertSucceeds(foreman().doc(`${paths.users(ORG)}/f1`).update({ avatar }));
@@ -163,6 +163,11 @@ describe('XP and game state are server-only', () => {
     await assertFails(foreman().doc(`${paths.users(ORG)}/f1`).update({ dateOrder: 'ymd' }));
     await assertFails(foreman().doc(`${paths.users(ORG)}/f1`).update({ dateOrder: 'mdy', streak: 50 }));
     await assertFails(foreman().doc(`${paths.users(ORG)}/sm1`).update({ dateOrder: 'mdy' }));
+    // The first-time tour: a yes/no, their own only.
+    await assertSucceeds(foreman().doc(`${paths.users(ORG)}/f1`).update({ tourDone: true }));
+    await assertFails(foreman().doc(`${paths.users(ORG)}/f1`).update({ tourDone: 'yes' }));
+    await assertFails(foreman().doc(`${paths.users(ORG)}/f1`).update({ tourDone: true, xpTotal: 500 }));
+    await assertFails(foreman().doc(`${paths.users(ORG)}/sm1`).update({ tourDone: true }));
   });
 
   it('nobody can create their own user doc or league entry', async () => {
@@ -486,6 +491,17 @@ describe('setup collections', () => {
     await assertFails(devices(foreman()).doc(id).get());
     await assertFails(admin().collection('devices').get());
     await assertSucceeds(env.authenticatedContext('staff-1', { staff: true }).firestore().collection('devices').orderBy('lastSeen', 'desc').limit(10).get());
+  });
+
+  it('the "Get set up" checklist: admins tick their forms or hide it; nobody else, nothing else', async () => {
+    const admin = () => as('a1', { orgId: ORG, role: 'admin' });
+    await assertSucceeds(admin().doc(paths.org(ORG)).update({ setup: { forms: true } }));
+    await assertSucceeds(admin().doc(paths.org(ORG)).update({ setup: { forms: true, hidden: true } }));
+    await assertFails(admin().doc(paths.org(ORG)).update({ setup: { forms: 'yes' } }));
+    await assertFails(admin().doc(paths.org(ORG)).update({ setup: { forms: true, paid: true } }));
+    await assertFails(admin().doc(paths.org(ORG)).update({ setup: true }));
+    await assertFails(admin().doc(paths.org(ORG)).update({ setup: { hidden: true }, dailyXpCap: 99999 }));
+    await assertFails(foreman().doc(paths.org(ORG)).update({ setup: { hidden: true } }));
   });
 
   it('the admin tick: a construction manager who is also company admin gets admin rights; nobody gives it to themselves', async () => {

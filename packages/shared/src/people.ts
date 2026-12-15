@@ -30,6 +30,8 @@ export const orgSchema = z.object({
   openLeague: z.boolean().default(false),
   /** A company of one: someone playing on their own, without their company (docs/SOLO_PLAY.md). */
   solo: z.boolean().default(false),
+  /** The admin's "Get set up" checklist (setup.ts): forms looked at, or the card hidden. Admins write it. */
+  setup: z.object({ forms: z.boolean().optional(), hidden: z.boolean().optional() }).default({}),
   /** Set once an admin opens the company dashboard: from then on Cloud Functions keep its summary up to date. */
   dashboardOn: z.boolean().default(false),
   /** What things cost in XP: one quiz retry, one streak freeze. */
@@ -110,6 +112,8 @@ export const userSchema = z.object({
   costume: z.enum(COSTUMES).nullable().default(null),
   /** Day or month first in dates. Set from the country they sign up in; they can change it on Me. */
   dateOrder: z.enum(DATE_ORDERS).optional(),
+  /** Seen (or skipped) the first-time tour. They can watch it again from Me. */
+  tourDone: z.boolean().optional(),
   // Set by admins (through Cloud Functions).
   role: roleSchema,
   /** Also company admin, on top of their work role (see isCompanyAdmin). Set by Cloud Functions. */

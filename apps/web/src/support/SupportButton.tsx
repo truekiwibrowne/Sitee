@@ -13,6 +13,7 @@ export function SupportButton({ sideNav = false }: { sideNav?: boolean }) {
       <button
         type="button"
         aria-label="Report a problem"
+        data-tour="help"
         onClick={() => setOpen(true)}
         className={`fixed right-3 bottom-[calc(84px+env(safe-area-inset-bottom))] z-20 flex size-11 items-center justify-center rounded-full border-2 border-card-line bg-white/60 text-lg font-black text-muted opacity-60 backdrop-blur-sm transition-opacity hover:opacity-100 focus-visible:opacity-100 ${sideNav ? 'lg:right-6 lg:bottom-6' : ''}`}
       >

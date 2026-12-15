@@ -130,13 +130,20 @@ service cloud.firestore {
 
     match /orgs/{orgId} {
       allow read: if inOrg(orgId);
-      // Admins can set the shop's prices in XP (limits as in orgSchema) and switch the open leagues
-      // on or off. The company name is fixed once made: a change goes through a support ticket.
+      // Admins can set the shop's prices in XP (limits as in orgSchema), switch the open leagues
+      // on or off, and tick or hide their "Get set up" checklist (packages/shared/src/setup.ts).
+      // The company name is fixed once made: a change goes through a support ticket.
       // Everything else on the org is server-only.
       allow update: if inOrg(orgId) && isAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['prices', 'openLeague'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['prices', 'openLeague', 'setup'])
         && request.resource.data.get('openLeague', false) is bool
+        && validSetup(request.resource.data.get('setup', {}))
         && (!('prices' in request.resource.data) || validPrices(request.resource.data.prices));
+
+      function validSetup(s) {
+        return s is map && s.keys().hasOnly(['forms', 'hidden'])
+          && s.get('forms', true) is bool && s.get('hidden', true) is bool;
+      }
 
       function validPrices(p) {
         return p is map
@@ -161,11 +168,13 @@ service cloud.firestore {
 
       match /users/{userId} {
         allow read: if inOrg(orgId);
-        // People may change their own name, character, costume and date format. Role, projects,
+        // People may change their own name, character, costume, date format and whether they've
+        // seen the first-time tour. Role, projects,
         // zones and all game state (including what they've won) are server-only.
         allow update: if inOrg(orgId) && userId == uid()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'avatar', 'costume', 'dateOrder'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'avatar', 'costume', 'dateOrder', 'tourDone'])
           && request.resource.data.get('dateOrder', 'dmy') in ['dmy', 'mdy']
+          && request.resource.data.get('tourDone', true) is bool
           && request.resource.data.name is string
           && request.resource.data.name.size() > 0
           && request.resource.data.name.size() <= 80
