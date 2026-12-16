@@ -11,6 +11,9 @@ import { field, ghost, link, primary, when } from './ui';
 
 type Row = ServiceEntry & { id: string };
 
+/** Starters not on the list yet (by their fixed ids), e.g. ones added to the code later. */
+const missing = (rows: Row[]) => STARTER_SERVICES.filter((s) => !rows.some((r) => r.id === s.id));
+
 const EMPTY: ServiceFields = { service: '', usedFor: '', signIn: '', consoleUrl: '', plan: '', renews: '', twoFactor: '', notes: '' };
 
 const call = (input: StaffServiceInput) => httpsCallable<StaffServiceInput, unknown>(functions, 'staffService')(input);
@@ -152,9 +155,9 @@ export function AccountsPage() {
         <button type="button" className={primary} onClick={() => setEditing('new')}>
           Add a service
         </button>
-        {rows?.length === 0 && (
+        {rows && missing(rows).length > 0 && (
           <button type="button" className={ghost} onClick={addStarters} disabled={adding === 'Adding…'}>
-            Add the starter list ({STARTER_SERVICES.length} services)
+            {rows.length === 0 ? `Add the starter list (${STARTER_SERVICES.length} services)` : `Add the missing starters: ${missing(rows).map((s) => s.fields.service).join(', ')}`}
           </button>
         )}
       </div>

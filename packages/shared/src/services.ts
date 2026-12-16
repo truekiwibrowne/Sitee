@@ -198,4 +198,26 @@ export const STARTER_SERVICES: { id: string; fields: ServiceFields }[] = [
       plan: 'Free',
     },
   },
+  {
+    id: 'linear',
+    fields: {
+      ...blank,
+      service: 'Linear',
+      usedFor:
+        'Sprints, burndowns and the store launch plan (project "Site Streak: store launch", team CAL). The workspace is shared with the Siteapp projects. Claude reaches it through the Linear connector.',
+      consoleUrl: 'https://linear.app/site-app',
+      plan: 'Check under Settings → Billing',
+    },
+  },
+  {
+    id: 'nz-companies',
+    fields: {
+      ...blank,
+      service: 'NZ Companies Register',
+      usedFor:
+        'Sitee Limited, the New Zealand company that owns the store apps: its name, directors, addresses and the yearly annual return. Its legal name and NZBN must match its D-U-N-S record and both store accounts.',
+      consoleUrl: 'https://companies-register.companiesoffice.govt.nz/',
+      plan: 'Name reservation NZ$11.50 once; an annual return fee each year',
+    },
+  },
 ];
