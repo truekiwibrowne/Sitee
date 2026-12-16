@@ -12,8 +12,8 @@ export const OWNER = 'Caleb Brown, trading as Site Streak';
 export const PRIVACY_CONTACT = 'privacy@sitestreak.app';
 /** Everything else: help, the terms, closing a company. */
 export const SUPPORT_CONTACT = 'support@sitestreak.app';
-const LAW = '[country]';
-const UPDATED = '14 December 2026';
+const LAW = 'New Zealand';
+const UPDATED = '16 December 2026';
 
 export const PRIVACY: LegalDoc = {
   title: 'Privacy policy',
