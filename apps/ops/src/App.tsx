@@ -5,6 +5,7 @@ import { DEMO_PEOPLE, STAFF_DEV_EMAIL } from '@site-streak/shared';
 import { auth, functions, usingEmulators } from './firebase';
 import { AccountsPage } from './Accounts';
 import { AppMapPage } from './MapPage';
+import { CostsPage } from './Costs';
 import { CompaniesPage } from './Companies';
 import { DevicesPage } from './Devices';
 import { TicketsPage } from './Tickets';
@@ -91,6 +92,7 @@ const PAGES = [
   { path: '/map', label: 'App map', step: 7, built: true, about: 'Every screen in the app, who sees it, and what each button does.' },
   { path: '/website', label: 'Website', step: 8, built: true, about: 'Visits to sitestreak.app from Cloudflare Web Analytics: by day, pages, where people came from, countries and devices.' },
   { path: '/accounts', label: 'Accounts', step: 9, built: true, about: 'Every outside service Site Streak runs on and the login used for each. Never passwords or keys.' },
+  { path: '/costs', label: 'Costs', step: 10, built: true, about: 'What Site Streak costs to run, against the launch and first-year budgets, in NZ$. Never card or bank details.' },
 ] as const;
 type Page = (typeof PAGES)[number];
 
@@ -192,6 +194,8 @@ function Shell({ user }: { user: User }) {
           <WebsitePage />
         ) : page.path === '/accounts' ? (
           <AccountsPage />
+        ) : page.path === '/costs' ? (
+          <CostsPage />
         ) : page.step ? (
           <Soon page={page} />
         ) : (

@@ -71,7 +71,7 @@ A tool for the Site Streak team only (today: you), never for companies. It answe
 - **The starter list** (Firebase / Google Cloud, Cloudflare, GitHub, Resend, Apple Developer, Google Play Console, Procore Developers, the Gmail support inbox, Linear and the NZ Companies Register) is added with "Add the starter list" while the page is empty. Starters added to the code later (Linear and the NZ Companies Register, 16 Dec 2026) show as "Add the missing starters: …" until they're on the list. Their sign-ins ship blank, so no personal email addresses are in the repo: fill them in on the page. Adding the starters never overwrites an entry that's there.
 - **When a new outside service is signed up for, add it here** (and to the starter list in `packages/shared/src/services.ts`).
 
-## 7. Costs and budget (design, 16 Dec 2026; not built)
+## 7. Costs and budget (built 16 Dec 2026; not deployed)
 
 `/costs` keeps track of what Site Streak costs to run and compares it with a budget. Same plain look as the rest. Chosen 16 Dec: a back-of-house page (not a spreadsheet), and a budget for **the launch, then the first year after it**.
 
@@ -80,7 +80,7 @@ A tool for the Site Streak team only (today: you), never for companies. It answe
 - **The page shows:** for the launch and for the first year, budget, paid so far, still planned and what's left, in NZ$; costs coming up in the next 60 days (yearly ones like Apple's included); and the full list, with a filter by category.
 - **Stored in** `ops/costs/list/{id}` and `ops/costs/budget`. Staff read them with the existing `ops/**` rule (no rule change); writes go through a staff-only `staffCost` Cloud Function, like `staffService`. The sums are a small function in `packages/shared` with unit tests.
 - **Starter costs** (planned, amounts to check before they're paid): Apple Developer US$99 a year; Google Play US$25 once; the Sitee Limited name reservation NZ$11.50; incorporating the company and the yearly annual return (amounts from the Companies Office); the sitestreak.app domain, yearly (amount from Cloudflare); Firebase over its free quotas at NZ$0 a month (a place to put a bill if one ever comes); a lawyer's read of the privacy policy and terms (an estimate you give). Other services in their free tiers aren't listed: Accounts shows them. D-U-N-S is free. NZ$0 payments are left out of "coming up".
-- **Build steps:** (1) the shared types, the sums and their tests (done 16 Dec, `packages/shared/src/costs.ts`); (2) `staffCost`, the starter costs and emulator tests (done 16 Dec, `functions/src/costs.ts`); (3) the page and its link in the top bar; (4) deploy `staffCost` and the ops site, when you say.
+- **Build steps:** (1) the shared types, the sums and their tests (done 16 Dec, `packages/shared/src/costs.ts`); (2) `staffCost`, the starter costs and emulator tests (done 16 Dec, `functions/src/costs.ts`); (3) the page and its link in the top bar (done 16 Dec, `apps/ops/src/Costs.tsx`; "Mark paid" on a coming-up payment opens the cost with "paid up to" set to that date, ready for the NZ$ charged); (4) deploy `staffCost` and the ops site, when you say.
 
 ## Build steps (each one stopped and checked)
 
