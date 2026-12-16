@@ -30,6 +30,7 @@ export * from './solo.js';
 export type { ZodType } from 'zod';
 export * from './webTraffic.js';
 export * from './services.js';
+export * from './costs.js';
 export * from './reportExport.js';
 export * from './tour.js';
 export * from './setup.js';
