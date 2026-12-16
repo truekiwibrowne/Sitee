@@ -14,7 +14,9 @@ are settled.
 
 - [ ] **Which company owns the apps.** The user has a registered company but may register a
   different one for Site Streak. Open both store accounts as organisation accounts in that
-  company's name.
+  company's name. **Decided 16 Dec 2026: both accounts are organisation accounts** (needs the
+  company's D-U-N-S number; skips Google's 12-testers-for-14-days rule). Which company is still
+  open. The launch plan, target 31 Jan 2027, is the Linear project "Site Streak: store launch".
 - [ ] **The store ID**, now `com.sitestreak.app`. Confirm it or change it before the first upload.
   It can never change afterwards.
 
