@@ -12,21 +12,20 @@ Each step says who does it: **you** (accounts, payments, anything needing your p
 These are on the backlog (docs/PLAN.md, item 11). Nothing below the line should start until both
 are settled.
 
-- [ ] **Which company owns the apps.** The user has a registered company but may register a
-  different one for Site Streak. Open both store accounts as organisation accounts in that
-  company's name. **Decided 16 Dec 2026: both accounts are organisation accounts** (needs the
-  company's D-U-N-S number; skips Google's 12-testers-for-14-days rule). Which company is still
-  open. The launch plan, target 31 Jan 2027, is the Linear project "Site Streak: store launch".
-- [ ] **The store ID**, now `com.sitestreak.app`. Confirm it or change it before the first upload.
-  It can never change afterwards.
+- [x] **Which company owns the apps.** Decided 16 Dec 2026: the user's New Zealand company, its
+  name being reserved as **Sitee Limited**. Both store accounts are organisation accounts in its
+  name (needs its D-U-N-S number; skips Google's 12-testers-for-14-days rule). The launch plan,
+  target 31 Jan 2027, is the Linear project "Site Streak: store launch".
+- [x] **The store ID**: `com.sitestreak.app`, confirmed 16 Dec 2026. It can never change once the
+  app is in either store.
 
 ## Where things live
 
 - `apps/web/capacitor.config.ts`: the app's store ID and name.
 - `apps/web/ios/`: the Xcode project (open `ios/App/App.xcodeproj`).
 - `apps/web/android/`: the Android Studio project.
-- Store ID (bundle ID / package name): `com.sitestreak.app`. **It can never change once the app is
-  in either store**, so change it before the first upload if you want something else.
+- Store ID (bundle ID / package name): `com.sitestreak.app` (confirmed 16 Dec 2026). **It can never
+  change once the app is in either store.**
 
 ## Building
 
