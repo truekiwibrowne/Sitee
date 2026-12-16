@@ -148,6 +148,43 @@ Ship a small MVP to two sites first and only build settings and earned value onc
 4. **Phase 2, workflow (about 4 weeks):** Settings template builder, unlock rules, assigned-task cascade, learning paths with trainer sign-off, cross-site reviews with accuracy, team quests, push notifications.
 5. **Phase 3, progress (4–6 weeks):** BoQ import, quantities, earned value and SPI, site health, PDF export, reward store.
 
+### Where it stands (16 Dec 2026)
+
+The plan above was the original order. In practice, Phase 2 and 3 work went ahead before any pilot.
+
+- **Phase 0, setup: done.** Deploys are by hand from the laptop, not from CI; GitHub runs lint, typecheck and tests only.
+- **Phase 1, MVP: done and live.** The Today path for the whole month, offline reports with photos, reviews up the role ladder, XP, streaks with rain days, two lunchboxes a day, weekly leagues with the Diamond final, open leagues, Brix and the character cast, and demo sandboxes.
+- **Pilot and gate: not started.** No two-site pilot yet, so the 90%-on-time gate hasn't been measured.
+- **Phase 2, workflow: mostly built.**
+  - Built:
+    - the form builder (Tasks tab, Excel form templates);
+    - forms that can't be done early, and tasks that wait on other tasks;
+    - assigning (one person or a whole role, repeating jobs, Excel bulk assigning);
+    - lessons as path tasks (video and quiz, one retry bought with XP);
+    - the first sign-in tutorial.
+  - Not built:
+    - trainer sign-off (the training collections in packages/shared/src/training.ts are shapes only);
+    - cross-site reviews with accuracy scoring (reviews carry a crossSite field that is always false);
+    - team quests;
+    - push notifications.
+- **Phase 3, progress: partly built.**
+  - Built:
+    - earned value: work packages with % complete reported weekly, PV/EV and SPI, docs/EARNED_VALUE.md;
+    - branded PDF export (a paid add-on);
+    - the XP shop (lesson retries, streak freezes).
+  - Not built:
+    - BoQ import and quantities (boqItems and progressEntries are schemas only);
+    - site health.
+- **Also built, not in the original phases:**
+  - the company TV dashboard;
+  - the back-of-house tool (tickets, usage, devices, companies, website traffic, accounts);
+  - the Procore Daily Log connection (Procore developer sandbox only);
+  - the solo site diary;
+  - support tickets with email replies;
+  - invite emails;
+  - privacy policy and terms;
+  - date formats.
+
 ## Decisions (31 Oct 2026)
 
 - **Structure:** Company → Projects → Zones. A project is one construction site (address, timezone); zones are areas within it (Block A, Level 2…). Project managers have several projects, site managers several zones; foremen work in one or more zones and file a daily report per zone.
