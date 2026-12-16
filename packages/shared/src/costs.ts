@@ -98,6 +98,10 @@ export const budgetFieldsSchema = z.object({
 });
 export type BudgetFields = z.infer<typeof budgetFieldsSchema>;
 
+/** ops/costs. */
+export const budgetSchema = budgetFieldsSchema.extend({ updatedAt: timestamp, updatedBy: z.string() });
+export type BudgetEntry = z.infer<typeof budgetSchema>;
+
 export const DEFAULT_BUDGET: BudgetFields = { launchBudgetNzd: null, yearBudgetNzd: null, launchDate: '2027-01-31', rates: {} };
 
 const docId = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'Expected an id');
@@ -247,7 +251,78 @@ export function budgetSummary(costs: { id: string; fields: CostFields }[], budge
   };
 }
 
-/** Payments not yet paid, due from `today` to `days` days later. */
+/** Payments not yet paid, due from `today` to `days` days later. NZ$0 ones (free tiers) are left out. */
 export function upcomingPayments(costs: { id: string; fields: CostFields }[], budget: BudgetFields, today: string, days = 60): Payment[] {
-  return payments(costs, budget, today, addDays(today, days)).filter((p) => !p.paid);
+  return payments(costs, budget, today, addDays(today, days)).filter((p) => !p.paid && p.nzd !== 0);
 }
+
+// ---- The starter costs ----
+
+const starter = { serviceId: '', amount: null, currency: 'NZD', every: 'once', ends: '', paidThrough: '', chargedNzd: null, notes: '' } as const;
+
+/**
+ * What Site Streak is known to cost so far (16 Dec 2026), as planned costs. Amounts not known yet
+ * are left blank to check; dates are the launch plan's best guesses. Staff correct them on the page.
+ * Services in their free tiers aren't listed (Accounts shows them), except Firebase, which bills
+ * if it goes over its free quotas.
+ */
+export const STARTER_COSTS: { id: string; fields: CostFields }[] = [
+  {
+    id: 'nz-name',
+    fields: { ...starter, what: 'Company name reservation (Sitee Limited)', serviceId: 'nz-companies', category: 'company', amount: 11.5, date: '2026-12-16', notes: 'NZ$10 plus GST.' },
+  },
+  {
+    id: 'nz-incorporation',
+    fields: { ...starter, what: 'Incorporating the company', serviceId: 'nz-companies', category: 'company', date: '2026-12-20', notes: 'Amount from the Companies Office when you incorporate.' },
+  },
+  {
+    id: 'nz-annual-return',
+    fields: {
+      ...starter,
+      what: 'Company annual return',
+      serviceId: 'nz-companies',
+      category: 'company',
+      every: 'yearly',
+      date: '2027-12-01',
+      notes: 'Not due in the year the company is incorporated. Set the date to the filing month the Companies Office gives, and the amount from its fees page.',
+    },
+  },
+  {
+    id: 'google-play',
+    fields: { ...starter, what: 'Google Play developer account', serviceId: 'google-play', category: 'stores', amount: 25, currency: 'USD', date: '2026-12-22', notes: 'Paid once.' },
+  },
+  {
+    id: 'apple-developer',
+    fields: { ...starter, what: 'Apple Developer Program', serviceId: 'apple-developer', category: 'stores', amount: 99, currency: 'USD', every: 'yearly', date: '2027-01-05', notes: 'Needs the company’s D-U-N-S number first.' },
+  },
+  {
+    id: 'domain',
+    fields: {
+      ...starter,
+      what: 'sitestreak.app domain',
+      serviceId: 'cloudflare',
+      category: 'domainEmail',
+      every: 'yearly',
+      date: '2026-11-12',
+      paidThrough: '2026-11-12',
+      notes: 'Bought on Cloudflare. Fill in the amount and the NZ$ charged from Cloudflare → Billing; set the date to the day it was bought.',
+    },
+  },
+  {
+    id: 'firebase',
+    fields: {
+      ...starter,
+      what: 'Firebase over the free quotas',
+      serviceId: 'firebase',
+      category: 'hosting',
+      amount: 0,
+      every: 'monthly',
+      date: '2027-01-01',
+      notes: 'Kept inside the free quotas, so NZ$0. If a bill ever comes, put the NZ$ charged here.',
+    },
+  },
+  {
+    id: 'lawyer',
+    fields: { ...starter, what: 'A lawyer’s read of the privacy policy and terms', category: 'legal', date: '2027-01-15', notes: 'Recommended before launch (docs/LEGAL.md). Put in the quote.' },
+  },
+];

@@ -5,6 +5,8 @@ import {
   budgetSummary,
   costFieldsSchema,
   moneySecretIn,
+  moneySecretInFields,
+  STARTER_COSTS,
   paymentDates,
   paymentNzd,
   upcomingPayments,
@@ -143,5 +145,21 @@ describe('moneySecretIn', () => {
     expect(moneySecretIn('GB82 WEST 1234 5698 7654 32')).toBe('a bank account number');
     expect(moneySecretIn('CVV 123')).toBe('a card security code');
     expect(moneySecretIn('password: hunter2!')).toBe('a password');
+  });
+});
+
+describe('the starter costs', () => {
+  it('are valid, planned and hold no card details', () => {
+    for (const c of STARTER_COSTS) {
+      expect(costFieldsSchema.parse(c.fields), c.id).toEqual(c.fields);
+      expect(moneySecretInFields(c.fields), c.id).toBeNull();
+    }
+    expect(new Set(STARTER_COSTS.map((c) => c.id)).size).toBe(STARTER_COSTS.length);
+  });
+
+  it('upcoming leaves out NZ$0 payments', () => {
+    const up = upcomingPayments(STARTER_COSTS, budget(), '2026-12-16');
+    expect(up.some((p) => p.costId === 'firebase')).toBe(false);
+    expect(up.map((p) => p.costId)).toEqual(['nz-name', 'nz-incorporation', 'google-play', 'apple-developer', 'lawyer']);
   });
 });

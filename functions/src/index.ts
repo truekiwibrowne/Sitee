@@ -25,6 +25,7 @@ export { claimStaff, onTicketCreated, staffTicket } from './ops.js';
 export { staffCompanies, staffCompany, staffSetAddOn } from './companies.js';
 export { staffWebTraffic } from './webTraffic.js';
 export { staffService } from './services.js';
+export { staffCost } from './costs.js';
 export { deviceCountry } from './deviceCountry.js';
 export { saveEvPlan } from './earnedValue.js';
 export {
