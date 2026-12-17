@@ -116,7 +116,7 @@ export function FormsScreen({ orgId }: { orgId: string }) {
       <h1 className="text-3xl font-black">Tasks</h1>
       <p className="text-muted">What the work is: the questions, the XP and who checks it. Give it to people in Assign: one person or everyone in a role, once or repeating.</p>
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-2 lg:max-w-2xl">
         <Button caps={false} onClick={() => setEditing('pick')}>
           New form
         </Button>
@@ -155,6 +155,8 @@ export function FormsScreen({ orgId }: { orgId: string }) {
               </span>
             </ErrorNote>
           )}
+          {/* The starters: a list on a phone, a grid on a wider screen. */}
+          <div className="flex flex-col gap-2 empty:hidden md:grid md:grid-cols-2 xl:grid-cols-3">
           {Object.entries(STARTER_FORMS)
             .filter(([id]) => !used.has(id))
             .map(([id, starter]) => (
@@ -171,6 +173,7 @@ export function FormsScreen({ orgId }: { orgId: string }) {
                 </span>
               </button>
             ))}
+          </div>
           <p className="text-xs text-muted">
             Starters follow what ISO 9001, 14001 and 45001 ask sites to record. Adjust them to match your own management system.
           </p>
@@ -180,7 +183,7 @@ export function FormsScreen({ orgId }: { orgId: string }) {
         </section>
       )}
 
-      <div role="tablist" aria-label="Forms or lessons" className="grid grid-cols-2 gap-1 rounded-btn border-2 border-card-line bg-white p-1">
+      <div role="tablist" aria-label="Forms or lessons" className="grid grid-cols-2 gap-1 rounded-btn border-2 border-card-line bg-white p-1 lg:max-w-2xl">
         {(
           [
             ['forms', `Forms (${shown.length})`],
@@ -203,7 +206,7 @@ export function FormsScreen({ orgId }: { orgId: string }) {
       {kind === 'forms' && (
         <>
           <p className="-mt-2 text-sm text-muted">Reports, toolbox talks, inspections and audits.</p>
-          <ul className="grid gap-2 lg:grid-cols-2">
+          <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         {shown.map((f) => (
           <li key={f.id}>
             <button
@@ -232,7 +235,7 @@ export function FormsScreen({ orgId }: { orgId: string }) {
         <>
           <p className="-mt-2 text-sm text-muted">A YouTube or Vimeo video and a quiz, marked automatically. Give them out in Assign, once or repeating (e.g. a yearly refresher), or to a group below.</p>
           {lessons.length === 0 && <p className="text-muted">No lessons yet. Press New lesson to make the first.</p>}
-          <ul className="grid gap-2 lg:grid-cols-2">
+          <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         {lessons.map((f) => (
           <li key={f.id}>
             <button

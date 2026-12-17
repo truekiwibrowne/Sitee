@@ -319,7 +319,11 @@ export function AssignScreen({ orgId, uid, onBack, onDone, lessons, asAdmin = fa
   const chip = (on: boolean) => `min-h-11 min-w-11 rounded-btn border-2 px-2 text-sm font-black ${on ? 'border-ink bg-ink text-white' : 'border-card-line bg-white text-muted'}`;
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-[430px] flex-col gap-4 px-5 pt-[16px] pb-8">
+    // A company admin on a computer gets two columns: the form on the left, the jobs on the right.
+    // Everyone else (and any phone) keeps the one phone-width column; the two inner columns just
+    // stack, with the same gap as before.
+    <div className={`mx-auto flex min-h-dvh max-w-[430px] flex-col gap-4 px-5 pt-[16px] pb-8 ${asAdmin ? 'w-full md:max-w-2xl lg:grid lg:max-w-none lg:grid-cols-2 lg:content-start lg:items-start lg:gap-6' : ''}`}>
+      <div className="flex flex-col gap-4">
       {onBack && (
         <button type="button" onClick={onBack} className="min-h-11 self-start font-bold text-muted underline">
           ← Back
@@ -394,7 +398,10 @@ export function AssignScreen({ orgId, uid, onBack, onDone, lessons, asAdmin = fa
 
       {team.length > 0 && <BulkAssign lists={bulkLists} today={today || localDateIn(Intl.DateTimeFormat().resolvedOptions().timeZone)} />}
       {lessons}
+      </div>
 
+      {/* Lines up with the form card, under the heading, when it's the right-hand column. */}
+      <div className={`flex flex-col gap-4 empty:hidden ${asAdmin ? 'lg:pt-[52px]' : ''}`}>
       <RepeatingJobs
         orgId={orgId}
         uid={uid}
@@ -437,6 +444,7 @@ export function AssignScreen({ orgId, uid, onBack, onDone, lessons, asAdmin = fa
           />
         </section>
       )}
+      </div>
     </div>
   );
 }

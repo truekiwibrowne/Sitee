@@ -593,7 +593,7 @@ export function CompanyScreen({ orgId, onGo }: { orgId: string; onGo?: (step: Se
             {note}
           </p>
         )}
-        <ul className="grid gap-2 lg:grid-cols-2">
+        <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {[...projects]
             .sort((a, b) => a.name.localeCompare(b.name))
             .map((p) => (
@@ -619,6 +619,12 @@ export function CompanyScreen({ orgId, onGo }: { orgId: string; onGo?: (step: Se
             + Add a project
           </Button>
         )}
+      </Section>
+
+      {/* The Excel, dashboard and export cards: stacked on a phone (the -mt-3 keeps the Excel card
+          as close under "Add a project" as before), side by side on a wider screen. */}
+      <div className="-mt-3 flex flex-col gap-6 lg:mt-0 lg:grid lg:grid-cols-2 lg:items-start xl:grid-cols-3">
+      <div className="empty:hidden lg:col-span-2 xl:col-span-1">
         <ProjectsUpload
           orgId={orgId}
           places={{ projects, zones }}
@@ -627,7 +633,7 @@ export function CompanyScreen({ orgId, onGo }: { orgId: string; onGo?: (step: Se
             document.getElementById("projects")?.scrollIntoView({ block: "start" });
           }}
         />
-      </Section>
+      </div>
 
       {/* A company of one (docs/SOLO_PLAY.md) has no company dashboard. */}
       {!org?.solo && (
@@ -652,6 +658,7 @@ export function CompanyScreen({ orgId, onGo }: { orgId: string; onGo?: (step: Se
       )}
 
       <ExportCard onOpen={() => setExporting(true)} />
+      </div>
     </div>
   );
 }

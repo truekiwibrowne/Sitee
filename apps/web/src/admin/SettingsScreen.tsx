@@ -62,7 +62,7 @@ export function SettingsScreen({ orgId }: { orgId: string }) {
         </div>
       )}
 
-      <div className="grid items-start gap-6 lg:grid-cols-2">
+      <div className="grid items-start gap-6 md:grid-cols-2 2xl:grid-cols-3">
         <Section title="Company">
           <CompanyName orgId={orgId} />
         </Section>
@@ -104,17 +104,17 @@ export function SettingsScreen({ orgId }: { orgId: string }) {
         </Section>
 
         {!helpFirst && <MyTickets uid={user.uid} />}
-      </div>
 
-      <Section title="Your account">
-        <DateFormatSetting orgId={orgId} uid={user.uid} />
-        {user.email && <p className="text-sm break-all text-muted">Signed in as {user.email}</p>}
-        <Button variant="ghost" onClick={signOut}>
-          Sign out
-        </Button>
-        <LegalLinks />
-        <DeleteAccount />
-      </Section>
+        <Section title="Your account">
+          <DateFormatSetting orgId={orgId} uid={user.uid} />
+          {user.email && <p className="text-sm break-all text-muted">Signed in as {user.email}</p>}
+          <Button variant="ghost" onClick={signOut}>
+            Sign out
+          </Button>
+          <LegalLinks />
+          <DeleteAccount />
+        </Section>
+      </div>
     </div>
   );
 }

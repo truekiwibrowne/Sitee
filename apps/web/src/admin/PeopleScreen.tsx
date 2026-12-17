@@ -318,6 +318,8 @@ export function PeopleScreen({ orgId, uid }: { orgId: string; uid: string }) {
     <div className="flex flex-col gap-6 px-5 pt-[20px] pb-8">
       <h1 className="text-3xl font-black">People</h1>
 
+      {/* Kept to a sensible width on a computer rather than stretched across it. */}
+      <div className="flex flex-col lg:max-w-2xl">
       {inviting ? (
         <InviteForm
           projects={projects}
@@ -337,8 +339,11 @@ export function PeopleScreen({ orgId, uid }: { orgId: string; uid: string }) {
           Invite someone
         </Button>
       )}
+      </div>
       {inviteNote && <p className="rounded-btn bg-cream p-3 text-sm font-bold">{inviteNote}</p>}
 
+      {/* Waiting to join on the left and the team on the right on a computer; stacked on a phone. */}
+      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start">
       {invites.length > 0 && (
         <section className="flex flex-col gap-2">
           <h2 className="text-lg font-black">Waiting to join</h2>
@@ -362,8 +367,10 @@ export function PeopleScreen({ orgId, uid }: { orgId: string; uid: string }) {
         </section>
       )}
 
-      <section className="grid grid-cols-1 items-start gap-2 lg:grid-cols-2">
-        <h2 className="text-lg font-black lg:col-span-2">Team</h2>
+      <section
+        className={`grid grid-cols-1 items-start gap-2 md:grid-cols-2 ${invites.length > 0 ? 'lg:grid-cols-1 2xl:grid-cols-2' : 'lg:col-span-2 xl:grid-cols-3 2xl:grid-cols-4'}`}
+      >
+        <h2 className="col-span-full text-lg font-black">Team</h2>
         {people.map((p) => (
           <div key={p.id} className="rounded-card border-2 border-card-line bg-white p-3">
             <button type="button" onClick={() => setEditing(editing === p.id ? null : p.id)} className="flex w-full items-center gap-3 text-left" aria-expanded={editing === p.id}>
@@ -392,6 +399,7 @@ export function PeopleScreen({ orgId, uid }: { orgId: string; uid: string }) {
           </div>
         ))}
       </section>
+      </div>
 
       <BulkInvite lists={{ projects, zones, memberEmails: people.map((p) => p.email) }} />
     </div>

@@ -76,7 +76,8 @@ function SideNav({ orgId, tabs, active, onChange, modeSwitch }: { orgId: string;
 /**
  * The company admin's app: projects and zones, tasks (forms and lessons), assigning tasks to
  * anyone, and people. Admins mostly work on a computer, so on a wide screen it has a menu
- * down the left and wider pages; on a phone, the same screens with the tab bar.
+ * down the left and wider pages; on a phone, the same screens with the tab bar. A tablet keeps
+ * the tab bar but gets the full width (the screens lay out in columns from `md:` up).
  */
 /** `modeSwitch`: for an admin who also has a work role, the switch back to their own path. */
 export function AdminApp({ orgId, uid, modeSwitch }: { orgId: string; uid: string; modeSwitch?: ReactNode }) {
@@ -99,7 +100,7 @@ export function AdminApp({ orgId, uid, modeSwitch }: { orgId: string; uid: strin
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[260px_1fr]">
       <SideNav orgId={orgId} tabs={tabs} active={tab} onChange={setTab} modeSwitch={modeSwitch} />
-      <div className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col lg:max-w-[1120px] lg:px-6 lg:py-4">
+      <div className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col md:max-w-none lg:max-w-[1600px] lg:px-6 lg:py-4">
         {modeSwitch && <div className="px-5 pt-[max(12px,env(safe-area-inset-top))] lg:hidden">{modeSwitch}</div>}
         {/* The frame leaves room for the phone's cutout (or the switch does); tab screens don't again. */}
         <main className={`flex flex-1 flex-col ${modeSwitch ? '' : 'pt-[env(safe-area-inset-top)]'}`}>
