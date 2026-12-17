@@ -4,9 +4,10 @@ import { ASSIGN_COLUMNS, REPEAT_LABEL } from './assignSheet.js';
 import { EV_PLAN_COLUMNS } from './earnedValue.js';
 import { FIELD_TYPE_LABEL, FORM_QUESTION_COLUMNS, FORM_SETTINGS, FORMS_COLUMNS, MAX_FORMS_PER_FILE, MAX_QUESTIONS_PER_FORM } from './formSheet.js';
 import { PEOPLE_COLUMNS } from './peopleSheet.js';
+import { PROJECT_COLUMNS, PROJECT_ZONE_COLUMNS } from './projectSheet.js';
 import { ROLES, ROLE_LABEL } from './roles.js';
 
-const ALL: AiPromptFor[] = ['forms', 'workPackages', 'people', 'assign'];
+const ALL: AiPromptFor[] = ['forms', 'workPackages', 'people', 'assign', 'projects'];
 
 describe('AI prompts for the Excel templates', () => {
   it('every prompt has the shared rules', () => {
@@ -56,7 +57,14 @@ describe('AI prompts for the Excel templates', () => {
     expect(p).toContain('14:30');
   });
 
+  it('projects and zones: both sheets, every column, keep the rows already there', () => {
+    const p = aiPrompt('projects');
+    for (const text of ['“Projects”', '“Zones”', '“Lists”', ...PROJECT_COLUMNS, ...PROJECT_ZONE_COLUMNS]) expect(p).toContain(text);
+    expect(p).toContain('Africa/Kampala');
+    expect(p).toContain('leave them, and add the new ones underneath');
+  });
+
   it('only people and assign send personal details', () => {
-    expect(AI_PROMPT_SHARES_PERSONAL).toEqual({ forms: false, workPackages: false, people: true, assign: true });
+    expect(AI_PROMPT_SHARES_PERSONAL).toEqual({ forms: false, workPackages: false, people: true, assign: true, projects: false });
   });
 });

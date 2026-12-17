@@ -27,6 +27,7 @@ import { Button } from "../ui/Button";
 import { Check, ErrorNote, inputClass, TextField } from "../ui/Field";
 import { ChartIcon, ChevronIcon } from "../ui/Icons";
 import { SetupChecklist } from "./SetupChecklist";
+import { ProjectsUpload } from "./ProjectsUpload";
 import type { SetupStepId } from "@site-streak/shared";
 
 // Admin: the company's projects and zones, and the way to the company dashboard. The company's
@@ -618,6 +619,14 @@ export function CompanyScreen({ orgId, onGo }: { orgId: string; onGo?: (step: Se
             + Add a project
           </Button>
         )}
+        <ProjectsUpload
+          orgId={orgId}
+          places={{ projects, zones }}
+          onAdded={(message) => {
+            setNote(message);
+            document.getElementById("projects")?.scrollIntoView({ block: "start" });
+          }}
+        />
       </Section>
 
       {/* A company of one (docs/SOLO_PLAY.md) has no company dashboard. */}

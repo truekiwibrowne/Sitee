@@ -164,6 +164,8 @@ export const SCREENS: Screen[] = [
       { label: 'Get set up: Hide this list', does: 'Puts it away for the whole company.' },
       { label: 'Ask to change the name', to: 'reportProblem', does: 'Opens Report a problem, filled in.' },
       { label: 'Add a project / zone', does: 'Name, address and time zone; zones are areas inside it.' },
+      { label: 'Lots of projects? Use Excel', does: 'Download (current projects and zones filled in), add rows, upload; a summary of what’s new, then Add them. Only adds: what’s already there is left as it is. Problems listed by sheet and row.' },
+      { label: 'Lots of projects? Your own templates? Let AI fill this in', does: 'Steps and a Copy the AI prompt button for the projects and zones template. Site Streak sends nothing to any AI.' },
       { label: 'A project: Earned value', to: 'progress' },
       { label: 'Lunch and knock-off times', does: 'When the two lunchboxes are judged.' },
       { label: 'XP shop prices', does: 'Quiz retry and rain day, in XP.' },

@@ -2,6 +2,7 @@ import { ASSIGN_COLUMNS, MAX_ASSIGN_ROWS, REPEAT_LABEL } from './assignSheet.js'
 import { EV_PLAN_COLUMNS } from './earnedValue.js';
 import { FIELD_TYPE_LABEL, FORM_QUESTION_COLUMNS, FORM_SETTINGS, MAX_FORMS_PER_FILE, MAX_QUESTIONS_PER_FORM } from './formSheet.js';
 import { MAX_PEOPLE_ROWS, PEOPLE_COLUMNS } from './peopleSheet.js';
+import { MAX_PROJECTS_PER_FILE, MAX_ZONES_PER_FILE, PROJECT_COLUMNS, PROJECT_ZONE_COLUMNS } from './projectSheet.js';
 import { ROLES, ROLE_LABEL } from './roles.js';
 
 // Prompts an admin copies into their own AI chat (ChatGPT, Claude, Copilot, Gemini…) with their
@@ -9,10 +10,10 @@ import { ROLES, ROLE_LABEL } from './roles.js';
 // sent anywhere by Site Streak. Built from the templates' own columns and choices, so a change
 // to a template changes its prompt (aiPrompts.test.ts checks every column and choice is named).
 
-export type AiPromptFor = 'forms' | 'workPackages' | 'people' | 'assign';
+export type AiPromptFor = 'forms' | 'workPackages' | 'people' | 'assign' | 'projects';
 
 /** Prompts that need names and emails in the admin's files, so the app warns before they're used. */
-export const AI_PROMPT_SHARES_PERSONAL: Record<AiPromptFor, boolean> = { forms: false, workPackages: false, people: true, assign: true };
+export const AI_PROMPT_SHARES_PERSONAL: Record<AiPromptFor, boolean> = { forms: false, workPackages: false, people: true, assign: true, projects: false };
 
 const quoted = (items: string[]) => items.map((i) => `“${i}”`).join(', ');
 const setting = (key: string) => FORM_SETTINGS.find((s) => s.key === key)!;
@@ -137,10 +138,30 @@ function assignPrompt(): string {
   });
 }
 
+function projectsPrompt(): string {
+  const [name, address, tz, lunch, knockOff] = PROJECT_COLUMNS as [string, string, string, string, string];
+  return prompt({
+    mine: 'Our list of projects (sites) and their blocks, levels or areas',
+    template: 'projects and zones',
+    sheets: ['Projects', 'Zones'],
+    perRow: 'one project per row on “Projects” and one zone per row on “Zones”. Rows already in the template are what Site Streak has now: leave them, and add the new ones underneath',
+    columns: [
+      `Projects sheet, “${name}”: the project’s name, different for each project.`,
+      `“${address}”: the site address, if my files give it.`,
+      `“${tz}”: the site’s time zone, like Africa/Kampala or Pacific/Auckland, from the hidden “Lists” sheet. Blank if you can’t tell where the site is.`,
+      `“${lunch}” and “${knockOff}”: 24-hour, like 12:30 and 17:00, only if my files give them.`,
+      `Zones sheet, “${PROJECT_ZONE_COLUMNS[0]}”: the project the zone is on, exactly as on the Projects sheet.`,
+      `“${PROJECT_ZONE_COLUMNS[1]}”: the block, level or area, like “Block A” or “Level 2”, as people on site call it.`,
+    ],
+    extra: [`Up to ${MAX_PROJECTS_PER_FILE} new projects and ${MAX_ZONES_PER_FILE} new zones in one file.`],
+  });
+}
+
 /** The prompt for one Excel template. `currency` is the project's, for work packages. */
 export function aiPrompt(kind: AiPromptFor, opts: { currency?: string } = {}): string {
   if (kind === 'forms') return formsPrompt();
   if (kind === 'workPackages') return workPackagesPrompt(opts.currency ?? 'the project’s currency');
   if (kind === 'people') return peoplePrompt();
+  if (kind === 'projects') return projectsPrompt();
   return assignPrompt();
 }
