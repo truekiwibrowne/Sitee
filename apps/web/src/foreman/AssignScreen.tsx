@@ -29,6 +29,7 @@ import { ErrorNote, Select, TextField } from '../ui/Field';
 import { RepeatingJobs } from './RepeatingJobs';
 import { dayLabel, TaskList } from './TaskList';
 import { downloadAssignTemplate, readAssignExcel, type AssignLists } from './assignExcel';
+import { AiPromptHelp } from '../ui/AiPromptHelp';
 import { DateField } from '../ui/DateField';
 
 // The one place work is handed out (docs/PLAN.md "Assigning"): who (someone in the roles below
@@ -83,6 +84,7 @@ function BulkAssign({ lists, today }: { lists: AssignLists; today: string }) {
       <Button variant="ghost" caps={false} disabled={busy} onClick={() => void downloadAssignTemplate(lists, today)}>
         Download the Excel template
       </Button>
+      <AiPromptHelp kind="assign" />
       <Button variant="ghost" caps={false} disabled={busy} onClick={() => fileInput.current?.click()}>
         {busy && !rows ? 'Reading…' : 'Upload the filled-in file'}
       </Button>

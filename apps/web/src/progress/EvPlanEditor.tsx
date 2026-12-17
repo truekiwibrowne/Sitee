@@ -24,6 +24,7 @@ import { messageOf } from '../admin/api';
 import { Button } from '../ui/Button';
 import { ErrorNote, inputClass, TextField } from '../ui/Field';
 import { downloadEvPlan, readEvPlan } from './evPlanExcel';
+import { AiPromptHelp } from '../ui/AiPromptHelp';
 import { DateField } from '../ui/DateField';
 
 // A project's earned value plan (docs/EARNED_VALUE.md): its work packages, each with a budget
@@ -354,6 +355,7 @@ export function EvPlanEditor({
         </button>
         <input ref={file} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden" onChange={(e) => void upload(e.target.files?.[0])} />
       </div>
+      <AiPromptHelp kind="workPackages" currency={current.currency} />
 
       {!changed && onDone && current.packages.length > 0 && (
         <Button variant="ghost" onClick={onDone}>

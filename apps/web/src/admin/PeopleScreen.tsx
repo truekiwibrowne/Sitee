@@ -23,6 +23,7 @@ import { Clip } from '../ui/Clip';
 import { ShareInvite } from './ShareInvite';
 import { cancelInvite, inviteBulk, inviteMember, messageOf, removeMember, updateMember, type EmailStatus } from './api';
 import { downloadPeopleTemplate, readPeopleExcel } from './peopleExcel';
+import { AiPromptHelp } from '../ui/AiPromptHelp';
 import { ChevronIcon } from '../ui/Icons';
 import { locale } from '../lib/dates';
 
@@ -249,6 +250,7 @@ function BulkInvite({ lists }: { lists: PeopleLists }) {
       <Button variant="ghost" caps={false} disabled={busy} onClick={() => void downloadPeopleTemplate(lists)}>
         Download the Excel template
       </Button>
+      <AiPromptHelp kind="people" />
       <Button variant="ghost" caps={false} disabled={busy} onClick={() => fileInput.current?.click()}>
         {busy && !rows ? 'Reading…' : 'Upload the filled-in file'}
       </Button>

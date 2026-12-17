@@ -14,6 +14,7 @@ import { db } from '../lib/firebase';
 import { useQueryData } from '../data/useFirestore';
 import { Button } from '../ui/Button';
 import { ErrorNote } from '../ui/Field';
+import { AiPromptHelp } from '../ui/AiPromptHelp';
 import { BLANK_FORM, FormEditor } from './FormEditor';
 import { blankLesson, LessonEditor } from '../lessons/LessonEditor';
 import { LessonAssign } from '../lessons/LessonAssign';
@@ -143,6 +144,7 @@ export function FormsScreen({ orgId }: { orgId: string }) {
           <button type="button" onClick={() => void downloadFormsExcel([], 'Forms template')} className="min-h-11 self-start text-sm font-bold text-muted underline">
             Download the Excel template
           </button>
+          <AiPromptHelp kind="forms" />
           {problems.length > 0 && (
             <ErrorNote>
               <span className="block font-black">Fix these in the file, then upload it again:</span>

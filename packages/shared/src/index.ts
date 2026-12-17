@@ -35,3 +35,4 @@ export * from './costs.js';
 export * from './reportExport.js';
 export * from './tour.js';
 export * from './setup.js';
+export * from './aiPrompts.js';
