@@ -82,27 +82,38 @@ export function formToSheets(form: TemplateBody): { settings: [string, Cell][]; 
   };
 }
 
+/** Most questions one form can have (the form builder's own limit). */
+export const MAX_QUESTIONS_PER_FORM = 60;
+
+type QuestionRow = { row: number; cells: string[] };
+
 /**
- * Reads the two tables back into a form. `settings` maps each label in column A to the text
- * in column B; `questions` are the rows under the header. Returns the form, or every problem.
+ * One form from its settings (label → text) and its question rows, or every problem.
+ * `formWhere` starts each settings problem, e.g. "Form sheet" or
+ * "Forms sheet, row 4 (Site diary)".
  */
-export function formFromSheets(settings: Record<string, string>, questions: string[][]): { form: TemplateBody | null; problems: string[] } {
+function buildForm(
+  settings: Record<string, string>,
+  questions: QuestionRow[],
+  { formWhere, noQuestions, tooManyQuestions }: { formWhere: string; noQuestions: string; tooManyQuestions: (n: number) => string },
+): { form: TemplateBody | null; problems: string[] } {
   const problems: string[] = [];
   const get = (key: string) => (settings[FORM_SETTINGS.find((s) => s.key === key)!.label] ?? '').trim();
+  const labelOf = (key: unknown) => FORM_SETTINGS.find((s) => s.key === key)?.label ?? String(key);
   const pick = <T extends string>(key: string, labels: Record<T, string>, fallback: T): T => {
     const v = get(key);
     if (!v) return fallback;
     const found = (Object.keys(labels) as T[]).find((k) => labels[k].toLowerCase() === v.toLowerCase() || k.toLowerCase() === v.toLowerCase());
-    if (!found) problems.push(`Form sheet, “${FORM_SETTINGS.find((s) => s.key === key)!.label}”: “${v}” isn’t one of the choices.`);
+    if (!found) problems.push(`${formWhere}, “${labelOf(key)}”: “${v}” isn’t one of the choices.`);
     return found ?? fallback;
   };
 
 
   const fields: TemplateField[] = [];
-  questions.forEach((row, i) => {
-    const [label = '', typeText = '', choices = '', required = '', unit = '', min = '', minPhotos = ''] = row.map((c) => String(c ?? '').trim());
+  questions.forEach(({ row: n, cells }) => {
+    const [label = '', typeText = '', choices = '', required = '', unit = '', min = '', minPhotos = ''] = cells.map((c) => String(c ?? '').trim());
     if (!label) return;
-    const where = `Questions sheet, row ${i + 2}`;
+    const where = `Questions sheet, row ${n}`;
     const type = (Object.keys(FIELD_TYPE_LABEL) as FieldType[]).find((t) => FIELD_TYPE_LABEL[t].toLowerCase() === typeText.toLowerCase());
     if (!type) {
       problems.push(`${where}: answer type “${typeText}” isn’t one of ${Object.values(FIELD_TYPE_LABEL).join(', ')}.`);
@@ -124,7 +135,8 @@ export function formFromSheets(settings: Record<string, string>, questions: stri
       fields.push({ ...base, type });
     }
   });
-  if (fields.length === 0) problems.push('Questions sheet: add at least one question.');
+  if (fields.length === 0) problems.push(noQuestions);
+  if (fields.length > MAX_QUESTIONS_PER_FORM) problems.push(tooManyQuestions(fields.length));
 
   const xp = get('xp') ? Number(get('xp')) : 30;
   const body = {
@@ -149,15 +161,107 @@ export function formFromSheets(settings: Record<string, string>, questions: stri
     active: get('active') ? yes(get('active')) : true,
   };
 
-  if (!body.name) problems.push('Form sheet: give the form a name.');
-  if (body.category === 'lesson') problems.push('Form sheet: lessons are built in the app (Tasks → New lesson), not in Excel.');
+  if (!body.name) problems.push(`${formWhere}: give the form a name.`);
+  if (body.category === 'lesson') problems.push(`${formWhere}: lessons are built in the app (Tasks → New lesson), not in Excel.`);
   if (problems.length) return { form: null, problems };
 
   // Anything else (bad times, XP out of range…) from the same checks the form builder uses.
   const parsed = templateBodySchema.safeParse(body);
   if (!parsed.success) {
-    const labelOf = (key: unknown) => FORM_SETTINGS.find((s) => s.key === key)?.label ?? String(key);
-    return { form: null, problems: parsed.error.issues.map((i) => `Form sheet, “${labelOf(i.path[0])}”: ${i.message}.`) };
+    return { form: null, problems: [...problems, ...parsed.error.issues.map((i) => `${formWhere}, “${labelOf(i.path[0])}”: ${i.message}.`)] };
   }
   return { form: parsed.data, problems: [] };
+}
+
+
+/**
+ * Reads the older one-form layout back into a form. `settings` maps each label in column A of
+ * the Form sheet to the text in column B; `questions` are the rows under the Questions header.
+ * Returns the form, or every problem.
+ */
+export function formFromSheets(settings: Record<string, string>, questions: string[][]): { form: TemplateBody | null; problems: string[] } {
+  return buildForm(
+    settings,
+    questions.map((cells, i) => ({ row: i + 2, cells })),
+    {
+      formWhere: 'Form sheet',
+      noQuestions: 'Questions sheet: add at least one question.',
+      tooManyQuestions: () => `Questions sheet: a form can have up to ${MAX_QUESTIONS_PER_FORM} questions.`,
+    },
+  );
+}
+
+// ——— Many forms in one file: a Forms sheet (one form per row) and a Questions sheet (one
+// question per row, the form's name first). The layout the template and the AI prompt use.
+
+/** Most forms in one file. */
+export const MAX_FORMS_PER_FILE = 50;
+/** The Forms sheet's header: the settings, in order. */
+export const FORMS_COLUMNS = FORM_SETTINGS.map((s) => s.label);
+/** The Questions sheet's header: which form, then the question. */
+export const FORM_QUESTION_COLUMNS = ['Form name', ...QUESTION_COLUMNS];
+
+/** Forms as the two tables: a row per form, and a row per question with its form's name. */
+export function formsToSheets(forms: TemplateBody[]): { forms: Cell[][]; questions: Cell[][] } {
+  const sheets = forms.map((f) => ({ name: f.name, ...formToSheets(f) }));
+  return {
+    forms: sheets.map((s) => s.settings.map(([, v]) => v)),
+    questions: sheets.flatMap((s) => s.questions.map((q) => [s.name, ...q])),
+  };
+}
+
+const sameName = (a: string) => a.trim().toLowerCase();
+
+/**
+ * Reads the two tables back into forms. Row i of each is Excel row i + 2 (as `rowsOf` gives
+ * them); blank rows are skipped. Returns every form, or none and every problem.
+ */
+export function formsFromSheets(formRows: string[][], questionRows: string[][]): { forms: TemplateBody[]; problems: string[] } {
+  const problems: string[] = [];
+  const blank = (cells: string[]) => cells.every((c) => !String(c ?? '').trim());
+
+  const entries: { row: number; name: string; settings: Record<string, string>; questions: QuestionRow[] }[] = [];
+  formRows.forEach((cells, i) => {
+    if (!cells || blank(cells)) return;
+    const row = i + 2;
+    const name = String(cells[0] ?? '').trim();
+    if (!name) {
+      problems.push(`Forms sheet, row ${row}: give the form a name.`);
+      return;
+    }
+    const first = entries.find((e) => sameName(e.name) === sameName(name));
+    if (first) {
+      problems.push(`Forms sheet, row ${row}: “${name}” is already on row ${first.row}. Give each form its own name.`);
+      return;
+    }
+    const settings = Object.fromEntries(FORMS_COLUMNS.map((label, c) => [label, String(cells[c] ?? '').trim()]));
+    entries.push({ row, name, settings, questions: [] });
+  });
+  if (entries.length === 0 && problems.length === 0) return { forms: [], problems: ['Forms sheet: add at least one form, one per row.'] };
+  if (entries.length > MAX_FORMS_PER_FILE) {
+    return { forms: [], problems: [`Forms sheet: up to ${MAX_FORMS_PER_FILE} forms in one file. Split them into two files.`] };
+  }
+
+  questionRows.forEach((cells, i) => {
+    if (!cells || blank(cells)) return;
+    const row = i + 2;
+    const [formName = '', ...question] = cells.map((c) => String(c ?? ''));
+    if (!question[0]?.trim()) return;
+    const owner = formName.trim() ? entries.find((e) => sameName(e.name) === sameName(formName)) : entries.length === 1 ? entries[0] : undefined;
+    if (owner) owner.questions.push({ row, cells: question });
+    else if (formName.trim()) problems.push(`Questions sheet, row ${row}: there’s no form called “${formName.trim()}” on the Forms sheet.`);
+    else problems.push(`Questions sheet, row ${row}: say which form this question is for, in the Form name column.`);
+  });
+
+  const forms: TemplateBody[] = [];
+  for (const e of entries) {
+    const { form, problems: all } = buildForm(e.settings, e.questions, {
+      formWhere: `Forms sheet, row ${e.row} (${e.name})`,
+      noQuestions: `Questions sheet: “${e.name}” has no questions.`,
+      tooManyQuestions: (n) => `Questions sheet: “${e.name}” has ${n} questions; a form can have up to ${MAX_QUESTIONS_PER_FORM}.`,
+    });
+    problems.push(...all);
+    if (form) forms.push(form);
+  }
+  return problems.length ? { forms: [], problems } : { forms, problems: [] };
 }

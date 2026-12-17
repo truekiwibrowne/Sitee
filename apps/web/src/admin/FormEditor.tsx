@@ -1,18 +1,16 @@
 import { useState, type ReactNode } from 'react';
-import { deleteField, doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import {
   CATEGORY_LABEL,
   FORM_CATEGORIES,
   fieldIdFor,
-  paths,
   templateBodySchema,
   type FieldType,
   type TemplateBody,
   type TemplateField,
 } from '@site-streak/shared';
-import { db } from '../lib/firebase';
 import { deleteForm, messageOf } from './api';
 import { downloadFormExcel } from './formExcel';
+import { saveForm } from './saveForms';
 import { ProcoreFormSetting, useProcoreShown } from './Connections';
 import { Button } from '../ui/Button';
 import { Check, ErrorNote, inputClass, Select, TextField } from '../ui/Field';
@@ -143,7 +141,7 @@ export function tidySchedule<T extends TemplateBody>(f: T): T {
 }
 
 /** `formId` is null for a blank form; a starter keeps its own id but is still new. */
-export function FormEditor({ orgId, formId, isNew, initial, onDone }: { orgId: string; formId: string | null; isNew: boolean; initial: TemplateBody; onDone: () => void }) {
+export function FormEditor({ orgId, formId, isNew, initial, onDone }: { orgId: string; formId: string | null; isNew: boolean; initial: TemplateBody; onDone: (saved: boolean) => void }) {
   const [form, setForm] = useState<TemplateBody>(initial);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -160,7 +158,7 @@ export function FormEditor({ orgId, formId, isNew, initial, onDone }: { orgId: s
     setError('');
     try {
       await deleteForm({ formId });
-      onDone();
+      onDone(true);
     } catch (err) {
       setError(messageOf(err));
       setSaving(false);
@@ -204,20 +202,8 @@ export function FormEditor({ orgId, formId, isNew, initial, onDone }: { orgId: s
     }
     setSaving(true);
     try {
-      const id = formId ?? `${fieldIdFor(tidy.name, []).toLowerCase()}-${Date.now().toString(36)}`;
-      await setDoc(
-        doc(db, paths.taskTemplates(orgId), id),
-        {
-          ...parsed.data,
-          // Clearing the reference must remove the old one (merge keeps fields that aren't sent).
-          standardRef: parsed.data.standardRef ?? deleteField(),
-          // A starter re-added after being deleted reuses its id.
-          deleted: false,
-          ...(isNew ? { createdAt: serverTimestamp() } : {}),
-        },
-        { merge: true },
-      );
-      onDone();
+      await saveForm(orgId, formId, parsed.data, isNew);
+      onDone(true);
     } catch (err) {
       console.error(err);
       setError('Couldn’t save. Check your signal and try again.');
@@ -227,7 +213,7 @@ export function FormEditor({ orgId, formId, isNew, initial, onDone }: { orgId: s
 
   return (
     <div className="flex flex-col gap-4 px-5 pt-[16px] pb-8">
-      <button type="button" onClick={onDone} className="min-h-11 self-start font-bold text-muted underline">
+      <button type="button" onClick={() => onDone(false)} className="min-h-11 self-start font-bold text-muted underline">
         ← Tasks
       </button>
       <div className="flex items-end justify-between gap-2">

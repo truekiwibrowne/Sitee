@@ -17,7 +17,8 @@ import { ErrorNote } from '../ui/Field';
 import { BLANK_FORM, FormEditor } from './FormEditor';
 import { blankLesson, LessonEditor } from '../lessons/LessonEditor';
 import { LessonAssign } from '../lessons/LessonAssign';
-import { downloadFormExcel, readFormExcel } from './formExcel';
+import { downloadFormsExcel, readFormsExcel } from './formExcel';
+import { CheckUploadedForms } from './CheckUploadedForms';
 
 // Admin: the Tasks tab. Everything people do on their path: forms (toolbox talks, inspections,
 // audits…, with the starter library) and lessons (a video and a quiz).
@@ -25,7 +26,8 @@ import { downloadFormExcel, readFormExcel } from './formExcel';
 /** e.g. "In Assign: 2 jobs" — forms say what the work is; Assign gives it out. */
 const jobsLine = (n: number) => (n === 0 ? 'Not given out yet: assign it in Assign' : `In Assign: ${n} ${n === 1 ? 'job' : 'jobs'}`);
 
-type Editing = { id: string | null; isNew: boolean; body: TemplateBody } | 'pick' | null;
+/** `fromUpload`: its place in the list of forms from an Excel file, still to be checked. */
+type Editing = { id: string | null; isNew: boolean; body: TemplateBody; fromUpload?: number } | 'pick' | null;
 type EditingLesson = { id: string | null; body: TemplateBody } | null;
 
 export function FormsScreen({ orgId }: { orgId: string }) {
@@ -36,6 +38,8 @@ export function FormsScreen({ orgId }: { orgId: string }) {
   const [assigning, setAssigning] = useState<string | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
   const [reading, setReading] = useState(false);
+  /** Forms from an Excel file with several in it, not saved yet. */
+  const [uploaded, setUploaded] = useState<TemplateBody[] | null>(null);
   /** Which list shows: forms or lessons. */
   const [kind, setKind] = useState<'forms' | 'lessons'>('forms');
   const fileInput = useRef<HTMLInputElement>(null);
@@ -44,11 +48,15 @@ export function FormsScreen({ orgId }: { orgId: string }) {
     if (!file) return;
     setReading(true);
     setProblems([]);
-    const { form, problems } = await readFormExcel(file);
+    const { forms: read, problems } = await readFormsExcel(file);
     setReading(false);
     if (fileInput.current) fileInput.current.value = '';
-    if (form) setEditing({ id: null, isNew: true, body: form });
-    else setProblems(problems);
+    if (problems.length) setProblems(problems);
+    else if (read.length === 1) setEditing({ id: null, isNew: true, body: read[0]! });
+    else {
+      setUploaded(read);
+      setEditing(null);
+    }
   }
 
   if (lesson) {
@@ -65,7 +73,34 @@ export function FormsScreen({ orgId }: { orgId: string }) {
     );
   }
   if (editing && editing !== 'pick') {
-    return <FormEditor orgId={orgId} formId={editing.id} isNew={editing.isNew} initial={editing.body} onDone={() => setEditing(null)} />;
+    const fromUpload = editing.fromUpload;
+    return (
+      <FormEditor
+        orgId={orgId}
+        formId={editing.id}
+        isNew={editing.isNew}
+        initial={editing.body}
+        onDone={(saved) => {
+          // Saved from the upload's list: off the list (and the list gone once it's empty).
+          if (saved && uploaded && fromUpload !== undefined) {
+            const rest = uploaded.filter((_, i) => i !== fromUpload);
+            setUploaded(rest.length ? rest : null);
+          }
+          setEditing(null);
+        }}
+      />
+    );
+  }
+  if (uploaded) {
+    return (
+      <CheckUploadedForms
+        orgId={orgId}
+        forms={uploaded}
+        existingNames={forms.filter((f) => !f.deleted && !f.lesson).map((f) => f.name)}
+        onCheck={(i) => setEditing({ id: null, isNew: true, body: uploaded[i]!, fromUpload: i })}
+        onDone={() => setUploaded(null)}
+      />
+    );
   }
 
   const jobsFor = (formId: string) => jobs.filter((j) => j.formId === formId).length;
@@ -105,7 +140,7 @@ export function FormsScreen({ orgId }: { orgId: string }) {
             className="hidden"
             onChange={(e) => void upload(e.target.files?.[0])}
           />
-          <button type="button" onClick={() => void downloadFormExcel(BLANK_FORM)} className="min-h-11 self-start text-sm font-bold text-muted underline">
+          <button type="button" onClick={() => void downloadFormsExcel([], 'Forms template')} className="min-h-11 self-start text-sm font-bold text-muted underline">
             Download the Excel template
           </button>
           {problems.length > 0 && (
