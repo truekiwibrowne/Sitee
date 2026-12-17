@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { AdminApp } from './admin/AdminApp';
 import { DashboardApp, isDashboardPath } from './dashboard/DashboardApp';
 import { useAuth } from './auth/AuthProvider';
+import { AccountAction, isAccountActionPath } from './auth/AccountAction';
 import { SignIn } from './auth/SignIn';
 import { Welcome } from './auth/Welcome';
 import { WorkerApp } from './foreman/WorkerApp';
@@ -29,6 +30,8 @@ export function App() {
 
   // The privacy policy and terms: open to everyone, signed in or not.
   if (legalPathOf(window.location.pathname)) return <LegalPage pathname={window.location.pathname} />;
+  // The links in our account emails (confirm your email, set a new password): also open to everyone.
+  if (isAccountActionPath()) return <AccountAction />;
   if (isTvPath()) {
     return (
       <Suspense fallback={null}>

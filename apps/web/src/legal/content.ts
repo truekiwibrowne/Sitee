@@ -13,7 +13,7 @@ export const PRIVACY_CONTACT = 'privacy@sitestreak.app';
 /** Everything else: help, the terms, closing a company. */
 export const SUPPORT_CONTACT = 'support@sitestreak.app';
 const LAW = 'New Zealand';
-const UPDATED = '16 December 2026';
+const UPDATED = '17 December 2026';
 
 export const PRIVACY: LegalDoc = {
   title: 'Privacy policy',
@@ -85,7 +85,7 @@ export const PRIVACY: LegalDoc = {
           'Other companies: only if your company switches on open leagues. Then people in other companies can see your first name, your character and costume, and your league standing. Nothing else.',
           'If you keep a personal site diary: the same, on the open leaderboards, once you have done everything due on 3 days. Nobody else sees your diary.',
           'The Site Streak team: to give support and keep the app working, a small number of our staff can see support tickets, device check-ins and usage counts. Every time a staff member opens a company’s details, it is logged.',
-          'Our service providers, who handle data only on our instructions: Google (Firebase and Google Cloud), which hosts the app, the database, photos and sign-in, and whose Gmail holds our support inbox; Resend, which delivers our support emails and company invites; and Cloudflare, which runs our sitestreak.app addresses, passes emails sent to them on to our inbox, and counts visits to our website.',
+          'Our service providers, who handle data only on our instructions: Google (Firebase and Google Cloud), which hosts the app, the database, photos and sign-in, and whose Gmail holds our support inbox; Resend, which delivers our support emails, company invites and the emails that confirm your email address or set a new password; and Cloudflare, which runs our sitestreak.app addresses, passes emails sent to them on to our inbox, and counts visits to our website.',
           'Tools your company connects: if your company connects Procore, copies of reports, including answers, photos and headcounts, are sent to your company’s own Procore account. From then on, Procore’s own terms and privacy notice apply to those copies.',
           'If the law requires it, for example a valid order from a court or regulator, or if needed to protect someone’s safety.',
           'If Site Streak is sold or merges with another business, your information may pass to the new owner, who must keep to this policy.',

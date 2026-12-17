@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { escapeHtml, inviteEmail, newTicketEmail, ticketReplyEmail } from '../../functions/src/mail.js';
+import { accountEmail, escapeHtml, inviteEmail, newTicketEmail, ticketReplyEmail } from '../../functions/src/mail.js';
 
 // The branded emails (functions/src/mail.ts). No emulators needed.
 
@@ -59,5 +59,30 @@ describe('branded emails', () => {
     expect(html).toContain('href="https://app.test"');
     // No inviter name: the company stands in.
     expect(inviteEmail(invite, '  ').subject).toBe('Acme & Sons invited you to Site Streak');
+  });
+
+  it('account emails: a button and the link written out, all escaped', () => {
+    const link = 'https://sitee-eeac7.firebaseapp.com/__/auth/action?mode=verifyEmail&oobCode=abc';
+    const c = accountEmail('confirm', { name: 'Nia <b>Otieno</b>', email: 'nia@x.test' }, link);
+    expect(c.subject).toBe('Confirm your email for Site Streak');
+    expect(c.text).toContain('Hi Nia,');
+    expect(c.text).toContain(link);
+    expect(c.text).toContain('Check for my invite');
+    expect(c.html).toContain('href="https://sitee-eeac7.firebaseapp.com/__/auth/action?mode=verifyEmail&amp;oobCode=abc"');
+    expect(c.html).toContain('Confirm my email');
+    expect(c.html).not.toContain('<b>Otieno</b>');
+    const r = accountEmail('reset', { name: '', email: 'nia@x.test' }, link);
+    expect(r.subject).toBe('Set a new Site Streak password');
+    expect(r.text).toContain('Hi there,');
+    expect(r.html).toContain('Set a new password');
+  });
+});
+
+describe('account email links', () => {
+  it('open our own page in the app, with just the code it needs', async () => {
+    const { appActionLink } = await import('../../functions/src/accountEmail.js');
+    expect(appActionLink('https://sitee-eeac7.firebaseapp.com/__/auth/action?mode=verifyEmail&oobCode=a-b_c&apiKey=k&continueUrl=x&lang=en', 'https://app.test')).toBe(
+      'https://app.test/account-action?mode=verifyEmail&oobCode=a-b_c&lang=en',
+    );
   });
 });

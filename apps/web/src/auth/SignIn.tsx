@@ -2,9 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import {
   createUserWithEmailAndPassword,
-  sendEmailVerification,
   GoogleAuthProvider,
-  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
   updateProfile,
@@ -13,6 +11,7 @@ import { DEMO_PEOPLE, NEWCOMER_DEV_EMAIL, ROLE_LABEL, type Role } from '@site-st
 import { auth } from '../lib/firebase';
 import { Button } from '../ui/Button';
 import { Brix } from '../ui/Brix';
+import { accountEmailError, sendConfirmation, sendReset } from './accountEmail';
 import { startDemo } from './demo';
 
 const useEmulators = import.meta.env.VITE_USE_EMULATORS === 'true';
@@ -199,16 +198,16 @@ function EmailPasswordForm({ onError }: { onError: (msg: string) => void }) {
         const { user } = await createUserWithEmailAndPassword(auth, email.trim(), password);
         await updateProfile(user, { displayName: name.trim() });
         // Joining a company by invite needs a confirmed email.
-        void sendEmailVerification(user).catch(console.error);
+        void sendConfirmation(user).catch(console.error);
         // The token listener fired before the name was set; refresh so the app sees it.
         await user.reload();
         await user.getIdToken(true);
       } else {
-        await sendPasswordResetEmail(auth, email.trim());
+        await sendReset(email.trim());
         setResetSent(true);
       }
     } catch (err) {
-      onError(friendlyError(err));
+      onError(mode === 'reset' ? accountEmailError(err) : friendlyError(err));
     } finally {
       setBusy(false);
     }

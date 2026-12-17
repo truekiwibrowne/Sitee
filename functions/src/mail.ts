@@ -228,3 +228,37 @@ export function inviteEmail(
     }),
   };
 }
+
+/**
+ * Account emails: confirming your email address (needed to join a company by invite) and
+ * setting a new password. The link comes from Firebase Auth (functions/src/accountEmail.ts);
+ * we send it from our own address so it looks like the rest of Site Streak and isn't junked.
+ */
+export function accountEmail(kind: 'confirm' | 'reset', who: { name: string; email: string }, link: string) {
+  const first = who.name.trim().split(/\s+/)[0] || 'there';
+  const confirm = kind === 'confirm';
+  const subject = confirm ? 'Confirm your email for Site Streak' : 'Set a new Site Streak password';
+  const lead = confirm
+    ? `Tap the button to confirm ${who.email} is yours. Then go back to Site Streak and tap “Check for my invite”.`
+    : `Someone (we hope you) asked to set a new password for ${who.email}. Tap the button to choose one.`;
+  const leadHtml = confirm
+    ? `Tap the button to confirm <b>${escapeHtml(who.email)}</b> is yours. Then go back to Site Streak and tap <b>Check for my invite</b>.`
+    : `Someone (we hope you) asked to set a new password for <b>${escapeHtml(who.email)}</b>. Tap the button to choose one.`;
+  const label = confirm ? 'Confirm my email' : 'Set a new password';
+  const notYou = confirm ? 'Didn’t sign up for Site Streak? You can ignore this email.' : 'Didn’t ask for this? Ignore this email and your password stays the same.';
+  return {
+    subject,
+    text: [`Hi ${first},`, lead, `${label}:\n${link}`, 'The Site Streak team', notYou].join('\n\n'),
+    html: layout({
+      title: subject,
+      preheader: confirm ? 'One tap to confirm your email.' : 'Choose a new password.',
+      body: [
+        p(`Hi ${escapeHtml(first)},`),
+        p(leadHtml),
+        button(link, label),
+        p(`Button not working? Copy this link into your browser:<br><a href="${escapeHtml(link)}" style="color:${C.muted};word-break:break-all;">${escapeHtml(link)}</a>`, `color:${C.muted};font-size:13px;line-height:19px;`),
+      ].join(''),
+      footer: `${notYou}<br>Site Streak · <a href="https://sitestreak.app" style="color:${C.muted};">sitestreak.app</a>`,
+    }),
+  };
+}

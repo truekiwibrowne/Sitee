@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from 'react';
-import { sendEmailVerification } from 'firebase/auth';
 import { ROLE_LABEL, ROLE_LADDER, SOLO_MIN_AGE, type WorkRole } from '@site-streak/shared';
 import { claimInvite, createCompany, createSoloDiary, messageOf, refreshClaims } from '../admin/api';
 import { auth } from '../lib/firebase';
 import { Brix } from '../ui/Brix';
 import { Button } from '../ui/Button';
 import { Check, ErrorNote, Select, TextField } from '../ui/Field';
+import { accountEmailError, sendConfirmation } from './accountEmail';
 import { useAuth } from './AuthProvider';
 
 /** Signed in, but not in a company yet: claim an invite, set up a new company, or play on your own (a personal site diary). */
@@ -16,7 +16,8 @@ export function Welcome() {
   /** Set when there's no invite, which usually means they're the first from their company. */
   const [noInvite, setNoInvite] = useState(false);
   const [needsVerify, setNeedsVerify] = useState(false);
-  const [verifySent, setVerifySent] = useState(false);
+  const [verifySent, setVerifySent] = useState<'sent' | 'already' | null>(null);
+  const [sending, setSending] = useState(false);
   const [setup, setSetup] = useState(false);
   const [companyName, setCompanyName] = useState('');
   // Null until edited, so it picks up the account name even if that arrives a moment late.
@@ -59,11 +60,13 @@ export function Welcome() {
 
   async function sendVerify() {
     setError('');
+    setSending(true);
     try {
-      await sendEmailVerification(user!);
-      setVerifySent(true);
+      setVerifySent((await sendConfirmation(user!)) === 'already' ? 'already' : 'sent');
     } catch (err) {
-      setError(messageOf(err));
+      setError(accountEmailError(err));
+    } finally {
+      setSending(false);
     }
   }
 
@@ -130,12 +133,17 @@ export function Welcome() {
         {needsVerify && (
           <div className="flex flex-col gap-2 rounded-btn bg-cream p-3">
             <p className="font-bold">First, confirm this email is yours.</p>
-            {verifySent ? (
-              <p className="text-sm text-muted">We sent you a link. Open it, then tap “Check for my invite”.</p>
+            {verifySent === 'already' ? (
+              <p className="text-sm text-muted">It’s already confirmed. Tap “Check for my invite”.</p>
+            ) : verifySent ? (
+              <p className="text-sm text-muted">Sent. Open the link in the email from Site Streak (check junk too), then tap “Check for my invite”.</p>
             ) : (
-              <Button variant="ghost" caps={false} onClick={() => void sendVerify()}>
-                Send me a confirmation email
-              </Button>
+              <>
+                <p className="text-sm text-muted">We emailed you a link when you signed up. Open it (check your junk folder too), then tap “Check for my invite”.</p>
+                <Button variant="ghost" caps={false} disabled={sending} onClick={() => void sendVerify()}>
+                  {sending ? 'Sending…' : 'Send the email again'}
+                </Button>
+              </>
             )}
           </div>
         )}
