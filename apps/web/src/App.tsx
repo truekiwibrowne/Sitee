@@ -7,6 +7,7 @@ import { SignIn } from './auth/SignIn';
 import { Welcome } from './auth/Welcome';
 import { WorkerApp } from './foreman/WorkerApp';
 import { Splash, useSplash } from './shell/Splash';
+import { InstallPrompt } from './shell/InstallPrompt';
 import { useDeviceCheckIn } from './support/deviceCheckIn';
 import { LegalPage, legalPathOf } from './legal/LegalPage';
 import { ModeSwitch, useAppMode } from './shell/ModeSwitch';
@@ -41,14 +42,16 @@ export function App() {
   }
   if (showSplash) return <Splash />;
 
+  // On a phone's browser: how to put the app on the home screen (not on the wide dashboard).
+  const install = <InstallPrompt />;
   // A demo visitor stays on the sign-in screen until their sandbox is ready.
-  if (!user || (user.isAnonymous && !claims)) return <SignIn />;
+  if (!user || (user.isAnonymous && !claims)) return <>{install}<SignIn /></>;
 
-  if (!claims) return <Welcome />;
-  const sync = <DateOrderSync orgId={claims.orgId} uid={user.uid} />;
+  if (!claims) return <>{install}<Welcome /></>;
+  const sync = <>{install}<DateOrderSync orgId={claims.orgId} uid={user.uid} /></>;
 
   // The company dashboard, a wide page for a computer (docs/DASHBOARD.md).
-  if (isCompanyAdmin(claims) && isDashboardPath()) return <>{sync}<DashboardApp orgId={claims.orgId} uid={user.uid} /></>;
+  if (isCompanyAdmin(claims) && isDashboardPath()) return <><DateOrderSync orgId={claims.orgId} uid={user.uid} /><DashboardApp orgId={claims.orgId} uid={user.uid} /></>;
   if (claims.role === 'admin') return <>{sync}<AdminApp orgId={claims.orgId} uid={user.uid} /></>;
   // A work role with the admin tick: their own path, or the admin screens, one switch away.
   if (claims.admin) {

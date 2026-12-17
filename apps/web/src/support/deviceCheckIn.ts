@@ -4,6 +4,7 @@ import { httpsCallable } from 'firebase/functions';
 import { checkInDue, deviceFacts, paths, type UserClaims } from '@site-streak/shared';
 import { db, functions } from '../lib/firebase';
 import { APP_VERSION } from './errorLog';
+import { isInstalled } from '../device/install';
 
 // Once a day, the app tells us which version it is and what it's running on (no names, no
 // location beyond the device's time zone and the country of its IP address, which the
@@ -40,7 +41,6 @@ export async function ipCountry(): Promise<string | null> {
   }
 }
 
-const installed = () => window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
 /** Checks this device in, at most once a day per person signed in on it. */
 export function useDeviceCheckIn(uid: string | null, claims: UserClaims | null) {
@@ -58,7 +58,7 @@ export function useDeviceCheckIn(uid: string | null, claims: UserClaims | null) 
           userAgent: navigator.userAgent,
           language: navigator.language,
           timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-          installed: installed(),
+          installed: isInstalled(),
           appVersion: APP_VERSION,
           country,
         });

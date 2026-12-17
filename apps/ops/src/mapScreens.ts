@@ -7,7 +7,7 @@ export type Area = { id: string; name: string; about: string };
 export type Screen = { id: string; area: string; name: string; who: Who[]; what: string; buttons: Button[]; /** Not built yet: where it's planned. */ planned?: string };
 
 /** When this list was last checked against the app. */
-export const MAP_UPDATED = '16 Nov 2026';
+export const MAP_UPDATED = '17 Dec 2026';
 
 // Who can see a screen. Workers are everyone who does the work; managers assign it.
 export const ROLES = {
@@ -210,6 +210,7 @@ export const SCREENS: Screen[] = [
   { id: 'adminMe', area: 'admin', name: 'Me (admin)', who: ['admin'], what: 'Like Me for workers, without past reports.',
     buttons: [
       { label: 'Report a problem', to: 'reportProblem' },
+      { label: 'Easier on a computer: Copy the link', does: 'Under the admin’s name on the Settings tab, on a phone or tablet only (not in the demo): set-up, tasks, assigning and people are quicker on a computer, at the app’s web address with the same account. Copies the address.' },
       { label: 'Logo on PDFs: add, change or remove', does: 'Settings tab. A PNG or JPEG, shrunk on the phone; shown at the top of exported PDFs. Not in the demo.' },
       { label: 'Dates: Day first / Month first', does: 'Settings tab, Your account. As on Me.' },
       { label: 'Sign out', to: 'signin' },
@@ -234,6 +235,13 @@ export const SCREENS: Screen[] = [
   // Everywhere
   { id: 'helpButton', area: 'everywhere', name: 'The “?” help button', who: SIGNED_IN, what: 'A small see-through button above the tab bar on main screens.',
     buttons: [{ label: '?', to: 'reportProblem' }] },
+  { id: 'installPrompt', area: 'everywhere', name: 'Put Site Streak on your home screen', who: ['anyone'],
+    what: 'A box from the bottom on the website on a phone or tablet, from Sign in onwards, until the app is opened from the home screen. Steps for that phone and browser (iPhone/iPad: Safari, Chrome, Edge, Firefox; Android: Chrome, Samsung Internet, Edge, Firefox, Opera; another app’s built-in browser: open it in Safari or Chrome first). Never in the iPhone and Android store apps, on a computer, or on the dashboard and TV pages.',
+    buttons: [
+      { label: 'Install Site Streak (Android, when the browser offers it)', does: 'Opens the browser’s own install box.' },
+      { label: 'Copy the link (another app’s browser, or an unknown browser)', does: 'To paste into Safari or Chrome.' },
+      { label: 'Not now', does: 'Hides it until the app is next loaded; then it comes back.' },
+    ] },
   { id: 'reportProblem', area: 'everywhere', name: 'Report a problem', who: SIGNED_IN,
     what: 'What happened, how bad, an optional screenshot. The app adds the version, device, screen and recent errors. Works offline.',
     buttons: [{ label: 'Send', to: 'opsTickets', does: 'Becomes a support ticket in the back of house. Replies come back on Me → Help.' }] },

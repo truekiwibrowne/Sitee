@@ -16,6 +16,7 @@ import { Clip } from '../ui/Clip';
 import { CompanyName, OpenLeagueSwitch, Section, ShopPrices } from './CompanyScreen';
 import { ProcoreConnection, useProcoreShown } from './Connections';
 import { CompanyLogo } from '../export/CompanyLogo';
+import { APP_URL } from './ShareInvite';
 
 // The company admin's Settings tab (it replaces Me for admins: an admin has no path, so no
 // character, costumes or lunchboxes). The company's settings in one place, in groups, then help
@@ -45,6 +46,8 @@ export function SettingsScreen({ orgId }: { orgId: string }) {
           </p>
         </div>
       </div>
+
+      {!claims.demo && <OnAComputer />}
 
       {helpFirst && <MyTickets uid={user.uid} />}
 
@@ -112,6 +115,48 @@ export function SettingsScreen({ orgId }: { orgId: string }) {
         <LegalLinks />
         <DeleteAccount />
       </Section>
+    </div>
+  );
+}
+
+/**
+ * Under the admin's name on a phone or tablet: setting up and running the company is easier on a
+ * computer, where the same account opens the same company with a menu down the side and wider
+ * pages. Hidden once the screen is computer-wide.
+ */
+function OnAComputer() {
+  const [copied, setCopied] = useState(false);
+  const host = APP_URL.replace(/^https?:\/\//, '');
+  return (
+    <div className="flex flex-col gap-3 rounded-card border-2 border-card-line bg-white p-4 lg:hidden">
+      <div className="flex items-start gap-3">
+        <span className="grid size-11 shrink-0 place-items-center rounded-btn bg-yellow shadow-chunky-yellow">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="4" y="5" width="16" height="11" rx="1.5" />
+            <path d="M2 19h20" />
+          </svg>
+        </span>
+        <div className="flex-1">
+          <p className="font-black">Easier on a computer</p>
+          <p className="text-sm text-muted">
+            Setting up your company, building tasks, assigning work and managing people are all quicker on a bigger screen. On your laptop or desktop, open{' '}
+            <strong className="font-black break-all text-ink">{host}</strong> in a web browser and sign in with this same account. It’s the same company, so everything you do there
+            shows up here too.
+          </p>
+        </div>
+      </div>
+      <Button
+        variant="ghost"
+        caps={false}
+        onClick={() => {
+          void navigator.clipboard
+            ?.writeText(APP_URL)
+            .then(() => setCopied(true))
+            .catch(() => undefined);
+        }}
+      >
+        {copied ? 'Link copied' : 'Copy the link'}
+      </Button>
     </div>
   );
 }

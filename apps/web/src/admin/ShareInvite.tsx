@@ -9,7 +9,7 @@ import { emailInvite, messageOf } from './api';
 // anywhere. Nothing leaves the admin's device except through the app they pick.
 
 /** Where people open Site Streak. Local builds point at themselves; the store apps at the live site. */
-const APP_URL = /^https?:/.test(window.location.origin) ? window.location.origin : 'https://sitee-eeac7.web.app';
+export const APP_URL = /^https?:/.test(window.location.origin) ? window.location.origin : 'https://sitee-eeac7.web.app';
 
 export function inviteMessage(invite: Pick<Invite, 'name' | 'email' | 'role' | 'orgName'>, from: string) {
   const first = invite.name.trim().split(/\s+/)[0];
