@@ -8,7 +8,7 @@ import { loadLogo, removeLogo, uploadLogo, type Logo } from './logo';
 
 export function CompanyLogo({ orgId }: { orgId: string }) {
   const { claims } = useAuth();
-  const [logo, setLogo] = useState<Logo | null | undefined>(undefined);
+  const [logo, setLogo] = useState<Logo | null | 'unreadable' | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -19,18 +19,19 @@ export function CompanyLogo({ orgId }: { orgId: string }) {
     return () => {
       live = false;
     };
-  }, [orgId, busy]);
+  }, [orgId]);
   useEffect(() => () => {
-    if (logo) URL.revokeObjectURL(logo.url);
+    if (logo && logo !== 'unreadable') URL.revokeObjectURL(logo.url);
   }, [logo]);
+  const hasLogo = !!logo;
 
   if (claims?.demo) return <p className="text-sm text-muted">Logos can’t be added in the demo.</p>;
 
-  const act = async (job: () => Promise<void>) => {
+  const act = async (job: () => Promise<Logo | null>) => {
     setBusy(true);
     setError(null);
     try {
-      await job();
+      setLogo(await job());
     } catch (err) {
       setError(err instanceof Error && !('code' in err) ? err.message : 'That didn’t work. Check your signal and try again.');
     } finally {
@@ -43,6 +44,8 @@ export function CompanyLogo({ orgId }: { orgId: string }) {
       <p className="text-sm text-muted">Goes at the top of exported PDFs. A PNG or JPEG; a see-through background looks best.</p>
       {logo === undefined ? (
         <p className="text-muted">Loading…</p>
+      ) : logo === 'unreadable' ? (
+        <p className="font-bold">Couldn’t load your logo just now. Check your signal; you can still change or remove it.</p>
       ) : logo ? (
         <img src={logo.url} alt="Company logo" className="max-h-20 max-w-56 self-start object-contain" />
       ) : (
@@ -61,10 +64,10 @@ export function CompanyLogo({ orgId }: { orgId: string }) {
       />
       <div className="flex flex-wrap gap-2">
         <Button variant="ghost" caps={false} disabled={busy} onClick={() => input.current?.click()}>
-          {busy ? 'Saving…' : logo ? 'Change the logo' : 'Add a logo'}
+          {busy ? 'Saving…' : hasLogo ? 'Change the logo' : 'Add a logo'}
         </Button>
-        {logo && (
-          <Button variant="ghost" caps={false} disabled={busy} onClick={() => void act(() => removeLogo(orgId))}>
+        {hasLogo && (
+          <Button variant="ghost" caps={false} disabled={busy} onClick={() => void act(async () => { await removeLogo(orgId); return null; })}>
             Remove it
           </Button>
         )}

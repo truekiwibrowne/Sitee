@@ -23,10 +23,10 @@ import { getPhoto } from '../report/photoStore';
 // and their reviews. A month for a small company is a few thousand reads, well inside the free tier.
 
 export type ExportFilter = {
-  /** The projects this person may export, narrowed to one if they picked one. */
+  /** The projects this person may export, narrowed to the ones they ticked. */
   projectIds: string[];
-  /** Null: every form. */
-  formId: string | null;
+  /** The forms they ticked; null: every form. */
+  formIds: string[] | null;
   from: string;
   to: string;
 };
@@ -58,7 +58,7 @@ export async function loadReports(orgId: string, filter: ExportFilter, look: Loo
   const subs = sent.docs
     .map((d) => ({ id: d.id, parsed: submissionSchema.safeParse(d.data()) }))
     .flatMap((s) => (s.parsed.success ? [{ id: s.id, ...s.parsed.data }] : []))
-    .filter((s) => filter.formId === null || s.templateId === filter.formId);
+    .filter((s) => filter.formIds === null || filter.formIds.includes(s.templateId ?? ''));
   if (subs.length === 0) return [];
 
   // Their tasks: which project and day each report is for.

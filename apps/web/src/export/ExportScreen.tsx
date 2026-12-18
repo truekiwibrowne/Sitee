@@ -22,18 +22,17 @@ import { useAuth } from '../auth/AuthProvider';
 import { db } from '../lib/firebase';
 import { useDocData, useQueryData } from '../data/useFirestore';
 import { Button } from '../ui/Button';
-import { ErrorNote, Select } from '../ui/Field';
+import { Check, ErrorNote } from '../ui/Field';
 import { ChevronIcon, LockIcon } from '../ui/Icons';
 import { loadReports } from './loadReports';
 import { loadLogo, type Logo } from './logo';
 import { dateOrder } from '../lib/dates';
 import { DateField } from '../ui/DateField';
 
-// Export reports (docs/PLAN.md item 13, the exporting add-on): pick a project, a form and the days;
-// then Excel, CSV, one PDF of them all, or a PDF of one. Company admins can export every project;
+// Export reports (docs/PLAN.md item 13, the exporting add-on): tick projects and forms (none ticked:
+// all of them) and pick the days; then Excel, CSV, one PDF of them all, or a PDF of one. Company admins can export every project;
 // project and construction managers their own projects. Built on the phone or computer, nothing stored.
 
-const ALL = '';
 /** A whole-range PDF fetches every photo; past this many reports, ask for a narrower choice. */
 const PDF_MAX = 150;
 /** The list on screen; the files hold every report. */
@@ -56,15 +55,16 @@ export function ExportScreen({ orgId, onBack }: { orgId: string; onBack: () => v
   const { data: former } = useQueryData(collection(db, paths.formerMembers(orgId)), `${orgId}/formerMembers`, formerMemberSchema);
 
   const today = localDateIn(Intl.DateTimeFormat().resolvedOptions().timeZone);
-  const [projectId, setProjectId] = useState(ALL);
-  const [formId, setFormId] = useState(ALL);
+  // Ticked ids; none ticked means all of them.
+  const [projectIds, setProjectIds] = useState<string[]>([]);
+  const [formIds, setFormIds] = useState<string[]>([]);
   const [from, setFrom] = useState(firstOfMonth(today));
   const [to, setTo] = useState(today);
   // The last result, for the choices it was found with: changing a choice hides it.
   const [found, setFound] = useState<{ key: string; reports: ExportReport[] } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [logo, setLogo] = useState<Logo | null | undefined>(undefined);
+  const [logo, setLogo] = useState<Logo | null | 'unreadable' | undefined>(undefined);
 
   useEffect(() => {
     let live = true;
@@ -80,16 +80,33 @@ export function ExportScreen({ orgId, onBack }: { orgId: string; onBack: () => v
   );
   const myProjects = projects.filter((p) => allowed.includes(p.id)).sort((a, b) => a.name.localeCompare(b.name));
   const formChoices = forms.filter((f) => f.category !== 'lesson').sort((a, b) => a.name.localeCompare(b.name));
-  const key = [projectId, formId, from, to].join('|');
+  const key = [projectIds.join(','), formIds.join(','), from, to].join('|');
   const reports = found?.key === key ? found.reports : null;
 
   if (!claims || !org) return null;
-  const project = myProjects.find((p) => p.id === projectId) ?? null;
-  const form = formChoices.find((f) => f.id === formId) ?? null;
-  const fileName = exportFileName({ project: project?.name ?? null, form: form?.name ?? null, from, to });
+  const isAdmin = claims.role === 'admin' || !!claims.admin;
+  const pickedProjects = myProjects.filter((p) => projectIds.includes(p.id));
+  const pickedForms = formChoices.filter((f) => formIds.includes(f.id));
+  /** The one form, when exactly one is ticked (CSV and the PDF title need it). */
+  const form = pickedForms.length === 1 ? (pickedForms[0] ?? null) : null;
+  const allProjectsText = isAdmin ? 'All projects' : 'All my projects';
+  const projectText = pickedProjects.length === 0 ? allProjectsText : pickedProjects.length === 1 ? pickedProjects[0]!.name : `${pickedProjects.length} projects`;
+  const formText = pickedForms.length === 0 ? 'All forms' : pickedForms.length === 1 ? pickedForms[0]!.name : `${pickedForms.length} forms`;
+  const fileName = exportFileName({
+    project: pickedProjects.length === 0 ? null : projectText,
+    form: pickedForms.length === 0 ? null : formText,
+    from,
+    to,
+  });
   const rangeText = from === to ? dayLabel(from, dateOrder()) : `${dayLabel(from, dateOrder())} to ${dayLabel(to, dateOrder())}`;
-  const about = [`${org.name}`, `Project: ${project?.name ?? 'All my projects'}`, `Form: ${form?.name ?? 'All forms'}`, `Days: ${rangeText}`, `Made ${new Date().toLocaleString()}`];
-  const company = { name: org.name, logo: logo ?? null };
+  const about = [
+    `${org.name}`,
+    `Projects: ${pickedProjects.length > 1 ? pickedProjects.map((p) => p.name).join(', ') : projectText}`,
+    `Forms: ${pickedForms.length > 1 ? pickedForms.map((f) => f.name).join(', ') : formText}`,
+    `Days: ${rangeText}`,
+    `Made ${new Date().toLocaleString()}`,
+  ];
+  const company = { name: org.name, logo: logo && logo !== 'unreadable' ? logo : null };
 
   const run = async (label: string, job: (progress: (t: string) => void) => Promise<void>) => {
     setBusy(label);
@@ -109,7 +126,7 @@ export function ExportScreen({ orgId, onBack }: { orgId: string; onBack: () => v
       const people = new Map<string, { name: string; role: Role | null }>();
       for (const f of former) people.set(f.id, { name: f.name, role: f.role });
       for (const u of users) people.set(u.id, { name: u.name, role: u.role });
-      setFound({ key, reports: await loadReports(orgId, { projectIds: projectId ? [projectId] : allowed, formId: formId || null, from, to }, { projects, zones, forms, people }) });
+      setFound({ key, reports: await loadReports(orgId, { projectIds: projectIds.length ? projectIds.filter((id) => allowed.includes(id)) : allowed, formIds: formIds.length ? formIds : null, from, to }, { projects, zones, forms, people }) });
     });
 
   if (!org.addOns.export) {
@@ -122,7 +139,7 @@ export function ExportScreen({ orgId, onBack }: { orgId: string; onBack: () => v
           <p className="text-muted">
             With it, your company can download every report to Excel or CSV, and PDFs with your logo: one report, or a whole month in one file.
           </p>
-          {claims.role === 'admin' || claims.admin ? (
+          {isAdmin ? (
             <a className="min-h-11 self-start font-bold text-ink underline" href={`mailto:info@sitestreak.app?subject=${encodeURIComponent('Exporting add-on')}&body=${encodeURIComponent(`Company: ${org.name}\n`)}`}>
               Ask us about it
             </a>
@@ -137,14 +154,11 @@ export function ExportScreen({ orgId, onBack }: { orgId: string; onBack: () => v
   const invalid = !from || !to || from > to;
   return (
     <Frame onBack={onBack}>
+      <div className="grid gap-3 md:grid-cols-2">
+        <TickList title="Projects" allLabel={allProjectsText} items={myProjects.map((p) => ({ id: p.id, label: p.name }))} picked={projectIds} onChange={setProjectIds} />
+        <TickList title="Forms" allLabel="All forms" items={formChoices.map((f) => ({ id: f.id, label: f.deleted ? `${f.name} (deleted)` : f.name }))} picked={formIds} onChange={setFormIds} />
+      </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Select
-          label="Project"
-          value={projectId}
-          onChange={setProjectId}
-          options={[{ value: ALL, label: claims.role === 'admin' || claims.admin ? 'All projects' : 'All my projects' }, ...myProjects.map((p) => ({ value: p.id, label: p.name }))]}
-        />
-        <Select label="Form" value={formId} onChange={setFormId} options={[{ value: ALL, label: 'All forms' }, ...formChoices.map((f) => ({ value: f.id, label: f.deleted ? `${f.name} (deleted)` : f.name }))]} />
         <DateField label="From" value={from} max={to} onChange={setFrom} />
         <DateField label="To" value={to} min={from} onChange={setTo} />
       </div>
@@ -194,16 +208,17 @@ export function ExportScreen({ orgId, onBack }: { orgId: string; onBack: () => v
                   disabled={busy !== null || reports.length > PDF_MAX}
                   onClick={() =>
                     void run('Making the PDF…', async (p) =>
-                      (await import('./reportPdf')).saveReportsPdf(reports, company, { title: form?.name ?? 'Site reports', lines: [project?.name ?? 'All projects', rangeText] }, fileName, p),
+                      (await import('./reportPdf')).saveReportsPdf(reports, company, { title: form?.name ?? 'Site reports', lines: [projectText, ...(pickedForms.length > 1 ? [formText] : []), rangeText] }, fileName, p),
                     )
                   }
                 >
                   PDF of all
                 </Button>
               </div>
-              {!form && <p className="text-sm text-muted">CSV is one form at a time: pick a form for it. Excel puts each form on its own sheet.</p>}
-              {reports.length > PDF_MAX && <p className="text-sm text-muted">One PDF holds up to {PDF_MAX} reports with their photos. Pick fewer days or one project or form.</p>}
-              {logo === null && <p className="text-sm text-muted">PDFs show your company name at the top. {claims.role === 'admin' || claims.admin ? 'Add your logo in Settings to show it instead.' : 'Your company admin can add your logo.'}</p>}
+              {!form && <p className="text-sm text-muted">CSV is one form at a time: tick just one form for it. Excel puts each form on its own sheet.</p>}
+              {reports.length > PDF_MAX && <p className="text-sm text-muted">One PDF holds up to {PDF_MAX} reports with their photos. Pick fewer days, projects or forms.</p>}
+              {logo === null && <p className="text-sm text-muted">PDFs show your company name at the top. {isAdmin ? 'Add your logo in Settings to show it instead.' : 'Your company admin can add your logo.'}</p>}
+              {logo === 'unreadable' && <p className="text-sm text-muted">Couldn’t load your logo just now, so PDFs show your company name. Check your signal and open this again.</p>}
 
               <ul className="flex flex-col gap-2">
                 {reports.slice(0, LIST_MAX).map((r) => {
@@ -253,6 +268,30 @@ function Frame({ onBack, children }: { onBack: () => void; children: ReactNode }
       </div>
       {children}
     </div>
+  );
+}
+
+/** A box of tick boxes; nothing ticked means all of them ("All …" ticked). */
+function TickList({ title, allLabel, items, picked, onChange }: { title: string; allLabel: string; items: { id: string; label: string }[]; picked: string[]; onChange: (ids: string[]) => void }) {
+  const toggle = (id: string, on: boolean) => {
+    const next = on ? [...picked, id] : picked.filter((p) => p !== id);
+    // Every one ticked is the same as all: show it as "All".
+    onChange(next.length === items.length ? [] : next);
+  };
+  return (
+    <fieldset className="flex min-w-0 flex-col gap-1 rounded-card border-2 border-card-line bg-white p-3">
+      <legend className="px-1 text-sm">{title}{picked.length > 0 && ` · ${picked.length} ticked`}</legend>
+      <Check checked={picked.length === 0} onChange={(on) => on && onChange([])}>
+        {allLabel}
+      </Check>
+      <div className="flex max-h-64 flex-col overflow-y-auto border-t-2 border-card-line pt-1">
+        {items.map((item) => (
+          <Check key={item.id} checked={picked.includes(item.id)} onChange={(on) => toggle(item.id, on)}>
+            <span className="min-w-0 break-words">{item.label}</span>
+          </Check>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 

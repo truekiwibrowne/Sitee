@@ -10,13 +10,27 @@ export type Logo = { bytes: Uint8Array; format: 'PNG' | 'JPEG'; url: string };
 export const LOGO_MAX_BYTES = 500 * 1024;
 const LOGO_MAX_SIDE = 800;
 
-/** The company's logo, or null if it has none. */
-export async function loadLogo(orgId: string): Promise<Logo | null> {
+/** How long to wait for the logo before giving up (Storage otherwise retries for two minutes). */
+const LOGO_WAIT_MS = 15_000;
+
+async function toLogo(blob: Blob): Promise<Logo> {
+  return { bytes: new Uint8Array(await blob.arrayBuffer()), format: blob.type === 'image/jpeg' ? 'JPEG' : 'PNG', url: URL.createObjectURL(blob) };
+}
+
+/** The company's logo; null if it has none; 'unreadable' if it couldn't be fetched (no signal, or the bucket's CORS setting is missing: README.md, Deploying). */
+export async function loadLogo(orgId: string): Promise<Logo | null | 'unreadable'> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const giveUp = new Promise<'unreadable'>((resolve) => {
+    timer = setTimeout(() => resolve('unreadable'), LOGO_WAIT_MS);
+  });
+  const fetchIt = getBlob(ref(storage, logoPath(orgId))).then(
+    (blob) => toLogo(blob),
+    (err: unknown) => ((err as { code?: string }).code === 'storage/object-not-found' ? null : ('unreadable' as const)),
+  );
   try {
-    const blob = await getBlob(ref(storage, logoPath(orgId)));
-    return { bytes: new Uint8Array(await blob.arrayBuffer()), format: blob.type === 'image/jpeg' ? 'JPEG' : 'PNG', url: URL.createObjectURL(blob) };
-  } catch {
-    return null;
+    return await Promise.race([fetchIt, giveUp]);
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -45,10 +59,12 @@ async function shrink(file: File): Promise<Blob> {
   throw new Error('That picture is too big. Try a smaller PNG or JPEG.');
 }
 
-export async function uploadLogo(orgId: string, file: File) {
+/** Saves the logo and returns it, so it shows straight away without reading it back. */
+export async function uploadLogo(orgId: string, file: File): Promise<Logo> {
   if (!/^image\//.test(file.type)) throw new Error('Pick a picture: a PNG or JPEG.');
   const blob = await shrink(file);
   await uploadBytes(ref(storage, logoPath(orgId)), blob, { contentType: blob.type });
+  return toLogo(blob);
 }
 
 export async function removeLogo(orgId: string) {

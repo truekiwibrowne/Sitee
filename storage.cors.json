@@ -1,0 +1,7 @@
+[
+  {
+    "origin": ["https://sitee-eeac7.web.app", "https://sitee-eeac7.firebaseapp.com", "capacitor://localhost", "https://localhost"],
+    "method": ["GET"],
+    "maxAgeSeconds": 3600
+  }
+]

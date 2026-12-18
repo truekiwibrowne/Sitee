@@ -46,3 +46,17 @@ Test locally first. Then deploy only what changed:
 | `npm run deploy:all` | Everything (rarely needed) |
 
 You need to be logged in (`npx firebase login`) as an owner of `sitee-eeac7`.
+
+### One-time: let the browser read files from Storage
+
+Exported PDFs and the logo in Settings read photos and the logo back from the Storage bucket in the
+browser, which needs a CORS setting on the bucket (`storage.cors.json`: the app's own addresses and
+the phone apps, read only; nothing becomes public). Without it the logo sits on "Couldn't load your
+logo" and PDFs have no photos. In the Google Cloud console for `sitee-eeac7`, open Cloud Shell, upload
+or paste `storage.cors.json`, then run:
+
+```bash
+gcloud storage buckets update gs://sitee-eeac7.firebasestorage.app --cors-file=storage.cors.json
+```
+
+Add any new web address for the app (a custom domain) to `storage.cors.json` and run it again.
