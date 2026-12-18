@@ -31,7 +31,7 @@ const SIGNED_IN: Who[] = [...WORKERS, 'admin'];
 export const AREAS: Area[] = [
   { id: 'start', name: 'Getting in', about: 'Everyone starts here: sign in, try the demo, or set up a company.' },
   { id: 'worker', name: 'The app for people doing the work', about: 'Foremen, site managers, project and construction managers. Tabs: Today, Assign (not foremen), Leaderboard, Me. Kept to tasks, XP and streak: earned value is on the admin’s project page.' },
-  { id: 'admin', name: 'The admin app', about: 'The company admin. A menu down the left on a computer, tabs on a phone: Company, Tasks, Assign, People, Me.' },
+  { id: 'admin', name: 'The admin app', about: 'The company admin. A menu down the left on a computer, tabs on a phone: Company, Tasks, Assign, People, Settings.' },
   { id: 'dashboard', name: 'Company dashboard and office TVs', about: 'The admin’s wide-screen dashboard (/dashboard), and TVs paired to show it (/tv).' },
   { id: 'everywhere', name: 'Everywhere in the app', about: 'Small things on every main screen.' },
   { id: 'ops', name: 'Back of house', about: 'sitee-ops.web.app: the Site Streak team only. Plain on purpose.' },
@@ -230,7 +230,7 @@ export const SCREENS: Screen[] = [
       { label: 'Lots of people? Use Excel', does: 'Download the sheet, fill it in, upload it.' },
       { label: 'Your own templates? Let AI fill this in', does: 'Steps and a Copy the AI prompt button: paste it into your own AI chat with your files and the template. Site Streak sends nothing to any AI. Warns that names and emails go to the AI company.' },
     ] },
-  { id: 'adminMe', area: 'admin', name: 'Me (admin)', who: ['admin'], what: 'Like Me for workers, without past reports.',
+  { id: 'adminMe', area: 'admin', name: 'Settings (admin)', who: ['admin'], what: 'The admin’s Settings tab: the company name, logo on PDFs, open leaderboards, XP shop prices, connections, the dashboard and TVs, help, and their own account. Like Me for workers, without past reports.',
     buttons: [
       { label: 'Report a problem', to: 'reportProblem' },
       { label: 'Easier on a computer: Copy the link', does: 'Under the admin’s name on the Settings tab, on a phone or tablet only (not in the demo): set-up, tasks, assigning and people are quicker on a computer, at the app’s web address with the same account. Copies the address.' },
