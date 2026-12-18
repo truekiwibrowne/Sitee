@@ -168,12 +168,19 @@ service cloud.firestore {
 
       match /users/{userId} {
         allow read: if inOrg(orgId);
-        // People may change their own name, character, costume, date format and whether they've
-        // seen the first-time tour. Role, projects,
+        // People may change their own name, character, costume, date format, email reminders and
+        // whether they've seen the first-time tour. Role, projects,
         // zones and all game state (including what they've won) are server-only.
         allow update: if inOrg(orgId) && userId == uid()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'avatar', 'costume', 'dateOrder', 'tourDone'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'avatar', 'costume', 'dateOrder', 'tourDone', 'emailReminders'])
           && request.resource.data.get('dateOrder', 'dmy') in ['dmy', 'mdy']
+          // Which email reminders they get (packages/shared/src/reminders.ts): three on/off switches.
+          && (!('emailReminders' in request.resource.data) || (
+            request.resource.data.emailReminders.keys().hasOnly(['morning', 'streak', 'newToday'])
+            && request.resource.data.emailReminders.keys().hasAll(['morning', 'streak', 'newToday'])
+            && request.resource.data.emailReminders.morning is bool
+            && request.resource.data.emailReminders.streak is bool
+            && request.resource.data.emailReminders.newToday is bool))
           && request.resource.data.get('tourDone', true) is bool
           && request.resource.data.name is string
           && request.resource.data.name.size() > 0

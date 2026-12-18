@@ -114,6 +114,18 @@ Saving a job puts the rest of this month's tasks on people's paths straight away
 
 **Moving over:** until 9 Nov 2026 each form carried its own role, projects, frequency and due times, and the hourly job made tasks for everyone in that role. The hourly job turns each such form into role jobs (one per role, project and due time, ids `f_{formId}_{role}_{project|all}_{time}`, "set by the company") and marks the form `jobsMade`. Role jobs use the same task ids forms did, so tasks already made are kept and linked to their job rather than made twice. A new company's starter forms become jobs the same way at the first hourly run. Code: `packages/shared/src/planner.ts` (planJob, jobsFromForm), `functions/src/jobs.ts`, `functions/src/assign.ts`, `apps/web/src/foreman/AssignScreen.tsx`.
 
+## Email reminders (18 Dec 2026)
+
+Until push notifications work, people get email reminders (Resend, from `MAIL_FROM`), at most a few a day, in the time zone of their first project (the one their streak follows). Rules and timings in `packages/shared/src/reminders.ts`; sending in `functions/src/reminders.ts`, run by the hourly job (no new schedule); wording in `functions/src/mail.ts`.
+- **Today's tasks:** from 6 am (not after 11 am): the tasks on their path today, with project and due time, plus anything a manager or admin handed out since the last one ("New since last time", with who and when it's due). Nothing due and nothing new: no email.
+- **Streak about to end:** two hours before the project's knock-off (5 pm unless set), only with a streak and tasks still to do today; says whether a rain day would cover it.
+- **New tasks for today:** a task for today handed out after the morning email went: one email that day at most (more that day show in the app and the next morning's list).
+- **In the game's voice:** the person's own guide character (Brix, Mixa…) talks in a speech bubble; chunky tiles show their streak, the XP up for grabs and tasks left; each task shows its XP; the day before a 7/30/100 milestone it cheers for the gold lunchbox. Subjects and lines rotate by day (the same all day, so a retry reads the same). No emoji.
+- Each is a tick box on Me → Email reminders (`emailReminders` on the user doc, the person's own to change; missing = all on). Admin-only accounts (no path) and demo sandboxes get none; the emulators never send.
+- What's been sent is kept in `orgs/{orgId}/reminders/{uid}` and `/_company` (Cloud Functions only), so a retry never sends twice; most hours a company costs one document read and one empty query.
+- **Free-tier budget:** Resend's free plan is 100 emails a day, shared with account emails (30), invites and ticket alerts. Reminders stop at 60 a day (`REMINDER_EMAILS_PER_DAY`), the streak and new-task ones at 50 so morning lists come first. The back-of-house Usage page shows each day's emails by kind; past about 80 a day it's time for Resend's paid plan (about US$20 a month).
+- Needs the tasks index on `assigneeId` + `createdAt` (`firestore.indexes.json`): deploy rules and indexes, then functions.
+
 ## Progress and earned value
 
 **Superseded for the first version by docs/EARNED_VALUE.md (6 Nov 2026):** work packages with a budget and planned dates, % complete reported weekly by the project manager, and planned value against earned value. The quantities flow below can feed it later.

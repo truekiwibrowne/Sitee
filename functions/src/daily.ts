@@ -10,6 +10,8 @@ import { closeWeek, playsInLeague, refreshPar, rerankLeague, startWeek } from '.
 import { runOpenLeague } from './openLeague.js';
 import { wakeDueSends } from './procore.js';
 import { judgeStreakDayFor } from './streak.js';
+import { sendReminders } from './reminders.js';
+import { withMail } from './mail.js';
 import { createMissing, loadPlanning, moveFormSchedules, planProject, type Planned } from './jobs.js';
 
 export { createMissing, type Planned } from './jobs.js';
@@ -27,7 +29,8 @@ export { createMissing, type Planned } from './jobs.js';
 // Then, once a week is over everywhere (Monday 12:00 UTC), it does the same for the open
 // leagues between companies (functions/src/openLeague.ts), and retries reports waiting to go to
 // Procore (functions/src/procore.ts). It also rebuilds the company dashboard's summary
-// (functions/src/dashboard.ts) and deletes expired demo sandboxes.
+// (functions/src/dashboard.ts), deletes expired demo sandboxes, and sends email reminders
+// (functions/src/reminders.ts).
 
 /** One pass of the scheduled work. `now` is a parameter so tests can pick the moment. */
 export async function runHourlyTick(now: Date = new Date()) {
@@ -40,6 +43,7 @@ export async function runHourlyTick(now: Date = new Date()) {
   let created = 0;
   let judged = 0;
   let movedInLeague = 0;
+  let reminders = 0;
 
   const orgs = await db.collection('orgs').where('demo', '==', false).get();
   for (const org of orgs.docs) {
@@ -53,6 +57,14 @@ export async function runHourlyTick(now: Date = new Date()) {
     const newDay = projectsSnap.docs.some((d, i) => d.get('tasksGeneratedFor') !== projectDays[i]);
     const week = companyWeek(projectDays);
     const newWeek = !!week && (!orgData.leagueWeek || orgData.leagueWeek < week);
+    // Email reminders: morning lists, streak warnings, new tasks for today (functions/src/reminders.ts).
+    // Before the jobs below, so a failure there can't stop them.
+    const reminderProjects = projectsSnap.docs.map((d) => ({ id: d.id, name: String(d.get('name') ?? ''), timezone: (d.get('timezone') as string | undefined) ?? 'UTC', knockOffTime: d.get('knockOffTime') as string | undefined }));
+    const sent = await sendReminders(org.id, reminderProjects, now).catch((err: unknown) => {
+      logger.error('Email reminders failed', { orgId: org.id, err: String(err) });
+      return null;
+    });
+    if (sent) reminders += sent.morning + sent.streak + sent.newToday;
     if (!newDay && !newWeek && !orgData.dashboardOn) continue;
 
     // A project's day has started: forms that still carry their own schedule become standing
@@ -104,11 +116,12 @@ export async function runHourlyTick(now: Date = new Date()) {
   const open = await runOpenLeague(now);
   // Reports waiting to be sent on to Procore whose retry time has come.
   const retriedSends = await wakeDueSends(now);
-  logger.info('Hourly tick', { removedSandboxes, created, judged, movedInLeague, open, retriedSends });
-  return { removedSandboxes, created, judged, movedInLeague, movedInOpenLeague: open.moved };
+  logger.info('Hourly tick', { removedSandboxes, created, judged, movedInLeague, open, retriedSends, reminders });
+  return { removedSandboxes, created, judged, movedInLeague, movedInOpenLeague: open.moved, reminders };
 }
 
-export const hourlyTick = onSchedule('every 1 hours', async () => {
+// withMail: the Resend key, for the email reminders.
+export const hourlyTick = onSchedule({ schedule: 'every 1 hours', ...withMail }, async () => {
   await runHourlyTick();
   // Yesterday's usage numbers for the back-of-house tool, once a day (docs/BACK_OF_HOUSE.md).
   // Kept out of runHourlyTick so its tests, which run many days, don't count the whole emulator.

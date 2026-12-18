@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { collection, getDocs, limit, orderBy, query } from 'firebase/firestore';
-import { DOWNLOAD_FREE_BYTES, gb, monthPace, paths, STORAGE_FREE_BYTES, storageWarnings, usageDaySchema, type UsageDay } from '@site-streak/shared';
+import { collection, documentId, getDocs, limit, orderBy, query } from 'firebase/firestore';
+import { DOWNLOAD_FREE_BYTES, REMINDER_EMAILS_PER_DAY, gb, monthPace, paths, STORAGE_FREE_BYTES, storageWarnings, usageDaySchema, type UsageDay } from '@site-streak/shared';
 import { db } from './firebase';
 import { when } from './ui';
 
@@ -90,6 +90,57 @@ function Row({ label, values }: { label: string; values: (string | number)[] }) 
   );
 }
 
+/** Resend's free plan: 100 emails a day, 3,000 a month. */
+const EMAIL_FREE_PER_DAY = 100;
+const EMAIL_KINDS = [
+  ['reminders', 'Reminders'],
+  ['account', 'Account'],
+  ['invite', 'Invites'],
+  ['newTicket', 'Ticket alerts'],
+] as const;
+
+/**
+ * Emails sent each UTC day, from the counters the functions keep in ops/mail/days (ticket replies
+ * aren't counted there). Reminders stop at their own daily cap; past ~80 a day in all, it's time
+ * for Resend's paid plan.
+ */
+function EmailCounts() {
+  const [days, setDays] = useState<{ day: string; counts: Record<string, number> }[] | null>(null);
+  useEffect(() => {
+    getDocs(query(collection(db, 'ops/mail/days'), orderBy(documentId(), 'desc'), limit(7))).then(
+      (snap) => setDays(snap.docs.map((d) => ({ day: d.id, counts: d.data() as Record<string, number> }))),
+      () => setDays([]),
+    );
+  }, []);
+  if (!days) return null;
+  return (
+    <>
+      <h3 className="mt-4 font-semibold">Emails (Resend free plan: {EMAIL_FREE_PER_DAY} a day; reminders stop at {REMINDER_EMAILS_PER_DAY})</h3>
+      {days.length === 0 ? (
+        <p className="mt-1 text-muted">None counted yet.</p>
+      ) : (
+        <table className="mt-1 w-full max-w-2xl border-collapse">
+          <thead>
+            <tr className="border-b border-line text-left text-muted">
+              <th className="py-1.5 pr-4 font-normal">UTC day</th>
+              {EMAIL_KINDS.map(([, label]) => (
+                <th key={label} className="py-1.5 pr-4 text-right font-normal">{label}</th>
+              ))}
+              <th className="py-1.5 pr-4 text-right font-normal">All</th>
+            </tr>
+          </thead>
+          <tbody>
+            {days.map(({ day, counts }) => {
+              const all = EMAIL_KINDS.reduce((n, [key]) => n + (counts[key] ?? 0), 0);
+              return <Row key={day} label={day} values={[...EMAIL_KINDS.map(([key]) => counts[key] ?? 0), all >= 80 ? `${all} (near the limit)` : all]} />;
+            })}
+          </tbody>
+        </table>
+      )}
+    </>
+  );
+}
+
 export function UsagePage() {
   const { days, loading, error } = useUsageDays();
   if (error) return <p className="text-bad">Couldn’t load usage: {error}</p>;
@@ -100,6 +151,7 @@ export function UsagePage() {
       <section>
         <h2 className="text-base font-semibold">Usage</h2>
         <p className="mt-2 text-muted">No days counted yet. The hourly job counts each day just after midnight UTC.</p>
+        <EmailCounts />
       </section>
     );
   }
@@ -131,6 +183,8 @@ export function UsagePage() {
           <Row label="New companies" values={[latest.newCompanies, sum(week, 'newCompanies'), sum(month, 'newCompanies')]} />
         </tbody>
       </table>
+
+      <EmailCounts />
 
       <StorageWarnings day={latest} />
       <h3 className="mt-4 font-semibold">Photo storage (free: {gb(STORAGE_FREE_BYTES)} stored, {gb(DOWNLOAD_FREE_BYTES)} downloaded a month)</h3>

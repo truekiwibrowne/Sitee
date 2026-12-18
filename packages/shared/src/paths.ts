@@ -43,6 +43,8 @@ export const paths = {
   openLeagueMembers: (weekId: string) => `openLeagues/${weekId}/members`,
   /** The open-league week running now (Cloud Functions only). */
   openLeagueState: 'system/openLeague',
+  /** What email reminders have gone to whom (packages/shared/src/reminders.ts). Cloud Functions only. */
+  reminders: (orgId: string) => `${org(orgId)}/reminders`,
   quests: (orgId: string) => `${org(orgId)}/quests`,
   trainingModules: (orgId: string) => `${org(orgId)}/trainingModules`,
   trainingSessions: (orgId: string) => `${org(orgId)}/trainingSessions`,

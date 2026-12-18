@@ -13,7 +13,7 @@ export const PRIVACY_CONTACT = 'privacy@sitestreak.app';
 /** Everything else: help, the terms, closing a company. */
 export const SUPPORT_CONTACT = 'support@sitestreak.app';
 const LAW = 'New Zealand';
-const UPDATED = '17 December 2026';
+const UPDATED = '18 December 2026';
 
 export const PRIVACY: LegalDoc = {
   title: 'Privacy policy',
@@ -39,7 +39,7 @@ export const PRIVACY: LegalDoc = {
           'your name and email address, from the sign-in you choose (Google, or an email and password);',
           'your company, your role (for example foreman or site manager), and the projects and zones you work on;',
           'if your company invites you: the name, email address, role, projects and zones your admin entered, which we use to email you the invite (with your admin’s first name and the company’s name);',
-          'the character, costume and settings you pick, including your date format, which is first set from the country you open the app in, and whether you’ve seen the welcome tour.',
+          'the character, costume and settings you pick, including your date format, which is first set from the country you open the app in, which email reminders you want, and whether you’ve seen the welcome tour.',
         ],
         'The work you do in the app:',
         [
@@ -68,6 +68,7 @@ export const PRIVACY: LegalDoc = {
           'To run the game: work out XP, streaks, lunchboxes and leagues. These are calculated on our servers from when and how your tasks were done.',
           'To show progress to your company: leaderboards, the company dashboard and office TV screens.',
           'To send your company’s reports to the tools it has connected, such as Procore, when your company asks us to.',
+          'To email you reminders about your work: in the morning, the tasks on your path that day and any new ones from your manager; before knock-off, a warning if tasks are left and your streak would end; and a note when a task for that day is added later. They go to your sign-in email, at most a few a day, and you can turn each one off on Me → Email reminders. We keep a record of which reminders were sent, so none is sent twice.',
           'To help you when you report a problem, and to reply to you in the app and by email.',
           'To keep Site Streak working and safe: find and fix bugs, see which app versions are in use, stop misuse, and protect accounts.',
           'To meet our legal obligations, and to protect our rights if there is a dispute.',
@@ -85,7 +86,7 @@ export const PRIVACY: LegalDoc = {
           'Other companies: only if your company switches on open leagues. Then people in other companies can see your first name, your character and costume, and your league standing. Nothing else.',
           'If you keep a personal site diary: the same, on the open leaderboards, once you have done everything due on 3 days. Nobody else sees your diary.',
           'The Site Streak team: to give support and keep the app working, a small number of our staff can see support tickets, device check-ins and usage counts. Every time a staff member opens a company’s details, it is logged.',
-          'Our service providers, who handle data only on our instructions: Google (Firebase and Google Cloud), which hosts the app, the database, photos and sign-in, and whose Gmail holds our support inbox; Resend, which delivers our support emails, company invites and the emails that confirm your email address or set a new password; and Cloudflare, which runs our sitestreak.app addresses, passes emails sent to them on to our inbox, and counts visits to our website.',
+          'Our service providers, who handle data only on our instructions: Google (Firebase and Google Cloud), which hosts the app, the database, photos and sign-in, and whose Gmail holds our support inbox; Resend, which delivers our support emails, company invites, email reminders and the emails that confirm your email address or set a new password; and Cloudflare, which runs our sitestreak.app addresses, passes emails sent to them on to our inbox, and counts visits to our website.',
           'Tools your company connects: if your company connects Procore, copies of reports, including answers, photos and headcounts, are sent to your company’s own Procore account. From then on, Procore’s own terms and privacy notice apply to those copies.',
           'If the law requires it, for example a valid order from a court or regulator, or if needed to protect someone’s safety.',
           'If Site Streak is sold or merges with another business, your information may pass to the new owner, who must keep to this policy.',

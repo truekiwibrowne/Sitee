@@ -17,6 +17,7 @@ import {
 import { useAuth } from '../auth/AuthProvider';
 import { DeleteAccount } from '../auth/DeleteAccount';
 import { DateFormatSetting } from './DateFormat';
+import { EmailRemindersSetting } from './EmailReminders';
 import { useDocData } from '../data/useFirestore';
 import { HistoryList } from '../history/History';
 import { ExportCard } from '../export/ExportScreen';
@@ -162,6 +163,8 @@ export function MeScreen({ onOpenSubmission, onExport, onTour }: { onOpenSubmiss
           Show me around again
         </Button>
       )}
+
+      {me && !claims.demo && <EmailRemindersSetting orgId={claims.orgId} uid={user.uid} me={me} email={user.email} />}
 
       <DateFormatSetting orgId={claims.orgId} uid={user.uid} />
 

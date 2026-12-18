@@ -168,6 +168,15 @@ describe('XP and game state are server-only', () => {
     await assertFails(foreman().doc(`${paths.users(ORG)}/f1`).update({ tourDone: 'yes' }));
     await assertFails(foreman().doc(`${paths.users(ORG)}/f1`).update({ tourDone: true, xpTotal: 500 }));
     await assertFails(foreman().doc(`${paths.users(ORG)}/sm1`).update({ tourDone: true }));
+    // Email reminders: three on/off switches, their own only; what's been sent is functions-only.
+    await assertSucceeds(foreman().doc(`${paths.users(ORG)}/f1`).update({ emailReminders: { morning: false, streak: true, newToday: true } }));
+    await assertFails(foreman().doc(`${paths.users(ORG)}/f1`).update({ emailReminders: { morning: 'no', streak: true, newToday: true } }));
+    await assertFails(foreman().doc(`${paths.users(ORG)}/f1`).update({ emailReminders: { morning: true, streak: true, newToday: true, hourly: true } }));
+    await assertFails(foreman().doc(`${paths.users(ORG)}/f1`).update({ emailReminders: { morning: true } }));
+    await assertFails(foreman().doc(`${paths.users(ORG)}/sm1`).update({ emailReminders: { morning: false, streak: false, newToday: false } }));
+    await assertFails(foreman().doc(`${paths.reminders(ORG)}/f1`).get());
+    await assertFails(foreman().doc(`${paths.reminders(ORG)}/f1`).set({ morning: '2026-12-18' }));
+    await assertFails(admin().doc(`${paths.reminders(ORG)}/f1`).get());
   });
 
   it('nobody can create their own user doc or league entry', async () => {

@@ -143,6 +143,7 @@ export const SCREENS: Screen[] = [
       { label: 'My reports', to: 'submission' },
       { label: 'Export reports (project and construction managers)', to: 'export' },
       { label: 'Show me around again', to: 'tour' },
+      { label: 'Email reminders: Today’s tasks / Streak about to end / New tasks for today', does: 'Tick boxes, all on until turned off. Emails from the hourly job in your first project’s time: 6 am list of today’s tasks (plus new ones from your manager), a warning two hours before knock-off if tasks are left and you have a streak, and one email when a task for today is added later. Not in the demo.' },
       { label: 'Dates: Day first / Month first', does: 'How every date in the app is written (14/12/2026 or 12/14/2026), and the order of the date pickers. Set the first time from the country you open the app in.' },
       { label: 'Demo: Create a real account', to: 'signin' },
       { label: 'Delete my account', to: 'deleteAccount' },
@@ -276,7 +277,7 @@ export const SCREENS: Screen[] = [
   { id: 'opsTickets', area: 'ops', name: 'Support tickets', who: ['staff'],
     what: 'Every ticket: filter by status, how bad and company; link the same problem; set status; reply to one or the whole group (in the app; by email once there’s a domain).',
     buttons: [{ label: 'Reply', to: 'me', does: 'They see it on Me → Help, with a dot on Me.' }, { label: 'Link as the same problem' }, { label: 'Status' }] },
-  { id: 'opsUsage', area: 'ops', name: 'Usage', who: ['staff'], what: 'People and companies seen, reports, lessons, sign-ups and retention, counted daily; 12-week charts; storage warnings.', buttons: [] },
+  { id: 'opsUsage', area: 'ops', name: 'Usage', who: ['staff'], what: 'People and companies seen, reports, lessons, sign-ups and retention, counted daily; 12-week charts; storage warnings; emails sent each day by kind (reminders, account, invites, ticket alerts) against Resend’s free 100 a day.', buttons: [] },
   { id: 'opsDevices', area: 'ops', name: 'Versions & devices', who: ['staff'], what: 'Which app versions are in use and how many are behind; phones, browsers, countries, time zones.', buttons: [] },
   { id: 'opsCompanies', area: 'ops', name: 'Companies', who: ['staff'], what: 'Every company, read-only. Opening one is logged for everyone to see; reports show only form, date, zone and author.',
     buttons: [

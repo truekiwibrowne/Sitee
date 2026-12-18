@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accountEmail, escapeHtml, inviteEmail, newTicketEmail, ticketReplyEmail } from '../../functions/src/mail.js';
+import { accountEmail, escapeHtml, inviteEmail, morningEmail, newTicketEmail, newTodayEmail, streakEmail, ticketReplyEmail } from '../../functions/src/mail.js';
 
 // The branded emails (functions/src/mail.ts). No emulators needed.
 
@@ -84,5 +84,24 @@ describe('account email links', () => {
     expect(appActionLink('https://sitee-eeac7.firebaseapp.com/__/auth/action?mode=verifyEmail&oobCode=a-b_c&apiKey=k&continueUrl=x&lang=en', 'https://app.test')).toBe(
       'https://app.test/account-action?mode=verifyEmail&oobCode=a-b_c&lang=en',
     );
+  });
+});
+
+describe('reminder emails', () => {
+  const line = { title: 'Daily site report', project: 'Riverside', due: '10 am', xp: 50 };
+  it('lets the person’s own guide do the talking, with the XP up for grabs', () => {
+    const mail = morningEmail({ name: 'Grace Foreman', avatar: 'mixa', streak: 12 }, [line, { ...line, title: 'Toolbox talk', xp: 20 }], [], '2026-12-18');
+    expect(mail.text).toContain('Mixa: ');
+    expect(mail.text).toContain('XP up for grabs today: 70');
+    expect(mail.html).toContain('+50 XP');
+    // Same day, same words: a retry reads the same.
+    expect(morningEmail({ name: 'Grace Foreman', avatar: 'mixa', streak: 12 }, [line], [], '2026-12-18').subject).toBe(morningEmail({ name: 'Grace Foreman', avatar: 'mixa', streak: 12 }, [line], [], '2026-12-18').subject);
+  });
+  it('cheers for a milestone the next day reaches', () => {
+    expect(morningEmail({ name: 'Grace', avatar: 'brix', streak: 6 }, [line], [], '2026-12-18').text).toContain('7-day streak. That’s a gold lunchbox.');
+    expect(streakEmail({ name: 'Grace', avatar: 'brix', streak: 29, freezes: 0 }, [line], '5 pm', '2026-12-18').text).toContain('day 30 wins a gold lunchbox');
+  });
+  it('escapes what people typed', () => {
+    expect(newTodayEmail({ name: 'Grace', avatar: 'brix', streak: 0 }, [{ ...line, title: '<b>Pour</b>' }], '2026-12-18').html).not.toContain('<b>Pour</b>');
   });
 });

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { CHARACTERS, COSTUMES, PRIZE_CHARACTERS } from './characters.js';
 import { gps, id, timeOfDay, timestamp } from './common.js';
 import { openedLunchboxSchema } from './lunchbox.js';
+import { emailRemindersSchema } from './reminders.js';
 import { ROLES } from './roles.js';
 import { streakDayResultSchema } from './streak.js';
 import { DATE_ORDERS } from './time.js';
@@ -114,6 +115,8 @@ export const userSchema = z.object({
   dateOrder: z.enum(DATE_ORDERS).optional(),
   /** Seen (or skipped) the first-time tour. They can watch it again from Me. */
   tourDone: z.boolean().optional(),
+  /** Which email reminders they get (packages/shared/src/reminders.ts). Missing = all on. They change it on Me. */
+  emailReminders: emailRemindersSchema.optional(),
   // Set by admins (through Cloud Functions).
   role: roleSchema,
   /** Also company admin, on top of their work role (see isCompanyAdmin). Set by Cloud Functions. */
