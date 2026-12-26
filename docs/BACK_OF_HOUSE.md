@@ -104,6 +104,8 @@ A tool for the Site Streak team only (today: you), never for companies. It answe
    - Each reply is saved first, then emailed to every sender in the reply (one, or the whole group). `functions/src/mail.ts` calls Resend's web API with plain `fetch`. A slow or failed email never loses the reply.
    - The email is plain text: "Hi {first name}", the reply, "The Site Streak team", a short reminder of what they reported, and a pointer to Me → Help. **Since 16 Nov** it also has a branded HTML version (cream background, Brix from sitestreak.app/logo.png, white card, yellow "Open Site Streak" button): tables and inline styles only, and everything a person wrote is escaped (`functions/src/mail.ts`, tests in `tests/functions/mail.test.ts`).
    - Each email has an idempotency key, so a retry can't send it twice.
+   - **Inbox preview (26 Dec 2026):** invisible characters after the preview line stop the inbox showing the logo's web address after it (`PREVIEW_FILLER` in `functions/src/mail.ts`).
+   - **Logo beside the sender's name:** set by each mail app, not by the email. For Apple Mail: DMARC at `p=quarantine; pct=100` in Cloudflare, then Branded Mail at business.apple.com with `docs/brand/logo-square-2048.png`. Gmail needs a paid BIMI certificate (VMC or CMC).
    - Every try is logged in `ops/mail/log` (sent, failed, or not sent and why: no address, email not set up, or the emulators). The ticket page in the tool shows these lines under the replies.
    - Switched on by `MAIL_FROM` in `functions/.env.sitee-eeac7` plus the `RESEND_API_KEY` secret. Until both are there, the functions deploy without the secret and replies stay in the app. `MAIL_REPLY_TO` is optional.
    - **The emulators never send.**

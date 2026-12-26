@@ -46,6 +46,15 @@ describe('branded emails', () => {
     expect(html).toContain('href="https://sitee-eeac7.web.app"');
   });
 
+  it('fills the inbox preview after the preview line, so the logo’s address never shows there', () => {
+    const { html } = ticketReplyEmail({ name: 'Grace', message: 'Camera' }, 'On it.');
+    const hidden = html.slice(html.indexOf('<div style="display:none'), html.indexOf('</div>'));
+    expect(hidden).toContain('>On it.&#847;');
+    // Mail apps show up to about 200 characters.
+    expect(hidden.match(/&nbsp;/g)!.length).toBeGreaterThanOrEqual(100);
+    expect(html.indexOf('</div>')).toBeLessThan(html.indexOf('logo.png'));
+  });
+
   it('invites: who invited them, the company, the role, the steps and a button, all escaped', () => {
     const invite = { name: 'Nia <b>Otieno</b>', email: 'nia@x.test', orgName: 'Acme & Sons', roleLabel: 'Site manager' };
     const { subject, text, html } = inviteEmail(invite, 'Sam Admin', 'https://app.test');
